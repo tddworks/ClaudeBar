@@ -10,7 +10,7 @@ Start with the [README](../README.md). Something broken? See [troubleshooting](t
 |---|---|
 | [alibaba](providers/alibaba/README.md) | Track Alibaba Coding Plan (Model Studio / Bailian) 5-hour, weekly and monthly quotas with an API key or console cookies. Use when setting up Alibaba or when it shows "Session expired". |
 | [ampcode](providers/ampcode/README.md) | Track Amp Code free-tier dollars left and the individual credit balance by running `amp usage`. Use when setting up Amp or when it shows "No valid credit lines found". |
-| [antigravity](providers/antigravity/README.md) | Track Antigravity's Gemini and Claude-and-others quota pools (5-hour and weekly) from the running app or `agy` CLI, or from your stored sign-in when the app is closed. Use when setting up Antigravity or when it shows an error. |
+| [antigravity](providers/antigravity/README.md) | Track Antigravity's Gemini and Claude-and-others quota pools (5-hour and weekly) from the running app, your saved sign-in, or the `agy` CLI. Use when setting up Antigravity or when it shows an error. |
 | [bedrock](providers/bedrock/README.md) | Track today's AWS Bedrock spend, token counts and per-model costs from CloudWatch, against an optional daily budget. Use when setting up Bedrock with an AWS profile or when it shows no data. |
 | [claude](providers/claude/README.md) | Track Claude 5-hour session, weekly and per-model (Opus, Sonnet, Fable) limits plus Extra Usage spend, via `claude /usage` or the OAuth usage API. Use when setting up Claude or when it shows an error. |
 | [cline](providers/cline/README.md) | Track your Cline plan's five-hour, weekly and monthly limits with a Cline API key or the login `cline auth` saved. Use when setting up Cline or when its key is rejected. |

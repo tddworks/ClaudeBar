@@ -1,5 +1,5 @@
 ---
-description: Track Antigravity's Gemini and Claude-and-others quota pools (5-hour and weekly) from the running app or `agy` CLI, or from your stored sign-in when the app is closed. Use when setting up Antigravity or when it shows an error.
+description: Track Antigravity's Gemini and Claude-and-others quota pools (5-hour and weekly) from the running app, your saved sign-in, or the `agy` CLI. Use when setting up Antigravity or when it shows an error.
 ---
 
 # Antigravity
@@ -27,12 +27,13 @@ Pick a source in **Settings → Providers → Antigravity → Configuration**:
 
 ## Permissions
 
-- **Keychain.** When Antigravity isn't running, ClaudeBar reads its saved Google sign-in (Keychain item `gemini`, account `antigravity`) through `/usr/bin/security`. It never writes this item itself; when the saved sign-in has expired, it runs `agy models` once so `agy` renews it. If macOS asks whether to allow access, allow it, or the quota won't show while the app is closed.
+In **Cloud** mode, ClaudeBar reads your saved sign-in from the Keychain whether Antigravity is open or closed. Allow access if macOS prompts you. In **CLI** mode, `agy` handles sign-in and ClaudeBar does not read the Keychain directly.
 
 ## Gotchas
 
 - **"Session expired. Sign in to Antigravity or run `agy` again."** The saved sign-in lasts about an hour. When it has expired, ClaudeBar runs `agy models` once to renew it; this message means Google refused the renewed one too, so sign in again. Before this fix, it showed whenever nothing had run Antigravity for an hour, though you were signed in ([#541](https://github.com/tddworks/ClaudeBar/issues/541)).
-- **"Authentication required" with the app closed** means the saved sign-in expired and `agy` isn't on your login shell's `PATH` to renew it. Open Antigravity or run `agy` once, then refresh.
+- **"Authentication required" in Cloud mode.** Open Antigravity or sign in with `agy`, then refresh. If ClaudeBar can't find `agy` to renew an expired sign-in, set its path under **CLI location**.
+- **"`agy` exited with code …" in CLI mode.** Run `agy -p /usage --output-format json` in a terminal to see why it failed. If `agy` asks you to sign in, sign in there and refresh.
 - **"Command did not complete within the timeout" with the app closed** was a bug in 0.4.92 and earlier ([#301](https://github.com/tddworks/ClaudeBar/issues/301)): ClaudeBar treated "no Antigravity process" as a failure and never tried the Cloud Code fallback.
 - **The Claude pool shows as "Claude 5h" and "Claude 7d" cards, and the Gemini pool as Session and Weekly.** The cards are no longer grouped under "Gemini" / "Claude & others".
 - **"Authentication required" on App mode while Antigravity is running** means the Antigravity language server started without `--csrf_token` (Antigravity 2.36+ passes its bridge token over stdin). Switch to **Cloud** or **CLI** in Settings.

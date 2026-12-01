@@ -186,10 +186,19 @@ struct AntigravityDefinitionTests {
         #expect(Int(quotas[0].percentRemaining.rounded()) == 70)
     }
 
-    @Test func `should report authentication required when agy CLI says the account is not signed in`() async throws {
+    @Test func `should ask for sign-in when agy exits zero with a sign-in error`() async throws {
         let output = #"{"status":"ERROR","error":"You are currently not signed in."}"#
         let provider = try make(source: "cli", running: false, cliOutput: output)
         await #expect(throws: UsageError.authenticationRequired) {
+            try await provider.refreshPlain()
+        }
+    }
+
+    @Test(arguments: ["You are currently not signed in.", "The request timed out."])
+    func `should report the exit code when agy exits nonzero with a JSON error`(message: String) async throws {
+        let output = #"{"status":"ERROR","error":"\#(message)"}"#
+        let provider = try make(source: "cli", running: false, cliOutput: output, cliExitCode: 1)
+        await #expect(throws: UsageError.executionFailed("`agy` exited with code 1")) {
             try await provider.refreshPlain()
         }
     }
@@ -339,7 +348,12 @@ struct AntigravityDefinitionTests {
     @Test func `should find agy in ~/.local/bin when it isn't on the PATH`() throws {
         let stub = try StubbedProvider(providerId: "antigravity")
         defer { stub.cleanUp() }
-        let localBin = NSString(string: "~/.local/bin/agy").expandingTildeInPath
+        let path = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/agy").path
+        #if os(Windows)
+        let localBin = path.replacingOccurrences(of: "\\", with: "/")
+        #else
+        let localBin = path
+        #endif
         let provider = try stub.makeProvider("antigravity", isExecutable: { $0 == localBin }, locate: { _ in nil })
 
         guard case .command(let command) = provider.configuration.definitionAsRun.dataSource("cli")?.fetch else {

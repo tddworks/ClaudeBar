@@ -34,7 +34,7 @@ Antigravity is `Modules/Providers/Resources/Providers/antigravity.json` and `ant
 
    Headers: `X-Codeium-Csrf-Token: <t>`, `Connect-Protocol-Version: 1`. Body: `{"metadata":{"ideName":"antigravity","extensionName":"antigravity","ideVersion":"unknown","locale":"en"}}`. The certificate is self-signed, so the request trusts whatever certificate the server on 127.0.0.1 presents, on that request only: `URLSession` on the Mac, WinHTTP on Windows. If no HTTPS port answers, the same three paths are tried over plain HTTP on `--extension_server_port`.
 
-## Cloud Code (app closed)
+## Cloud Code
 
 - **Token**: `security find-generic-password -s gemini -a antigravity -w`. The value is `go-keyring-base64:`-wrapped JSON `{ "token": { "access_token", "refresh_token", "expiry" } }`; `accessToken`/`expires_at`/`expiresAt` are also accepted. ClaudeBar only reads this item and never writes back to it.
 - **On Windows** the same lookup asks Credential Manager for `gemini:antigravity`, the name go-keyring gives that item there. Antigravity 2.0.6 writes it once you sign in: the same JSON `{ "auth_method", "token": { "access_token", "refresh_token", "expiry", "token_type" } }`, stored as it is, without the Mac's `go-keyring-base64:` wrapping, which the reader takes either way. On a Windows 11 PC, `cloud` read Google's quota with it; that account's summary held only the "Claude and GPT models" group (`3p-5h`, `3p-weekly`), so the Gemini pools came from `local` alone. Build 1.13.3 kept no login there ([#640](https://github.com/tddworks/ClaudeBar/issues/640#issuecomment-6368841550)).
@@ -77,6 +77,6 @@ Google holds trademark rights in the Google Antigravity marks; this use is nomin
 ## Known limits
 
 - The local server is reached on `localhost` / `127.0.0.1` only, and a redirect must keep its scheme, host and port; anything else is refused before the server's token could leave the machine.
-
-- If the saved token has expired and `agy` isn't installed (only the desktop app is), nothing can renew it until the app runs again. The user sees "Authentication required".
-- If the keychain item's service or account changes in a future Antigravity build, the app-closed fallback stops working without any error beyond "not running and no stored credentials".
+- On a nonzero `agy` exit, the command fetch reports the exit code and does not pass the output to the mapper. The `cli.nonzero` rule applies to every nonzero exit and cannot match the output or a specific code. The mapper can report `authenticationRequired` from a JSON error envelope only when `agy` exits zero.
+- In Cloud mode, if the saved token has expired and `agy` isn't installed, nothing can renew it until the desktop app runs again. The user sees "Authentication required".
+- If the Keychain item's service or account changes in a future Antigravity build, Cloud won't find the saved sign-in.
