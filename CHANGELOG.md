@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Antigravity splits App, Cloud, and CLI sources and adds `agy` CLI location**: pick App (default), Cloud (for Antigravity 2.36+), or CLI (`agy -p /usage --output-format json`) in Settings, set a custom `agy` path, and use the official Antigravity icon. → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/antigravity/README.md)
+
 ---
 
 ## [0.5.30] - 2026-11-28

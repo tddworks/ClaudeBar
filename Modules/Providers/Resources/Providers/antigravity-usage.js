@@ -1,4 +1,4 @@
-// Antigravity's quota, from the running app or from Google with its login.
+// Antigravity's quota, from the running app, Google with its login, or `agy -p /usage --output-format json`.
 // The quota summary states the shared pools by bucket; the older per-model
 // answers state one quota per model. A 5-hour bucket is 5 hours, a weekly one
 // a week; a model's quota is the 5-hour window. By 2026-10-31 Google's summary
@@ -10,8 +10,9 @@ function read(response) {
     const date = v => {
         if (typeof v !== 'string' || !v) return null;
         const parsed = Date.parse(v);
-        if (Number.isFinite(parsed)) return parsed / 1000;
-        return Number.isFinite(Number(v)) ? Number(v) : null;
+        if (Number.isFinite(parsed)) return parsed > 0 ? parsed / 1000 : null;
+        const num = Number(v);
+        return Number.isFinite(num) && num > 0 ? num : null;
     };
     // One model's quota: the 5-hour window the model list states.
     const model = (label, info) => {
@@ -34,7 +35,28 @@ function read(response) {
         return null;
     };
     let data = response.json;
+    if (!object(data) && typeof response.text === 'string') {
+        // Pipe command merges stdout and stderr; recover the JSON envelope line if extra lines were printed.
+        const lines = response.text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        for (let i = lines.length - 1; i >= 0; i--) {
+            if (!lines[i].startsWith('{')) continue;
+            try {
+                const parsed = JSON.parse(lines[i]);
+                if (object(parsed)) { data = parsed; break; }
+            } catch (_) {}
+        }
+    }
     if (!object(data)) return {error: {parseFailed: 'Invalid JSON: Antigravity answered no object'}};
+
+    if (typeof data.status === 'string' && data.status.toUpperCase() === 'ERROR') {
+        const message = typeof data.error === 'string' && data.error.trim()
+            ? data.error.trim()
+            : (typeof data.response === 'string' && data.response.trim() ? data.response.trim() : 'Antigravity CLI failed');
+        if (/not signed in|sign in|unauthenticated|authentication|login|expired/i.test(message)) {
+            return {error: 'authenticationRequired'};
+        }
+        return {error: {executionFailed: message}};
+    }
 
     // From Google: every step's answer by name. The summary is the pools; the
     // model list is the per-model quotas, and the second states what the first
@@ -51,13 +73,17 @@ function read(response) {
 
     const quotas = [];
     const stated = {};
-    // The quota summary: { "groups": [{ "buckets": [...] }] }, maybe inside "response".
-    const groups = (object(data.response) && Array.isArray(data.response.groups)) ? data.response.groups : data.groups;
+    // The quota summary: { "groups": [{ "buckets": [...] }] }, maybe inside "response" or "command.data".
+    const groups = (object(data.response) && Array.isArray(data.response.groups))
+        ? data.response.groups
+        : (object(data.command) && object(data.command.data) && Array.isArray(data.command.data.groups))
+            ? data.command.data.groups
+            : data.groups;
     if (Array.isArray(groups)) {
         const byId = {};
         let fallbackArgon = null;
         for (const g of groups) for (const b of (object(g) && Array.isArray(g.buckets) ? g.buckets : [])) {
-            if (!object(b)) continue;
+            if (!object(b) || b.disabled === true) continue;
             const id = typeof b.bucketId === 'string' ? b.bucketId : typeof b.id === 'string' ? b.id : null;
             if (id && !(id in byId)) byId[id] = b;
             if (id && id.includes('argon') && !fallbackArgon) fallbackArgon = b;

@@ -8,30 +8,34 @@
       "icon": "AntigravityIcon",
       "color": {
         "light": [
-          0.58,
-          0.22,
-          0.72
+          0.19,
+          0.53,
+          1.0
         ],
         "dark": [
-          0.72,
-          0.35,
-          0.85
+          0.32,
+          0.62,
+          1.0
         ]
       },
       "gradientEnd": {
         "light": [
-          0.35,
-          0.15,
-          0.65
+          0.11,
+          0.36,
+          0.85
         ],
         "dark": [
+          0.20,
           0.45,
-          0.25,
-          0.75
+          0.95
         ]
       }
     }
   },
+  "cli": [
+    "agy",
+    "~/.local/bin/agy"
+  ],
   "enabledByDefault": true,
   "order": 40,
   "defaultDataSource": "local",
@@ -40,6 +44,7 @@
       "kind": "local",
       "label": "App",
       "summary": "Asks the running Antigravity app on this Mac",
+      "note": "Works with Antigravity desktop builds that expose a local CSRF token. On Antigravity 2.36+, use Cloud or CLI.",
       "fetch": {
         "localServer": {
           "app": "Antigravity",
@@ -47,11 +52,9 @@
             "names": [
               "language_server",
               "language_server_macos",
-              "language_server_macos_arm",
-              "agy"
+              "language_server_macos_arm"
             ],
             "match": [
-              "(^|/|\\s)agy(\\s|$)",
               "--app_data_dir.*antigravity",
               "antigravity.*--app_data_dir",
               "/antigravity/",
@@ -80,20 +83,16 @@
           "timeout": 8
         }
       },
-      "fallback": "cloud",
       "mapping": {
         "script": {
           "file": "antigravity-usage.js"
         }
-      },
-      "fallbackOn": {
-        "cliNotFound": "cloud"
       }
     },
     {
       "kind": "cloud",
       "label": "Cloud",
-      "summary": "Reads your quota from Google with the login Antigravity saved, while the app is closed",
+      "summary": "Reads your quota from Google with the login Antigravity saved",
       "credential": {
         "keychain": {
           "service": "gemini",
@@ -246,6 +245,34 @@
         },
         "http.403": {
           "sessionExpired": "Sign in to Antigravity or run `agy` again."
+        }
+      },
+      "mapping": {
+        "script": {
+          "file": "antigravity-usage.js"
+        }
+      }
+    },
+    {
+      "kind": "cli",
+      "label": "CLI",
+      "summary": "Runs `agy -p /usage --output-format json` with your agy CLI login",
+      "fetch": {
+        "command": {
+          "cli": "agy",
+          "args": [
+            "-p",
+            "/usage",
+            "--output-format",
+            "json"
+          ],
+          "timeout": 25,
+          "workingDirectory": "dedicated"
+        }
+      },
+      "errors": {
+        "cli.missing": {
+          "cliNotFound": "agy"
         }
       },
       "mapping": {
