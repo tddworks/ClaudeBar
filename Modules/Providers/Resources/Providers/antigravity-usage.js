@@ -1,4 +1,4 @@
-// Antigravity's quota, from the running app, Google with its login, or `agy -p /usage --output-format json`.
+// Antigravity's quota, from the running app, Google with its login, or `agy usage --json`.
 // The quota summary states the shared pools by bucket; the older per-model
 // answers state one quota per model. A 5-hour bucket is 5 hours, a weekly one
 // a week; a model's quota is the 5-hour window. By 2026-10-31 Google's summary

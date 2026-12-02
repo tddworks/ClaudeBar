@@ -23,7 +23,7 @@ Pick a source in **Settings → Providers → Antigravity → Configuration**:
 |---|---|---|
 | **App** (default) | An Antigravity desktop app exposes a local CSRF token | The Antigravity desktop app running on this Mac |
 | **Cloud** | Antigravity 2.36+ (open or closed) | The sign-in Antigravity or `agy` saved in your Keychain, renewed with `agy models` when expired |
-| **CLI** | You use the `agy` CLI (with or without the desktop app) | The `agy` CLI installed and signed in (`agy -p /usage --output-format json`) |
+| **CLI** | You use the `agy` CLI (with or without the desktop app) | The `agy` CLI installed and signed in (`agy usage --json`) |
 
 ## Permissions
 
@@ -33,7 +33,7 @@ In **Cloud** mode, ClaudeBar reads your saved sign-in from the Keychain whether 
 
 - **"Session expired. Sign in to Antigravity or run `agy` again."** The saved sign-in lasts about an hour. When it has expired, ClaudeBar runs `agy models` once to renew it; this message means Google refused the renewed one too, so sign in again. Before this fix, it showed whenever nothing had run Antigravity for an hour, though you were signed in ([#541](https://github.com/tddworks/ClaudeBar/issues/541)).
 - **"Authentication required" in Cloud mode.** Open Antigravity or sign in with `agy`, then refresh. If ClaudeBar can't find `agy` to renew an expired sign-in, set its path under **CLI location**.
-- **"`agy` exited with code …" in CLI mode.** Run `agy -p /usage --output-format json` in a terminal to see why it failed. If `agy` asks you to sign in, sign in there and refresh.
+- **"`agy` exited with code …" in CLI mode.** Run `agy usage --json` in a terminal to see why it failed. If `agy` asks you to sign in, sign in there and refresh.
 - **"Command did not complete within the timeout" with the app closed** was a bug in 0.4.92 and earlier ([#301](https://github.com/tddworks/ClaudeBar/issues/301)): ClaudeBar treated "no Antigravity process" as a failure and never tried the Cloud Code fallback.
 - **The Claude pool shows as "Claude 5h" and "Claude 7d" cards, and the Gemini pool as Session and Weekly.** The cards are no longer grouped under "Gemini" / "Claude & others".
 - **"Authentication required" on App mode while Antigravity is running** means the Antigravity language server started without `--csrf_token` (Antigravity 2.36+ passes its bridge token over stdin). Switch to **Cloud** or **CLI** in Settings.

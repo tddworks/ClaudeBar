@@ -9,7 +9,7 @@ Antigravity is `Modules/Providers/Resources/Providers/antigravity.json` and `ant
 - **Three selectable data sources, no forced fallback**: **App** (`local`, default), **Cloud** (`cloud`), and **CLI** (`cli`). Pick the source you want in Settings → Providers → Antigravity → Configuration.
 - **`local` (App, default) is a `localServer` fetch** for the Antigravity desktop app's `language_server` process (`language_server`, `language_server_macos`, `language_server_macos_arm`): `csrfToken` and `extensionPort` read from its arguments, its listening ports, then the three language-server paths on each port over HTTPS (self-signed accepted on 127.0.0.1 only), the extension port over plain HTTP last. Readiness reads running executables' paths from the kernel, without starting a process. The Mac reads command lines with `pgrep -a -lf` and ports with `lsof`; Windows reads both from the kernel, running no program (#588).
 - **`cloud` (Cloud) is `http.steps`** over the daily and production Cloud Code hosts: the quota summary, then the per-model list unless a summary answered, then `loadCodeAssist` for the plan. Its key is the Keychain item `gemini` / `antigravity` (`encoding: goKeyringBase64`, `$.token.access_token`); a refused one is the `agy` hint.
-- **`cli` (CLI) is a `command` fetch** that runs `agy -p /usage --output-format json` in ClaudeBar's dedicated working directory (25 s timeout). It needs no running desktop app, no CSRF token, and no direct Keychain read from ClaudeBar: `agy` handles its own sign-in and prints `{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[...]}}}`.
+- **`cli` (CLI) is a `command` fetch** that runs `agy usage --json` in ClaudeBar's dedicated working directory (25 s timeout). It needs no running desktop app, no CSRF token, and no direct Keychain read from ClaudeBar: `agy` handles its own sign-in and prints `{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[...]}}}`.
 - **The login is renewed by its CLI** (`refresh: {"cli": …}`), as Gemini's is: on a 401 in Cloud mode, `agy models` runs, renews the Keychain item, and ClaudeBar reads the item again. The refresher does not write back, so ClaudeBar never writes the item. Top-level `"cli": ["agy", "~/.local/bin/agy"]` lets you set a custom `agy` binary in **CLI location** (rewriting both `cli` quota fetches and `cloud` token renewal) and falls back to `~/.local/bin/agy` when `agy` is not on your login shell's `PATH`.
 - **Window law.** The 5-hour buckets, `3p-5h` included, are 5 hours; the weekly ones a week; a per-model quota is the 5-hour window (the probe said 7 days).
 - **Not taken:** the card and menu-bar titles and groups (`compactTitle`, `menuBarTitle`, `group`) — page fields, not usage; added accounts, until one can carry a refreshable login.
@@ -18,7 +18,7 @@ Antigravity is `Modules/Providers/Resources/Providers/antigravity.json` and `ant
 
 1. **App (`local`, default)**: local language server of the running Antigravity desktop app.
 2. **Cloud (`cloud`)**: Google Cloud Code with the OAuth token Antigravity / `agy` saved in the Keychain (#201). Works with Antigravity 2.36+ (where `language_server` reads tokens from stdin instead of `--csrf_token`) and when the app is closed.
-3. **CLI (`cli`)**: runs `agy -p /usage --output-format json` over pipes. Works for CLI-only setups without the Antigravity desktop app and without ClaudeBar reading the Keychain directly.
+3. **CLI (`cli`)**: runs `agy usage --json` over pipes. Works for CLI-only setups without the Antigravity desktop app and without ClaudeBar reading the Keychain directly.
 
 `isAvailable()` checks the currently selected source. Switching between **App**, **Cloud**, and **CLI** in Settings changes the active source directly with no automatic fallback.
 
@@ -48,7 +48,7 @@ Antigravity is `Modules/Providers/Resources/Providers/antigravity.json` and `ant
 
 ## Quota summary
 
-`RetrieveUserQuotaSummary` is the only endpoint that reports both pools with both windows. `antigravity-usage.js` accepts the language-server envelope `{"response":{"groups":…}}`, the bare Cloud Code `{"groups":…}`, and the `agy -p /usage --output-format json` envelope `{"command":{"name":"usage","data":{"groups":…}}}`. Buckets are matched by exact `bucketId` (or `id`):
+`RetrieveUserQuotaSummary` is the only endpoint that reports both pools with both windows. `antigravity-usage.js` accepts the language-server envelope `{"response":{"groups":…}}`, the bare Cloud Code `{"groups":…}`, and the `agy usage --json` envelope `{"command":{"name":"usage","data":{"groups":…}}}`. Buckets are matched by exact `bucketId` (or `id`):
 
 | bucketId | Quota type | Card title | Menu bar |
 |---|---|---|---|

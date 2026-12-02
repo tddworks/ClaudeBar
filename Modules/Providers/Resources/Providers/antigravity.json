@@ -256,15 +256,13 @@
     {
       "kind": "cli",
       "label": "CLI",
-      "summary": "Runs `agy -p /usage --output-format json` with your agy CLI login",
+      "summary": "Runs `agy usage --json` with your agy CLI login",
       "fetch": {
         "command": {
           "cli": "agy",
           "args": [
-            "-p",
-            "/usage",
-            "--output-format",
-            "json"
+            "usage",
+            "--json"
           ],
           "timeout": 25,
           "workingDirectory": "dedicated"
