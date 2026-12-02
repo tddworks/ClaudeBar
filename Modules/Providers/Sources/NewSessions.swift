@@ -26,6 +26,11 @@ public protocol ShellLines: Sendable {
     func isInstalled(_ shell: LoginShell) -> Bool
     func install(_ shell: LoginShell) throws
     func remove(_ shell: LoginShell) throws
+    /// Brings a block that is already in `shell`'s file up to date, where it
+    /// lies — a file without a complete block is left alone. Whether anything
+    /// was written.
+    @discardableResult
+    func refresh(_ shell: LoginShell) throws -> Bool
 }
 
 /// *New terminal sessions* — which login each CLI starts with, and the shell
@@ -62,6 +67,9 @@ public final class NewSessions {
         self.announcer = announcer
         self.shell = shell
         self.isSetUp = shellLines.isInstalled(shell)
+        // Lines an earlier ClaudeBar wrote get this one's, in place — only
+        // where a block already is.
+        for shell in LoginShell.allCases where shellLines.isInstalled(shell) { _ = try? shellLines.refresh(shell) }
     }
 
     /// What a product's strip shows: the setup a choice waits for, the login
