@@ -119,10 +119,12 @@ struct InUseSettingsSection: View {
 
     var body: some View {
         @Bindable var policy = inUse.switchWhenLow
+        // The CLI's own variables, named as the shell lines name them.
+        let variables = inUse.command.environment.keys.sorted().joined(separator: ", ")
         VStack(alignment: .leading, spacing: 10) {
             Divider()
             Text("New terminal sessions").font(.subheadline.bold()).foregroundStyle(theme.textPrimary)
-            Text("The account marked IN USE above is the one `\(inUse.command.name)` starts with in your terminal. Sessions already running keep theirs; Claude Desktop and IDE extensions keep their own login.")
+            Text("The account marked IN USE above is the one `\(inUse.command.name)` starts with in your terminal. Sessions already running keep theirs; Claude Desktop and IDE extensions keep their own login. If your terminal already sets \(variables), that wins — ClaudeBar only sets it when it's empty.")
                 .font(.caption).foregroundStyle(theme.textSecondary)
 
             if settingUp || sessions.isWaiting(for: inUse.login) {

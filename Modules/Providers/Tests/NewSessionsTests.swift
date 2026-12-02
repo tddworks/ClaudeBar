@@ -14,6 +14,8 @@ struct NewSessionsTests {
     private final class Lines: ShellLines, @unchecked Sendable {
         var installed: Set<LoginShell> = []
         var failing = false
+        /// The shells whose lines were brought up to date, in the order asked.
+        var refreshed: [LoginShell] = []
         func lines(for shell: LoginShell) -> String { "# lines for \(shell.rawValue)" }
         func file(for shell: LoginShell) -> URL { URL(fileURLWithPath: "/Users/you/.\(shell.rawValue)rc") }
         func isInstalled(_ shell: LoginShell) -> Bool { installed.contains(shell) }
@@ -22,6 +24,11 @@ struct NewSessionsTests {
             installed.insert(shell)
         }
         func remove(_ shell: LoginShell) throws { installed.remove(shell) }
+        func refresh(_ shell: LoginShell) throws -> Bool {
+            if failing { throw CocoaError(.fileWriteNoPermission) }
+            refreshed.append(shell)
+            return true
+        }
     }
 
     private let temp = FileManager.default.temporaryDirectory.appendingPathComponent("new-sessions-\(UUID().uuidString)")
@@ -136,6 +143,30 @@ struct NewSessionsTests {
 
         #expect(sessions.problem?.contains("/Users/you/.zshrc") == true)
         #expect(sessions.isWaiting(in: codex))
+    }
+
+    // MARK: - Updating lines an earlier ClaudeBar wrote
+
+    @Test
+    func `should bring lines an earlier ClaudeBar installed up to date when the sessions start`() {
+        lines.installed = [.zsh, .fish]
+        let codex = codex()
+
+        _ = NewSessions(products: [codex], shellLines: lines, shell: .zsh)
+
+        #expect(lines.refreshed == [.zsh, .fish])
+    }
+
+    @Test
+    func `should keep going when the lines can't be refreshed`() {
+        lines.installed = [.zsh]
+        lines.failing = true
+        let codex = codex()
+
+        let sessions = NewSessions(products: [codex], shellLines: lines, shell: .zsh)
+
+        #expect(sessions.problem == nil)
+        #expect(sessions.isSetUp)
     }
 
     // MARK: - What the strip shows

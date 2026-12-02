@@ -45,7 +45,7 @@ struct ShellSetup: ShellLines {
                 return """
                 function \(command.name)
                     set -l d (cat "\(record)" 2>/dev/null)
-                    if test -n "$d"
+                    if test -n "$d"\(Self.leftAlone(command, in: .fish))
                         \(command.assignments(folder: "$d", quoted: false)) command \(command.name) $argv
                     else
                         command \(command.name) $argv
@@ -60,7 +60,7 @@ struct ShellSetup: ShellLines {
             return """
             \(alias == nil ? "" : "unalias \(command.name) 2>/dev/null\n")function \(command.name) {
               local d; d="$(cat "\(record)" 2>/dev/null)"
-              if [ -n "$d" ]; then \(command.assignments(folder: "$d")) \(program) "$@"; else \(program) "$@"; fi
+              if [ -n "$d" ]\(Self.leftAlone(command, in: shell)); then \(command.assignments(folder: "$d")) \(program) "$@"; else \(program) "$@"; fi
             }
             """
         }
@@ -73,6 +73,17 @@ struct ShellSetup: ShellLines {
         \(Self.end)
 
         """
+    }
+
+    /// The rest of the test that leaves the person's own value alone: the
+    /// folder applies only while every variable of the CLI is empty — a value
+    /// the terminal already set (`export VAR=…`, `VAR=… claude`) wins as it
+    /// is. One variable set keeps the whole command as the person had it, so
+    /// a CLI's variables are read together, in name order.
+    private static func leftAlone(_ command: TerminalCommand, in shell: LoginShell) -> String {
+        command.variables.map { name in
+            shell == .fish ? "; and test -z \"$\(name)\"" : " && [ -z \"${\(name):-}\" ]"
+        }.joined()
     }
 
     /// Writes the block, replacing any earlier one, and keeps the rest of the file.
@@ -96,6 +107,23 @@ struct ShellSetup: ShellLines {
         }
     }
 
+    /// Brings a block that is already in `shell`'s file up to date, where it
+    /// lies — a file without a complete block is left alone. A symlinked file
+    /// is rewritten through to its target, the link left in place. Whether
+    /// anything was written.
+    @discardableResult
+    func refresh(_ shell: LoginShell) throws -> Bool {
+        // A symlinked file is updated through to its target, the link left in place.
+        let url = file(for: shell).resolvingSymlinksInPath()
+        guard let text = try? String(contentsOf: url, encoding: .utf8), let block = text.blockRange else { return false }
+        // The marker's line ends the block: the file's own newline after it stays.
+        let lines = lines(for: shell).trimmingCharacters(in: .newlines)
+        guard text[block] != Substring(lines) else { return false }
+        let updated = String(text[..<block.lowerBound]) + lines + String(text[block.upperBound...])
+        try Data(updated.utf8).write(to: url, options: .atomic)
+        return true
+    }
+
     /// The program an `alias name=…` line in `text` runs, the last one winning.
     static func alias(_ name: String, in text: String) -> String? {
         let pattern = #"(?m)^\s*alias\s+"# + NSRegularExpression.escapedPattern(for: name) + #"=(['"]?)(.+?)\1\s*$"#
@@ -108,12 +136,19 @@ struct ShellSetup: ShellLines {
 }
 
 private extension String {
+    /// Where ClaudeBar's block lies in the text, its `end` included and the
+    /// newline after it left out — `nil` unless both markers are there.
+    var blockRange: Range<String.Index>? {
+        guard let start = range(of: ShellSetup.begin),
+              let end = range(of: ShellSetup.end, range: start.upperBound..<endIndex) else { return nil }
+        return start.lowerBound..<end.upperBound
+    }
+
     /// The text without ClaudeBar's block.
     func removingBlock() -> String {
-        guard let start = range(of: ShellSetup.begin),
-              let end = range(of: ShellSetup.end, range: start.upperBound..<endIndex) else { return self }
-        var after = end.upperBound
+        guard let block = blockRange else { return self }
+        var after = block.upperBound
         if after < endIndex, self[after] == "\n" { after = index(after: after) }
-        return String(self[..<start.lowerBound] + self[after...])
+        return String(self[..<block.lowerBound] + self[after...])
     }
 }

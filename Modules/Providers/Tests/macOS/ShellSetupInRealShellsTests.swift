@@ -47,7 +47,70 @@ struct ShellSetupInRealShellsTests {
         #expect(try run(shell, "claude", path: false) == "CLAUDE_CONFIG_DIR=/Users/you/.claude-work args=--version")
     }
 
+    @Test(arguments: [LoginShell.zsh, .bash])
+    func `should keep a variable the shell already set`(shell: LoginShell) throws {
+        try setup.install(shell)
+        try record("claude", "/Users/you/.claude-work")
+        try record("codex", "/Users/you/.codex-work")
+
+        // Inherited, as from a line the person's shell ran before this one.
+        #expect(try run(shell, "claude", environment: ["CLAUDE_CONFIG_DIR": "/mine"]) == "CLAUDE_CONFIG_DIR=/mine args=--version")
+        // Exported by the person's own shell.
+        #expect(try run(shell, "claude", before: "export CLAUDE_CONFIG_DIR=/mine") == "CLAUDE_CONFIG_DIR=/mine args=--version")
+        // Set for that one command.
+        #expect(try run(shell, "claude", prefix: "CLAUDE_CONFIG_DIR=/mine") == "CLAUDE_CONFIG_DIR=/mine args=--version")
+
+        #expect(try run(shell, "codex", environment: ["CODEX_HOME": "/mine"]) == "CODEX_HOME=/mine args=--version")
+        #expect(try run(shell, "codex", before: "export CODEX_HOME=/mine") == "CODEX_HOME=/mine args=--version")
+        #expect(try run(shell, "codex", prefix: "CODEX_HOME=/mine") == "CODEX_HOME=/mine args=--version")
+
+        // Set, but empty: ClaudeBar's folder applies.
+        #expect(try run(shell, "claude", environment: ["CLAUDE_CONFIG_DIR": ""]) == "CLAUDE_CONFIG_DIR=/Users/you/.claude-work args=--version")
+        #expect(try run(shell, "codex", environment: ["CODEX_HOME": ""]) == "CODEX_HOME=/Users/you/.codex-work args=--version")
+    }
+
+    @Test(arguments: [LoginShell.zsh, .bash])
+    func `should still run the aliased program on the variable the shell already set`(shell: LoginShell) throws {
+        let program = try fakeCLI("claude", in: "local")
+        try write(shell == .zsh ? ".zshrc" : ".bash_profile", "alias claude=\"\(program.path)\"\n")
+        try setup.install(shell)
+        try record("claude", "/Users/you/.claude-work")
+
+        #expect(try run(shell, "claude", environment: ["CLAUDE_CONFIG_DIR": "/mine"], path: false) == "CLAUDE_CONFIG_DIR=/mine args=--version")
+    }
+
+    @Test(arguments: [LoginShell.zsh, .bash])
+    func `should start on the chosen folder again once an earlier block is refreshed`(shell: LoginShell) throws {
+        try write(shell == .zsh ? ".zshrc" : ".bash_profile", oldBlock())
+        try record("claude", "/Users/you/.claude-work")
+        try record("codex", "/Users/you/.codex-work")
+
+        #expect(try setup.refresh(shell) == true)
+
+        #expect(try run(shell, "claude") == "CLAUDE_CONFIG_DIR=/Users/you/.claude-work args=--version")
+        #expect(try run(shell, "codex", environment: ["CODEX_HOME": "/mine"]) == "CODEX_HOME=/mine args=--version")
+    }
+
     // MARK: - Helpers
+
+    /// The block ClaudeBar wrote before it left a variable the person set alone.
+    private func oldBlock() -> String {
+        """
+        \(ShellSetup.begin)
+        # ClaudeBar → In use: new claude and codex sessions start on the login chosen in ClaudeBar.
+        # Delete this block, or turn it off in ClaudeBar's Settings, to go back.
+        function claude {
+          local d; d="$(cat "$HOME/.claudebar/in-use/claude" 2>/dev/null)"
+          if [ -n "$d" ]; then CLAUDE_CONFIG_DIR="$d" command claude "$@"; else command claude "$@"; fi
+        }
+        function codex {
+          local d; d="$(cat "$HOME/.claudebar/in-use/codex" 2>/dev/null)"
+          if [ -n "$d" ]; then CODEX_HOME="$d" command codex "$@"; else command codex "$@"; fi
+        }
+        \(ShellSetup.end)
+
+        """
+    }
 
     private func write(_ name: String, _ text: String) throws {
         let url = home.appendingPathComponent(name)
@@ -70,13 +133,17 @@ struct ShellSetupInRealShellsTests {
     }
 
     /// Runs `<command> --version` in `shell` with the installed file sourced,
-    /// as an interactive session would.
-    private func run(_ shell: LoginShell, _ command: String, environment: [String: String] = [:], path: Bool = true) throws -> String {
+    /// as an interactive session would — `before` it whatever the person's own
+    /// shell already did, `prefix` in front of the command on its own line.
+    private func run(_ shell: LoginShell, _ command: String, environment: [String: String] = [:],
+                     path: Bool = true, before: String = "", prefix: String = "") throws -> String {
         if path { try fakeCLI(command) }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: shell == .zsh ? "/bin/zsh" : "/bin/bash")
         let file = setup.file(for: shell).path
-        let script = shell == .bash ? "shopt -s expand_aliases; . '\(file)'\n\(command) --version" : ". '\(file)'\n\(command) --version"
+        let sourced = shell == .bash ? "shopt -s expand_aliases; . '\(file)'" : ". '\(file)'"
+        let call = prefix.isEmpty ? "\(command) --version" : "\(prefix) \(command) --version"
+        let script = [sourced, before, call].filter { !$0.isEmpty }.joined(separator: "\n")
         process.arguments = ["-f", "-c", script].filter { shell == .zsh || $0 != "-f" }
         process.environment = ["HOME": home.path, "PATH": home.appendingPathComponent("bin").path + ":/usr/bin:/bin"]
             .merging(environment) { _, given in given }

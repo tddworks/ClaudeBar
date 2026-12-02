@@ -129,6 +129,10 @@ public struct TerminalCommand: Sendable, Equatable {
         self.environment = environment
     }
 
+    /// The variables, in name order — what the shell lines leave alone when any
+    /// of them is already set.
+    var variables: [String] { environment.keys.sorted() }
+
     /// `CODEX_HOME="$d"` — each variable, in name order, set as it is for a
     /// login whose folder the shell holds in `folder`.
     public func assignments(folder: String, quoted: Bool = true) -> String {
