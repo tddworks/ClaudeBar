@@ -37,6 +37,9 @@ struct ShellSetup: ShellLines {
     }
 
     /// The lines, as the setup sheet shows them and `install` writes them.
+    /// The folder is held in a local named `claudebar_folder`, a name no CLI
+    /// variable is likely to share, since the empty-variable tests read the
+    /// configured names.
     func lines(for shell: LoginShell) -> String {
         let existing = (try? String(contentsOf: file(for: shell), encoding: .utf8)) ?? ""
         let body = commands.map { command -> String in
@@ -44,9 +47,9 @@ struct ShellSetup: ShellLines {
             if shell == .fish {
                 return """
                 function \(command.name)
-                    set -l d (cat "\(record)" 2>/dev/null)
-                    if test -n "$d"\(Self.leftAlone(command, in: .fish))
-                        \(command.assignments(folder: "$d", quoted: false)) command \(command.name) $argv
+                    set -l claudebar_folder (cat "\(record)" 2>/dev/null)
+                    if test -n "$claudebar_folder"\(Self.leftAlone(command, in: .fish))
+                        \(command.assignments(folder: "$claudebar_folder", quoted: false)) command \(command.name) $argv
                     else
                         command \(command.name) $argv
                     end
@@ -59,8 +62,8 @@ struct ShellSetup: ShellLines {
             let program = alias ?? "command \(command.name)"
             return """
             \(alias == nil ? "" : "unalias \(command.name) 2>/dev/null\n")function \(command.name) {
-              local d; d="$(cat "\(record)" 2>/dev/null)"
-              if [ -n "$d" ]\(Self.leftAlone(command, in: shell)); then \(command.assignments(folder: "$d")) \(program) "$@"; else \(program) "$@"; fi
+              local claudebar_folder; claudebar_folder="$(cat "\(record)" 2>/dev/null)"
+              if [ -n "$claudebar_folder" ]\(Self.leftAlone(command, in: shell)); then \(command.assignments(folder: "$claudebar_folder")) \(program) "$@"; else \(program) "$@"; fi
             }
             """
         }

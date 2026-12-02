@@ -100,13 +100,13 @@ struct ShellSetupTests {
         let lines = setup.lines(for: shell)
 
         if shell == .fish {
-            #expect(lines.contains(#"if test -n "$d"; and test -z "$CLAUDE_CONFIG_DIR""#))
-            #expect(lines.contains(#"if test -n "$d"; and test -z "$CODEX_HOME""#))
+            #expect(lines.contains(#"if test -n "$claudebar_folder"; and test -z "$CLAUDE_CONFIG_DIR""#))
+            #expect(lines.contains(#"if test -n "$claudebar_folder"; and test -z "$CODEX_HOME""#))
             // fish reads an unset variable as the empty string, quoted or not.
             #expect(!lines.contains("${"))
         } else {
-            #expect(lines.contains(#"if [ -n "$d" ] && [ -z "${CLAUDE_CONFIG_DIR:-}" ]; then CLAUDE_CONFIG_DIR="$d" command claude "$@"; else command claude "$@"; fi"#))
-            #expect(lines.contains(#"if [ -n "$d" ] && [ -z "${CODEX_HOME:-}" ]; then CODEX_HOME="$d" command codex "$@"; else command codex "$@"; fi"#))
+            #expect(lines.contains(#"if [ -n "$claudebar_folder" ] && [ -z "${CLAUDE_CONFIG_DIR:-}" ]; then CLAUDE_CONFIG_DIR="$claudebar_folder" command claude "$@"; else command claude "$@"; fi"#))
+            #expect(lines.contains(#"if [ -n "$claudebar_folder" ] && [ -z "${CODEX_HOME:-}" ]; then CODEX_HOME="$claudebar_folder" command codex "$@"; else command codex "$@"; fi"#))
         }
     }
 
@@ -118,8 +118,20 @@ struct ShellSetupTests {
             ]),
         ], home: home)
 
-        #expect(kimi.lines(for: .zsh).contains(#"if [ -n "$d" ] && [ -z "${KIMI_CODE_HOME:-}" ] && [ -z "${KIMI_SHARE_DIR:-}" ]; then"#))
-        #expect(kimi.lines(for: .fish).contains(#"if test -n "$d"; and test -z "$KIMI_CODE_HOME"; and test -z "$KIMI_SHARE_DIR""#))
+        #expect(kimi.lines(for: .zsh).contains(#"if [ -n "$claudebar_folder" ] && [ -z "${KIMI_CODE_HOME:-}" ] && [ -z "${KIMI_SHARE_DIR:-}" ]; then"#))
+        #expect(kimi.lines(for: .fish).contains(#"if test -n "$claudebar_folder"; and test -z "$KIMI_CODE_HOME"; and test -z "$KIMI_SHARE_DIR""#))
+    }
+
+    @Test
+    func `should keep the folder apart from a CLI variable of the same simple name`() {
+        let tool = ShellSetup(commands: [
+            TerminalCommand(name: "tool", environment: ["d": "{{account.folder}}"]),
+        ], home: home)
+
+        // The test reads the CLI's own variable, not the local holding the folder.
+        #expect(tool.lines(for: .zsh).contains(#"local claudebar_folder"#))
+        #expect(tool.lines(for: .zsh).contains(#"[ -n "$claudebar_folder" ] && [ -z "${d:-}" ]"#))
+        #expect(tool.lines(for: .fish).contains(#"test -n "$claudebar_folder"; and test -z "$d""#))
     }
 
     // MARK: - Bringing an earlier block up to date

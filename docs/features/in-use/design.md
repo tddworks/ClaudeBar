@@ -94,7 +94,7 @@ Views never compare accounts, inspect folders, count logins or read quotas.
 | What the strip shows | `NewSessions.state(of:)` |
 | The lines are written once, replace an alias for the CLI, and removing takes out nothing else | `ShellSetup` |
 | The block sets a CLI's variables only when they are empty; a value the terminal already sets wins | `ShellSetup` |
-| A block already installed is brought up to date in place at launch; a file without one is left alone | `NewSessions.init` |
+| A block already installed is brought up to date in place at launch, when its file can be written; a file without one is left alone | `NewSessions.init` |
 | What follows a refresh is never the Monitor's | `QuotaMonitor.onRefreshed` |
 | `claudebar://use` takes exactly `provider` and `account`, each once | `URLSchemeAction` |
 
