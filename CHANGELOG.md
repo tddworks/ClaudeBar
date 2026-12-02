@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Breaking: Antigravity's App no longer falls back to Cloud. Select Cloud or CLI in Settings if you relied on it. App stays the default. Cloud works with 2.36+; CLI runs `agy -p /usage --output-format json`. You can set a custom `agy` path. ClaudeBar uses the official icon. ([#726](https://github.com/tddworks/ClaudeBar/pull/726)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/antigravity/README.md)
+
 ---
 
 ## [0.5.30] - 2026-11-28
