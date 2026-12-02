@@ -19,7 +19,7 @@ struct AntigravityDefinitionTests {
         pid: 26416, path: "/Applications/Antigravity.app/Contents/Resources/app/extensions/antigravity/bin/language_server_macos_arm",
         commandLine: "/Applications/Antigravity.app/Contents/Resources/app/extensions/antigravity/bin/language_server_macos_arm --csrf_token 9f808dbe-cb96-4829 --extension_server_port 58445 --app_data_dir antigravity",
         ports: [42135])
-    /// Real `agy -p /usage --output-format json` envelope, including Go's
+    /// Real `agy usage --json` envelope, including Go's
     /// epoch-zero timestamp on unused 100% pools.
     nonisolated static let cliUsageJSON = #"{"conversation_id":"","status":"SUCCESS","response":"Gemini Models\tWeekly Limit Remaining\t86%\t2026-12-08T06:13:58Z\n","duration_seconds":0,"num_turns":0,"command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.85,"reset_time":"2026-12-08T06:13:58Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.42,"reset_time":"2026-12-01T11:13:58Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"},{"id":"3p-5h","window":"5h","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}"#
     /// `agy` process without `--csrf_token` (as started interactively).
@@ -69,7 +69,7 @@ struct AntigravityDefinitionTests {
 
     /// `answers`: path suffix → (status, body); anything else is a 404.
     /// `renewed`: the login `agy` saves when `agy models` runs.
-    /// `cliOutput`: stdout/stderr `agy -p /usage --output-format json` prints (non-nil means `agy` is installed).
+    /// `cliOutput`: stdout/stderr `agy usage --json` prints (non-nil means `agy` is installed).
     private func make(source: String? = nil, running: Bool = true, app: RunningProgram = Self.app, answers: [String: (Int, String)] = [:], keychain: String? = nil,
                       renewed: String? = nil, cliOutput: String? = nil, cliExitCode: Int32 = 0, seen: Seen = Seen()) throws -> Provider {
         let login = Login(keychain)
@@ -172,7 +172,7 @@ struct AntigravityDefinitionTests {
         #expect(quotas[2].resetsAt == nil)
         #expect(quotas[3].resetsAt == nil)
         let call = try #require(seen.commands.first)
-        #expect(call.args == ["-p", "/usage", "--output-format", "json"])
+        #expect(call.args == ["usage", "--json"])
     }
 
     @Test func `should skip disabled buckets and ignore stderr lines around agy CLI JSON`() async throws {
@@ -336,7 +336,7 @@ struct AntigravityDefinitionTests {
             return
         }
         #expect(command.cli == "/opt/tools/bin/agy")
-        #expect(command.args == ["-p", "/usage", "--output-format", "json"])
+        #expect(command.args == ["usage", "--json"])
         guard case .refreshing(_, .cli(let refresh)) = definition.dataSource("cloud")?.credential else {
             Issue.record("Expected a CLI credential refresh")
             return
