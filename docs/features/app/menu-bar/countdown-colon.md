@@ -98,11 +98,13 @@ Each `ObservationRenderSync.sync()` arms a **new** `withObservationTracking` reg
 
 For a `2d` or `45m` label the flag stays constant, so `LabelContent` compares equal across ticks and `render()` early-outs before touching the image. Those labels get the freshness fix (they still recompute, so `45m` → `44m` lands on time) at the cost of one struct comparison per tick, with no repaint until the text genuinely changes.
 
-### Writes coalesce to at most one per second
+### Content writes coalesce to at most one per second
 
 The blink originally painted straight through: every changed `LabelContent` composed an image and re-set the button's tooltip and accessibility label, twice a second for an H:MM countdown. That is a stream of updates into the Control Center status-items XPC service, and on macOS 26.6 that service can abort inside its own serializer under exactly such a stream — the app dies four times a day and the menu bar item vanishes ([#281](https://github.com/tddworks/ClaudeBar/issues/281)).
 
 `StatusItemWriteGate` sits between `render()` and the button: the first write goes out immediately, renders landing inside the one-second window only replace the pending content, and a single trailing flush publishes the latest content when the window closes. The tick rate matches the gate (1s), so each blink phase lands on a window boundary and the phases keep alternating; a 0.5s tick under this gate would replace the bright phase with the dim one inside every window and leave the colon permanently dimmed. Tooltip and accessibility text are skipped entirely when unchanged, which removes the remaining per-tick string writes. The Apple-side abort itself cannot be reproduced in a unit test; the tests pin the update-rate reduction.
+
+SwiftUI can also replace the image with its transparent placeholder. The independent restore gate restores the first two wipes synchronously so the icon stays visible when the menu opens and closes quickly. Further wipes coalesce to one restore per second, with the latest image used for the trailing restore. A second without a wipe allows another immediate pair. At 32 wipes in a one-second counting window, restoration pauses and the pending restore is discarded. Unchanged refreshes leave the placeholder in place. Applying changed label content resumes restoration. Each new status-item attachment starts with a fresh gate.
 
 ## Scope
 
@@ -115,7 +117,8 @@ The colon only exists in the **1h–24h** range — that is the shape `compactRe
 | `Sources/App/MenuBar/CountdownColon.swift` | New — locates countdown colons |
 | `Sources/App/Monitoring/ObservationRenderSync.swift` | New `refreshNow()` |
 | `Sources/App/StatusItemLabelDriver.swift` | Blink timer + lifecycle, `LabelContent.colonVisible`, `CountdownColonStyle`, both renderers |
-| `Sources/App/StatusItemWriteGate.swift` | Coalescer gating all status-item writes (#281) |
+| `Sources/App/StatusItemWriteGate.swift` | Coalesces label content writes (#281) |
+| `Sources/App/StatusItemImageRestoreGate.swift` | Bounds placeholder restores independently (#727) |
 
 ## Tests
 
