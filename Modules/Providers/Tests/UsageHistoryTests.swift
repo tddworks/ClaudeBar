@@ -18,12 +18,12 @@ struct UsageHistoryTests {
         return UsageHistory(log: DataSources.makeUsageLog(definition, environment: { _ in nil }, homeDirectory: home))
     }
 
-    private func log(_ entries: [(cost: String, daysAgo: Int)]) throws {
+    private func log(_ entries: [(cost: String, daysAgo: Int)], now: Date = Date()) throws {
         let dir = home.appendingPathComponent(".acme")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let lines = entries.map { entry -> String in
-            let day = DataSources.calendar().date(byAdding: .day, value: -entry.daysAgo, to: Date())!
-            let at = entry.daysAgo == 0 ? Date() : DataSources.calendar().startOfDay(for: day).addingTimeInterval(43_200)
+            let day = DataSources.calendar().date(byAdding: .day, value: -entry.daysAgo, to: now)!
+            let at = entry.daysAgo == 0 ? now : DataSources.calendar().startOfDay(for: day).addingTimeInterval(43_200)
             return #"{"at":\#(at.timeIntervalSince1970),"tokens":1000,"cost":\#(entry.cost)}"#
         }
         try lines.joined(separator: "\n").write(to: dir.appendingPathComponent("log.jsonl"), atomically: true, encoding: .utf8)
@@ -108,14 +108,18 @@ struct UsageHistoryTests {
     }
 
     @Test
-    func `should show the last twenty-four hours, what was used just now in the last one`() async throws {
-        try log([("14", 0), ("41", 29)])
+    func `should show the last twenty-four hours, what was used just now in its own hour`() async throws {
+        let written = Date()
+        try log([("14", 0), ("41", 29)], now: written)
         let history = history()
 
         await history.read()
 
+        // The hour the record was written in, whichever hour the read ran in.
         let hours = try #require(history.lastDay)
-        #expect(hours.hours.last.flatMap { hours.value(of: $0, in: .cost) } == 14)
+        let holding = hours.hours.filter { $0.start <= written && written < $0.end }
+        #expect(holding.count == 1)
+        #expect(holding.first.flatMap { hours.value(of: $0, in: .cost) } == 14)
         #expect(hours.total(in: .cost) == 14)
     }
 

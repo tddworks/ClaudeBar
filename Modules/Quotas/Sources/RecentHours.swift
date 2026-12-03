@@ -49,7 +49,9 @@ public struct RecentHours: Sendable, Equatable {
             kept.append((start, day, hour))
         }
         hours = kept.enumerated().map { index, slot in
-            let end = index + 1 < kept.count ? kept[index + 1].start : slot.start.addingTimeInterval(3600)
+            // The last hour runs to the end of the clock hour that holds now,
+            // through the second pass of an hour that comes twice.
+            let end = index + 1 < kept.count ? kept[index + 1].start : last.addingTimeInterval(3600)
             let spend: Spend? = byDay[slot.day]?.hours.lines.map { lines in
                 lines.filter { $0.hour == slot.hour }.reduce(.none) { $0 + $1.spend }
             }
@@ -72,19 +74,24 @@ public struct RecentHours: Sendable, Equatable {
         hours.allSatisfy { hour in Days.Unit.allCases.allSatisfy { (value(of: hour, in: $0) ?? 0) == 0 } }
     }
 
+    /// Whether any hour holds tokens its log didn't split into input and
+    /// output — a log that keeps only a total.
+    public var hasUnsplitTokens: Bool { hours.contains { ($0.spend?.unsplitTokens ?? 0) > 0 } }
+
     /// Whether any hour's spend isn't known.
     public var hasUnknownHours: Bool { hours.contains { !$0.isKnown } }
 
     /// The window running on these hours: the shortest window among
     /// `quotas` whose length the quota states, no longer than the hours
-    /// span, and whose reset is still ahead — from its reset less its
-    /// length to its reset. Nil when no quota has one.
+    /// span, and running now: its reset still ahead and its start passed —
+    /// from its reset less its length to its reset. Nil when no quota has one.
     public func window(of quotas: [UsageQuota]) -> DateInterval? {
         let span = TimeInterval(Self.span) * 3600
         return quotas
             .compactMap { quota -> (length: TimeInterval, resets: Date)? in
                 guard let window = quota.window, let length = window.length, length > 0, length <= span,
-                      let resets = window.resetsAt, resets > now else { return nil }
+                      let resets = window.resetsAt, resets > now,
+                      resets.timeIntervalSince(now) <= length else { return nil }
                 return (length, resets)
             }
             .min { $0.length < $1.length }

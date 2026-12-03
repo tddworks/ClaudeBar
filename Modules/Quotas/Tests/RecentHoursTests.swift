@@ -84,6 +84,17 @@ struct RecentHoursTests {
         #expect(hours.total(in: .tokens) == 900)
     }
 
+    /// A log that keeps only a total (Mistral's sessions) says no input or output.
+    @Test func `should say when an hour holds tokens its log didn't split into input and output`() {
+        let split = recent([day(yesterday, hours: []), day(today, hours: [
+            HourUsageLine(hour: 16, spend: Spend(inputTokens: 600, outputTokens: 300, totalTokens: 900))])])
+        let totalOnly = recent([day(yesterday, hours: []), day(today, hours: [hour(16, cost: 2, tokens: 900)])])
+
+        #expect(!split.hasUnsplitTokens)
+        #expect(totalOnly.hasUnsplitTokens)
+        #expect(totalOnly.hours[23].spend?.unsplitTokens == 900)
+    }
+
     @Test func `should be empty when no known hour held anything`() {
         let idle = recent([day(yesterday, hours: [hour(2, cost: 9)]), day(today, hours: [])])
         let used = recent([day(yesterday, hours: []), day(today, hours: [hour(16, cost: 2)])])
@@ -104,6 +115,29 @@ struct RecentHoursTests {
         let twos = hours.hours.filter { berlin.component(.hour, from: $0.start) == 2 && berlin.isDate($0.start, inSameDayAs: day) }
         #expect(twos.count == 1)
         #expect(hours.total(in: .cost) == 4)
+    }
+
+    @Test func `should end with the hour that holds now during the hour that comes twice`() throws {
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        // 2026-10-25 01:30 UTC is the second 02:30 in Berlin, CET.
+        let secondHalfPastTwo = Date(timeIntervalSince1970: 1_792_891_800)
+        let day = berlin.startOfDay(for: secondHalfPastTwo)
+        let before = try #require(berlin.date(byAdding: .day, value: -1, to: day))
+        let hours = recent([self.day(before, hours: []), self.day(day, hours: [])], at: secondHalfPastTwo, calendar: berlin)
+
+        let last = try #require(hours.hours.last)
+        #expect(last.start <= secondHalfPastTwo && secondHalfPastTwo < last.end)
+    }
+
+    @Test func `should mark the running window, not a shorter one that has not started`() {
+        let running = UsageQuota(percentRemaining: 30, quotaType: .session, providerId: "claude",
+                                 resetsAt: now.addingTimeInterval(3600), windowDuration: 5 * 3600)
+        let notStarted = UsageQuota(percentRemaining: 90, quotaType: .timeLimit("burst"), providerId: "claude",
+                                    resetsAt: now.addingTimeInterval(2 * 3600), windowDuration: 3600)
+        let hours = recent([day(yesterday, hours: []), day(today, hours: [])])
+
+        #expect(hours.window(of: [notStarted, running])?.end == running.resetsAt)
     }
 
     @Test func `should mark the running window of the shortest quota that fits in the hours`() {
