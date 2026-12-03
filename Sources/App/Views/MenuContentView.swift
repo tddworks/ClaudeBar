@@ -1392,9 +1392,11 @@ struct MenuContentView: View {
             }
         }
 
-        // The same login's last thirty days, as a chart.
+        // The same login's last thirty days, as a chart — and its last
+        // twenty-four hours, with its quota's running window on them.
         if let lastThirtyDays {
-            UsageHistoryChartView(days: lastThirtyDays)
+            UsageHistoryChartView(days: lastThirtyDays, lastDay: history?.lastDay,
+                                  quotas: account?.snapshot?.quotas ?? [])
         }
 
         // …and the shape of the last year: the heatmap, the models it

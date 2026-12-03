@@ -16,6 +16,8 @@ Each card ends with a line like "Vs Sep 23 +$5.00 (12.5%)": green when today is 
 
 Below them, **Daily usage — last 30 days** charts the same login's last thirty days, one bar a day: **Cost**, **Tokens** (input and output), **Cache** (writes and reads) or **Models** (the bar stacked by the models the tool's log names, with each model's thirty-day part listed under the chart — hover a day and the same list shows that day's parts; only when the log names models), with the thirty-day total in the corner. Hover a bar to see that day. The chip you pick is the unit everything speaks: the corner total, the hovered day's value and each model's part are all in it. **Cost** is offered only when the log prices its records and a day holds a cost — a log that writes a cost of zero everywhere (a free plan) counts tokens instead.
 
+The chart's **24h** chip switches it to **Hourly usage — last 24 hours**: one bar per clock hour, the last one being the hour you're in, counted in the same Cost, Tokens or Cache. When the provider's limits include a window of 24 hours or less with a known length and reset time (Claude's five-hour *Session*, OpenCode Go's *$12 per 5 hours*), its current window is a tinted band behind its hours, with its length (`5h window`) in the legend, so you can see which hours used it up. Hover an hour to see its value. An hour from a day whose hours were never kept (summed before ClaudeBar kept hours, and the tool has since cleared its logs) is a faint slot reading *hours not kept*, never a zero. The hours don't split by model.
+
 ## Quick start
 
 The cards and the chart are **on by default**. Turn each off or on in Settings → **General** → **Usage in the popover**: **Today** is the cards, **Last 30 days** the chart.

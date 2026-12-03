@@ -1,0 +1,146 @@
+import Foundation
+import Testing
+@testable import Quotas
+
+/// *Which hours spent it* — the last twenty-four clock hours, read from the
+/// days' own hour lines, with the quota's running window marked on them
+/// (daily-usage design §7).
+@Suite
+struct RecentHoursTests {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    /// 2026-10-20 00:00 UTC, and the day before.
+    private let today = Date(timeIntervalSince1970: 1_792_454_400)
+    private var yesterday: Date { today.addingTimeInterval(-86_400) }
+    /// Today, 16:30.
+    private var now: Date { today.addingTimeInterval(16.5 * 3600) }
+
+    private func hour(_ hour: Int, cost: Decimal, tokens: Int = 0) -> HourUsageLine {
+        HourUsageLine(hour: hour, spend: Spend(totalTokens: tokens, cost: cost))
+    }
+
+    private func day(_ date: Date, hours: [HourUsageLine]?, calendar: Calendar? = nil) -> DailyUsageStat {
+        let lines = hours ?? []
+        let cost = lines.reduce(Decimal(0)) { $0 + $1.spend.cost }
+        let tokens = lines.reduce(0) { $0 + $1.spend.totalTokens }
+        return DailyUsageStat(date: date, totalCost: hours == nil ? 1 : cost, totalTokens: hours == nil ? 10 : tokens,
+                              workingTime: 0, sessionCount: 1, hours: hours.map(DayHours.known) ?? .notRead)
+    }
+
+    private func recent(_ stats: [DailyUsageStat], at now: Date? = nil, calendar: Calendar? = nil) -> RecentHours {
+        RecentHours(of: Days(stats, knowsCost: true), endingAt: now ?? self.now, calendar: calendar ?? self.calendar)
+    }
+
+    @Test func `should show twenty-four hours, the last one holding now`() {
+        let hours = recent([day(yesterday, hours: []), day(today, hours: [])])
+
+        #expect(hours.hours.count == 24)
+        #expect(hours.hours.last?.start == today.addingTimeInterval(16 * 3600))
+        #expect(hours.hours.first?.start == yesterday.addingTimeInterval(17 * 3600))
+    }
+
+    @Test func `should read each hour from its own day`() {
+        let hours = recent([day(yesterday, hours: [hour(18, cost: 3), hour(9, cost: 50)]),
+                            day(today, hours: [hour(16, cost: 2), hour(9, cost: 5)])])
+
+        #expect(hours.value(of: hours.hours[1], in: .cost) == 3)   // yesterday 18:00
+        #expect(hours.value(of: hours.hours[16], in: .cost) == 5)  // today 09:00
+        #expect(hours.value(of: hours.hours[23], in: .cost) == 2)  // today 16:00
+        #expect(hours.total(in: .cost) == 10)                      // yesterday 09:00 is outside
+    }
+
+    @Test func `should read an idle hour of a known day as nothing`() {
+        let hours = recent([day(yesterday, hours: []), day(today, hours: [hour(16, cost: 2)])])
+
+        #expect(hours.value(of: hours.hours[10], in: .cost) == 0)
+        #expect(hours.hours[10].isKnown)
+    }
+
+    /// A day kept before hours were: it used something, and nothing says when.
+    @Test func `should say an hour is not known when its day's hours were never kept`() {
+        let hours = recent([day(yesterday, hours: nil), day(today, hours: [hour(16, cost: 2)])])
+
+        #expect(!hours.hours[0].isKnown)
+        #expect(hours.value(of: hours.hours[0], in: .cost) == nil)
+        #expect(hours.hours[23].isKnown)
+        #expect(hours.hasUnknownHours)
+        #expect(hours.total(in: .cost) == 2)
+    }
+
+    @Test func `should say an hour is not known when the range holds no day for it`() {
+        let hours = recent([day(today, hours: [hour(16, cost: 2)])])
+
+        #expect(!hours.hours[0].isKnown)
+        #expect(hours.hours[23].isKnown)
+    }
+
+    @Test func `should read the hours in the unit asked`() {
+        let hours = recent([day(yesterday, hours: []), day(today, hours: [hour(16, cost: 2, tokens: 900)])])
+
+        #expect(hours.total(in: .tokens) == 900)
+    }
+
+    @Test func `should be empty when no known hour held anything`() {
+        let idle = recent([day(yesterday, hours: [hour(2, cost: 9)]), day(today, hours: [])])
+        let used = recent([day(yesterday, hours: []), day(today, hours: [hour(16, cost: 2)])])
+
+        #expect(idle.isEmpty)
+        #expect(!used.isEmpty)
+    }
+
+    @Test func `should make the hour that comes twice in autumn one bar`() throws {
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        // 2026-10-25: 03:00 CEST goes back to 02:00 CET; 12:00 CET is 11:00 UTC.
+        let day = try #require(berlin.date(from: DateComponents(year: 2026, month: 10, day: 25)))
+        let noon = try #require(berlin.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 12, minute: 30)))
+        let before = try #require(berlin.date(byAdding: .day, value: -1, to: day))
+        let hours = recent([self.day(before, hours: []), self.day(day, hours: [hour(2, cost: 4)])], at: noon, calendar: berlin)
+
+        let twos = hours.hours.filter { berlin.component(.hour, from: $0.start) == 2 && berlin.isDate($0.start, inSameDayAs: day) }
+        #expect(twos.count == 1)
+        #expect(hours.total(in: .cost) == 4)
+    }
+
+    @Test func `should mark the running window of the shortest quota that fits in the hours`() {
+        let resets = now.addingTimeInterval(2 * 3600)
+        let session = UsageQuota(percentRemaining: 30, quotaType: .session, providerId: "claude",
+                                 resetsAt: resets, windowDuration: 5 * 3600)
+        let weekly = UsageQuota(percentRemaining: 60, quotaType: .weekly, providerId: "claude",
+                                resetsAt: now.addingTimeInterval(86_400), windowDuration: 7 * 86_400)
+        let hours = recent([day(yesterday, hours: []), day(today, hours: [])])
+
+        let window = hours.window(of: [weekly, session])
+
+        #expect(window == DateInterval(start: resets.addingTimeInterval(-5 * 3600), end: resets))
+    }
+
+    @Test func `should mark no window when no quota says how long its window is`() {
+        let session = UsageQuota(percentRemaining: 30, quotaType: .session, providerId: "claude",
+                                 resetsAt: now.addingTimeInterval(3600))
+        let hours = recent([day(yesterday, hours: []), day(today, hours: [])])
+
+        #expect(hours.window(of: [session]) == nil)
+    }
+
+    @Test func `should mark no window once its reset has passed`() {
+        let session = UsageQuota(percentRemaining: 30, quotaType: .session, providerId: "claude",
+                                 resetsAt: now.addingTimeInterval(-60), windowDuration: 5 * 3600)
+        let hours = recent([day(yesterday, hours: []), day(today, hours: [])])
+
+        #expect(hours.window(of: [session]) == nil)
+    }
+
+    @Test func `should tell whether an hour falls in the window`() {
+        let resets = now.addingTimeInterval(2 * 3600)  // 18:30; the window opened at 13:30
+        let window = DateInterval(start: resets.addingTimeInterval(-5 * 3600), end: resets)
+        let hours = recent([day(yesterday, hours: []), day(today, hours: [])])
+
+        #expect(hours.hours[20].overlaps(window))   // 13:00 – 14:00
+        #expect(!hours.hours[19].overlaps(window))  // 12:00 – 13:00
+    }
+}

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hourly usage — last 24 hours</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+       padding:32px 16px;background:radial-gradient(1200px 600px at 50% -10%,#2b2440 0%,#171422 55%,#100e19 100%);
+       font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;color:#EDEBF5}
+  .hint{font-size:12px;color:#8f8aa6;max-width:600px;text-align:center;line-height:1.5}
+  .hint b{color:#c9c4de}
+  .card{width:100%;max-width:540px;padding:12px;border-radius:16px;
+        background:linear-gradient(180deg,rgba(38,33,58,.92),rgba(26,22,40,.94));
+        border:1px solid rgba(255,255,255,.10);box-shadow:0 14px 34px rgba(0,0,0,.45)}
+  .head{display:flex;align-items:baseline;gap:8px}
+  .label{font-size:8px;font-weight:600;letter-spacing:.4px;color:#948ea9;display:flex;gap:5px;align-items:center}
+  .label .ico{color:#FFD84D}
+  .head .right{margin-left:auto;text-align:right}
+  .headline{font-size:13px;color:#F2F0F8;font-weight:600;font-variant-numeric:tabular-nums}
+  .caption{font-size:8px;font-weight:600;color:#7d7793}
+  .row{display:flex;align-items:center;gap:4px;margin-top:8px;flex-wrap:wrap}
+  .chip{font-size:9px;font-weight:500;color:#8f8aa6;padding:3px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.10);
+        cursor:pointer;user-select:none;background:none;font-family:inherit}
+  .chip.on{color:#F2F0F8;font-weight:700;background:rgba(255,255,255,.07);border-color:transparent}
+  .chip:focus-visible{outline:2px solid #FFD84D;outline-offset:1px}
+  .sep{width:1px;height:12px;background:rgba(255,255,255,.12);margin:0 4px}
+  .legend{margin-left:auto;display:flex;gap:8px}
+  .legend span{display:inline-flex;align-items:center;gap:3px;font-size:8px;font-weight:500;color:#8f8aa6;white-space:nowrap}
+  .legend i{width:8px;height:6px;border-radius:2px;display:inline-block}
+  svg{display:block;margin-top:6px;width:100%;height:auto}
+  .bar{cursor:pointer}
+  svg.dim .bar{opacity:.35}
+  svg.dim .bar.sel{opacity:1}
+  .axis{font-size:7px;fill:#7d7793;font-weight:500}
+</style>
+</head>
+<body>
+
+<div class="hint">The chart card gains a <b>range</b>: <b>30d</b> (as today) and <b>24h</b> — a bar per clock hour, the last one
+holding now. The <b>tinted band</b> is the login's running five-hour window (from the quota's own reset and length).
+Hours of a day whose hours were never kept are <b>hatched</b>, never drawn as zero. Mock data.</div>
+
+<div class="card">
+  <div class="head">
+    <span class="label"><span class="ico">▙</span><span id="title">HOURLY USAGE — LAST 24 HOURS</span></span>
+    <span class="right"><div class="headline" id="headline"></div><div class="caption" id="caption"></div></span>
+  </div>
+  <div class="row">
+    <span id="ranges"></span><span class="sep"></span><span id="units"></span>
+    <span class="legend" id="legend"></span>
+  </div>
+  <svg id="chart" viewBox="0 0 516 120" role="img" aria-label="Usage by hour"></svg>
+</div>
+
+<script>
+const now = 16; // the hour holding now: 16:xx
+// 24 hours ending with the hour holding now; null = the day's hours not kept
+const tokens = [null,null,null,null,null,null,0,0,0,0,0,0,0,0,40,180,320,210,0,0,95,610,880,420]
+  .map(v => v === null ? null : v * 1000);
+const cost = tokens.map(v => v === null ? null : v / 1000 * 0.012);
+const hours = tokens.map((_, i) => (now - 23 + i + 24) % 24);
+const windowFrom = 19; // index of the first hour inside the five-hour window
+let range = "24h", unit = "Cost", sel = null;
+
+const fmt = v => unit === "Cost" ? (v > 0 && v < 0.01 ? "<$0.01" : "$" + v.toFixed(2))
+                                 : (v >= 1e6 ? (v/1e6).toFixed(1) + "M" : v >= 1e3 ? Math.round(v/1e3) + "K" : String(v));
+function chips(el, list, cur, set){
+  el.innerHTML = "";
+  list.forEach(n => { const b = document.createElement("button"); b.className = "chip" + (n === cur ? " on" : "");
+    b.textContent = n; b.onclick = () => { set(n); draw(); }; el.appendChild(b); });
+}
+function draw(){
+  chips(document.getElementById("ranges"), ["30d","24h"], range, v => { range = v; sel = null; });
+  chips(document.getElementById("units"), ["Cost","Tokens"], unit, v => unit = v);
+  document.getElementById("title").textContent = range === "24h" ? "HOURLY USAGE — LAST 24 HOURS" : "DAILY USAGE — LAST 30 DAYS";
+  const vals = unit === "Cost" ? cost : tokens;
+  const svg = document.getElementById("chart"); svg.innerHTML = "";
+  svg.classList.toggle("dim", sel !== null);
+  const W = 490, H = 100, n = 24, bw = W / n, max = Math.max(...vals.filter(v => v !== null));
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const defs = el("defs", {}); const pat = el("pattern", {id:"hatch", width:4, height:4, patternUnits:"userSpaceOnUse", patternTransform:"rotate(45)"});
+  pat.appendChild(el("line", {x1:0, y1:0, x2:0, y2:4, stroke:"rgba(255,255,255,.16)", "stroke-width":1.5})); defs.appendChild(pat); svg.appendChild(defs);
+  if (range === "24h") {
+    svg.appendChild(el("rect", {x: windowFrom * bw, y: 0, width: (n - windowFrom) * bw, height: H, fill: "rgba(255,216,77,.08)", rx: 3}));
+    vals.forEach((v, i) => {
+      const x = i * bw + 2, w = bw - 4;
+      if (v === null) { svg.appendChild(el("rect", {x, y: H - 30, width: w, height: 30, fill: "url(#hatch)", rx: 1.5})); }
+      else { const h = max ? v / max * (H - 6) : 0;
+        const r = el("rect", {x, y: H - h, width: w, height: Math.max(h, 0), fill: unit === "Cost" ? "#FFD84D" : "#34C759", rx: 1.5, class: "bar" + (sel === i ? " sel" : "")});
+        svg.appendChild(r); }
+      const hit = el("rect", {x: i * bw, y: 0, width: bw, height: H, fill: "transparent", style: "cursor:pointer"});
+      hit.onmouseenter = () => { sel = i; draw(); }; hit.onmouseleave = () => { sel = null; draw(); }; svg.appendChild(hit);
+      if (i % 6 === 2) { const t = el("text", {x: i * bw + bw / 2, y: H + 12, "text-anchor": "middle", class: "axis"}); t.textContent = String(hours[i]).padStart(2, "0") + ":00"; svg.appendChild(t); }
+    });
+    for (const f of [0.5, 1]) { const t = el("text", {x: W + 4, y: H - f * (H - 6) + 3, class: "axis"}); t.textContent = fmt(max * f); svg.appendChild(t); }
+    const known = vals.filter(v => v !== null).reduce((a, b) => a + b, 0);
+    document.getElementById("headline").textContent = sel === null ? fmt(known) : (vals[sel] === null ? "—" : fmt(vals[sel]));
+    document.getElementById("caption").textContent = sel === null ? "24-hour total" :
+      String(hours[sel]).padStart(2, "0") + ":00" + (vals[sel] === null ? " · hours not kept" : "");
+    document.getElementById("legend").innerHTML = '<span><i style="background:rgba(255,216,77,.35)"></i>5h window</span>';
+  } else {
+    const t = el("text", {x: W / 2, y: H / 2, "text-anchor": "middle", class: "axis"}); t.textContent = "(the thirty-day chart, unchanged)"; svg.appendChild(t);
+    document.getElementById("headline").textContent = unit === "Cost" ? "$412.80" : "34.4M";
+    document.getElementById("caption").textContent = "30-day total";
+    document.getElementById("legend").innerHTML = "";
+  }
+}
+draw();
+</script>
+</body>
+</html>
