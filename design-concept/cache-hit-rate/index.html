@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cache hit rate</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+       padding:32px 16px;background:radial-gradient(1200px 600px at 50% -10%,#2b2440 0%,#171422 55%,#100e19 100%);
+       font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;color:#EDEBF5}
+  .hint{font-size:12px;color:#8f8aa6;max-width:600px;text-align:center;line-height:1.5}
+  .hint b{color:#c9c4de}
+  .card{width:100%;max-width:540px;padding:12px;border-radius:16px;
+        background:linear-gradient(180deg,rgba(38,33,58,.92),rgba(26,22,40,.94));
+        border:1px solid rgba(255,255,255,.10);box-shadow:0 14px 34px rgba(0,0,0,.45)}
+  .head{display:flex;align-items:baseline;gap:8px}
+  .label{font-size:8px;font-weight:600;letter-spacing:.4px;color:#948ea9;display:flex;gap:5px;align-items:center}
+  .label .ico{color:#5AC8FA}
+  .head .right{margin-left:auto;text-align:right}
+  .headline{font-size:13px;color:#F2F0F8;font-weight:600;font-variant-numeric:tabular-nums}
+  .caption{font-size:8px;font-weight:600;color:#7d7793}
+  .row{display:flex;align-items:center;gap:4px;margin-top:8px;flex-wrap:wrap}
+  .chip{font-size:9px;font-weight:500;color:#8f8aa6;padding:3px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.10);
+        cursor:pointer;background:none;font-family:inherit}
+  .chip.on{color:#F2F0F8;font-weight:700;background:rgba(255,255,255,.07);border-color:transparent}
+  .chip:focus-visible{outline:2px solid #5AC8FA;outline-offset:1px}
+  .sep{width:1px;height:12px;background:rgba(255,255,255,.12);margin:0 4px}
+  svg{display:block;margin-top:6px;width:100%;height:auto}
+  svg.dim .bar{opacity:.35} svg.dim .bar.sel{opacity:1}
+  .axis{font-size:7px;fill:#7d7793;font-weight:500}
+</style>
+</head>
+<body>
+<div class="hint">The chart card gains a fourth reading, <b>Hit rate</b>: cache reads ÷ (cache reads + input), a 0–100% bar per day or hour.
+The corner is the <b>whole range's</b> rate (from its summed tokens). A day that read no input is a <b>gap</b>, never 0%. No model split. Mock data.</div>
+<div class="card">
+  <div class="head">
+    <span class="label"><span class="ico">▙</span><span id="title">DAILY USAGE — LAST 30 DAYS</span></span>
+    <span class="right"><div class="headline" id="headline"></div><div class="caption" id="caption"></div></span>
+  </div>
+  <div class="row"><span id="ranges"></span><span class="sep"></span><span id="units"></span></div>
+  <svg id="chart" viewBox="0 0 516 120" role="img" aria-label="Cache hit rate by day"></svg>
+</div>
+<script>
+// [cache read, input] in millions per day; null = nothing asked that day
+const days = Array.from({length:30}, (_, i) => [5,12,19,26].includes(i) ? null
+  : [8 + (i*37 % 11), 0.3 + (i*13 % 7) / 10]);
+const label = i => { const d = new Date(2026, 10, 4 + i); return d.toLocaleDateString("en", {month:"short", day:"numeric"}); };
+let sel = null;
+const rate = d => d && d[0] + d[1] > 0 ? d[0] / (d[0] + d[1]) : null;
+const pct = r => (r * 100).toFixed(r > 0.995 && r < 1 ? 1 : 0) + "%";
+function draw(){
+  document.getElementById("ranges").innerHTML = '<button class="chip on">30d</button><button class="chip">24h</button>';
+  document.getElementById("units").innerHTML = ["Cost","Tokens","Cache","Hit rate"].map(n => `<button class="chip${n==="Hit rate"?" on":""}">${n}</button>`).join("");
+  const svg = document.getElementById("chart"); svg.innerHTML = ""; svg.classList.toggle("dim", sel !== null);
+  const W = 490, H = 100, bw = W / days.length, ns = "http://www.w3.org/2000/svg";
+  const el = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  for (const f of [0, .5, 1]) { svg.appendChild(el("line", {x1:0, x2:W, y1:H - f*H, y2:H - f*H, stroke:"rgba(255,255,255,.06)"}));
+    const t = el("text", {x:W + 4, y:H - f*H + 3, class:"axis"}); t.textContent = f*100 + "%"; svg.appendChild(t); }
+  days.forEach((d, i) => { const r = rate(d);
+    if (r !== null) svg.appendChild(el("rect", {x:i*bw + 2, y:H - r*H, width:bw - 4, height:r*H, fill:"#5AC8FA", rx:1.5, class:"bar" + (sel === i ? " sel" : "")}));
+    const hit = el("rect", {x:i*bw, y:0, width:bw, height:H, fill:"transparent"});
+    hit.onmouseenter = () => { sel = i; draw(); }; hit.onmouseleave = () => { sel = null; draw(); }; svg.appendChild(hit);
+    if (i % 7 === 0) { const t = el("text", {x:i*bw + bw/2, y:H + 12, "text-anchor":"middle", class:"axis"}); t.textContent = label(i); svg.appendChild(t); } });
+  const sum = days.filter(Boolean).reduce((a, d) => [a[0] + d[0], a[1] + d[1]], [0, 0]);
+  const d = sel === null ? null : days[sel];
+  document.getElementById("headline").textContent = sel === null ? pct(rate(sum)) : (rate(d) === null ? "—" : pct(rate(d)));
+  document.getElementById("caption").textContent = sel === null ? "30-day rate"
+    : label(sel) + (d ? ` · ${d[0].toFixed(1)}M of ${(d[0] + d[1]).toFixed(1)}M read from cache` : " · no input");
+}
+draw();
+</script>
+</body>
+</html>

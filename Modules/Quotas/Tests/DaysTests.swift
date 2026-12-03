@@ -177,4 +177,32 @@ struct DaysTests {
         #expect(days.spend.totalTokens == 120)
         #expect(days.spend.cacheReadTokens == 5)
     }
+
+    // MARK: - Cache hit rate
+
+    private func asked(input: Int, cacheRead: Int) -> DailyUsageStat {
+        DailyUsageStat(date: date, totalCost: 0, totalTokens: input, workingTime: 0, sessionCount: 1,
+                       inputTokens: input, cacheReadTokens: cacheRead)
+    }
+
+    @Test func `should read a day's cache hit rate, none for a day that asked nothing`() {
+        let busy = asked(input: 10, cacheRead: 90)
+        let idle = asked(input: 0, cacheRead: 0)
+        let days = Days([busy, idle], knowsCost: false)
+
+        #expect(days.cacheHitRate(of: busy) == 0.9)
+        #expect(days.cacheHitRate(of: idle) == nil)
+    }
+
+    @Test func `should read the range's cache hit rate from its summed tokens, not an average of days`() {
+        // 90% of 100 and 0% of 900: 90 of 1000 came from the cache, not the 45% an average says.
+        let days = Days([asked(input: 10, cacheRead: 90), asked(input: 900, cacheRead: 0)], knowsCost: false)
+
+        #expect(days.cacheHitRate == 0.09)
+    }
+
+    @Test func `should offer the cache hit rate only when a day read from the cache`() {
+        #expect(Days([asked(input: 10, cacheRead: 5), asked(input: 3, cacheRead: 0)], knowsCost: false).offersCacheHitRate)
+        #expect(!Days([asked(input: 10, cacheRead: 0)], knowsCost: false).offersCacheHitRate)
+    }
 }

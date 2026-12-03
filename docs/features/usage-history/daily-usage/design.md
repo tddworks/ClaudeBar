@@ -546,3 +546,47 @@ Not done, and why:
 | a split by model per hour | the ledger keeps no model per hour (recap design, *an hour line per model*); the day's model split stays the thirty-day chart's |
 | finer slots (15 or 5 minutes) | a day keeps hour lines only; finer slots would mean a live read of the logs, and a cache that a summing change starts over |
 | the window's share of the quota as a sum of these hours | the cost here is the API list price, not what the plan counts; the band shows *when*, the quota card *how much* |
+
+## 8 · The cache hit rate
+
+A Claude Code user sees *Cache* as millions of tokens a day and asks **"is
+the cache working?"** — a share, not a count: of the input the model was
+asked to read, how much came from the cache. The *Cache* bars can't say it
+(a big cache-read bar on a big day is still a big day), and the Token card's
+*N% from cache* is the cache's share of every token, output included. So
+the chart card offers a fourth reading beside Cost, Tokens and Cache:
+**Hit rate**, a 0–100% bar a day (30d) or an hour (24h).
+
+It is **another question of the same answer**, not a new read or a new
+unit. A rate doesn't add up, so it is not a `Days.Unit` (no total to sum,
+no model to stack, nothing for a recap or a mix to share out): the range's
+rate is the rate of the range's summed spend, never an average of days.
+
+```
+Spend.cacheHitRateIfAsked     cache read ÷ (cache read + input), nil when neither was counted
+Days.offersCacheHitRate       a day of the range read from the cache
+Days.cacheHitRate(of: day)    the day's rate, nil when it asked nothing
+Days.cacheHitRate             the range's, from its summed spend
+RecentHours.cacheHitRate(of:) the hour's, nil when unknown or it asked nothing
+RecentHours.cacheHitRate      the known hours', from their summed spend
+```
+
+| Law | Owner |
+|---|---|
+| the cache hit rate is cache reads over cache reads and fresh input, 0…1; nothing asked is no rate, never 0% | `Spend` |
+| a range's rate is the rate of its summed spend, never an average of its days' or hours' rates; the hit rate is offered only when a day of the range read from the cache, so a log without cache fields never shows an empty chip | `Days` · `RecentHours` |
+| the hit rate is read whole: no split by model, no stacked parts; a bar with no rate is a gap, never a zero bar | the chart (App) |
+
+On the page: the chips read **Cost · Tokens · Cache · Hit rate**; the y-axis
+is 0–100%; the headline is the range's rate (`94%`, caption *30-day rate* or
+*24-hour rate*), or the hovered bar's with its date or hour and its counts
+(`Nov 18 · 12.1M of 12.8M read from cache`). Mockup:
+[design-concept/cache-hit-rate](../../../../design-concept/cache-hit-rate/index.html).
+
+Not done, and why:
+
+| Instead | Why not |
+|---|---|
+| a line over the *Cache* bars on a second axis | two scales on a 110-pt chart read as one; the chip keeps one unit on show |
+| a hit rate per model | a model's rate is real, but the bars can't stack rates; the day's rate is the question asked |
+| changing the Token card's *N% from cache* | it answers a different question (how much of the day's tokens were cache) and has its own readers |

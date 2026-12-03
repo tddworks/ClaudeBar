@@ -58,4 +58,13 @@ struct SpendTests {
     @Test func `should split nothing spent into input and output`() {
         #expect(Spend.none.parts(in: .tokens) == [Spend.Part(kind: .input, value: 0), Spend.Part(kind: .output, value: 0)])
     }
+
+    @Test func `should read the share of input served from the cache`() {
+        #expect(Spend(inputTokens: 25, cacheReadTokens: 75).cacheHitRateIfAsked == 0.75)
+        #expect(Spend(inputTokens: 10).cacheHitRateIfAsked == 0)
+    }
+
+    @Test func `should have no cache hit rate when no input was asked`() {
+        #expect(Spend(outputTokens: 20, cacheCreationTokens: 10).cacheHitRateIfAsked == nil)
+    }
 }

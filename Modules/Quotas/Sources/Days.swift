@@ -88,6 +88,18 @@ public struct Days: Sendable, Equatable {
         stats.reduce(0) { $0 + value(of: $1, in: unit) }
     }
 
+    /// A day's cache hit rate — nil when it asked nothing (daily-usage design §8).
+    public func cacheHitRate(of day: DailyUsageStat) -> Double? {
+        day.spend.cacheHitRateIfAsked
+    }
+
+    /// The range's cache hit rate, from its summed tokens — never an
+    /// average of its days' rates.
+    public var cacheHitRate: Double? { spend.cacheHitRateIfAsked }
+
+    /// Whether the cache hit rate says anything: a day of the range read
+    /// from the cache. A log without cache fields offers none.
+    public var offersCacheHitRate: Bool { stats.contains { $0.cacheReadTokens > 0 } }
 
     /// What caching saved over the range.
     public var cacheSavings: Decimal {

@@ -64,6 +64,13 @@ public struct Spend: Sendable, Equatable, Codable {
         return asked > 0 ? Double(cacheReadTokens) / Double(asked) : 0
     }
 
+    /// How much of the input came from the cache, 0…1 — nil when neither a
+    /// cache read nor fresh input was counted: nothing asked is no rate,
+    /// never 0% (daily-usage design §8).
+    public var cacheHitRateIfAsked: Double? {
+        cacheReadTokens + inputTokens > 0 ? cacheHitRate : nil
+    }
+
     /// The spend in `unit`: its cost, its tokens, or its cache tokens.
     public func value(in unit: Days.Unit) -> Double {
         switch unit {

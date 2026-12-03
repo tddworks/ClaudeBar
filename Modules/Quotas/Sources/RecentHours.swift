@@ -86,6 +86,18 @@ public struct RecentHours: Sendable, Equatable {
         spend?.value(in: unit)
     }
 
+    /// An hour's cache hit rate — nil when it isn't known or asked nothing
+    /// (daily-usage design §8).
+    public func cacheHitRate(of hour: Hour) -> Double? {
+        hour.spend?.cacheHitRateIfAsked
+    }
+
+    /// The known hours' cache hit rate, from their summed tokens — never an
+    /// average of the hours' rates.
+    public var cacheHitRate: Double? {
+        spend?.cacheHitRateIfAsked
+    }
+
     /// Whether no known hour held anything.
     public var isEmpty: Bool {
         hours.allSatisfy { hour in Days.Unit.allCases.allSatisfy { (value(of: hour, in: $0) ?? 0) == 0 } }
