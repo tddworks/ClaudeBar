@@ -7,7 +7,7 @@ import Activity
 /// Mirrors `StatusItemLabelDriver`: an `ObservationRenderSync` reads every
 /// `@Observable` property the notch depends on and pushes the resolved activity
 /// into the window controller. SwiftUI is not involved — the notch lives in its
-/// own `NSPanel`, and `MenuBarExtra`'s hosting has a history of going quiet
+/// own `NSPanel`, and a SwiftUI scene's hosting has a history of going quiet
 /// after sleep (issue #192).
 @MainActor
 final class NotchWindowDriver {

@@ -7,17 +7,15 @@ import Activity
 import Diagnostics
 import Providers
 
-/// Drives the menu-bar status item imperatively (AppKit), bypassing SwiftUI's
-/// `MenuBarExtra` label hosting entirely.
+/// Draws the menu bar item's label (menu-bar design): what it shows, never
+/// the item itself, which `MenuBarItem` owns.
 ///
-/// After system sleep, the MenuBarExtra label hosting view can permanently
-/// stop receiving SwiftUI invalidations: the dropdown window keeps updating
-/// while the label — and any `.task` attached to it — goes dead until relaunch
-/// (issue #192). This driver owns both things that used to live on that label:
+/// The label is drawn here, not hosted by a SwiftUI scene, because a scene's
+/// label can stop re-evaluating after sleep (issue #192). It owns two things:
 ///
-/// 1. **The pixels** — an `ObservationRenderSync` reads the same observable
-///    state the SwiftUI label did (monitor, settings, session) and draws the
-///    composed label into `statusItem.button.image`.
+/// 1. **The pixels** — an `ObservationRenderSync` reads the observable state
+///    (monitor, settings, session), composes the label and tells the item to
+///    show it.
 /// 2. **The background-refresh lifecycle** — a second sync watches the refresh
 ///    cadence/target settings and restarts `QuotaMonitor.startMonitoring`,
 ///    replacing the label's `.task(id:)`.
@@ -30,41 +28,21 @@ final class StatusItemLabelDriver {
     private let settings: AppSettings
     private let sessionMonitor: SessionMonitor
 
-    private var statusItem: NSStatusItem?
+    private let item: MenuBarItem
     private var labelSync: ObservationRenderSync<LabelContent>?
     private var loopSync: ObservationRenderSync<RefreshLoopKey>?
     private var blinkSync: ObservationRenderSync<Bool>?
     private var streamConsumer: Task<Void, Never>?
     private var wakeObserver: NSObjectProtocol?
-    private var screenObserver: NSObjectProtocol?
-    private var appearanceObserver: NSKeyValueObservation?
-
-    /// Polls for a status item we can actually draw into. See
-    /// `startAttachLifecycle` for why MenuBarExtraAccess alone isn't enough.
-    private var attachWatchdog: Task<Void, Never>?
-
-    /// One-shot latch so a missing button is logged once, not twice a second.
-    private var hasLoggedMissingButton = false
 
     /// Drives the countdown: every tick re-reads the label (picking up the
     /// current wall clock) and flips `blinkPhase`. See `startBlinkTimer`.
     private var blinkTimer: Timer?
     private var blinkPhase = true
 
-    /// The image currently owned by this driver, and the content it encodes.
-    /// Used both to skip redundant redraws (repainting an intact image can
-    /// itself flicker) and to recognize external wipes via KVO.
-    private var lastImage: NSImage?
+    /// The content on show, so an unchanged render never redraws.
     private var lastContent: LabelContent?
     private var lastLabelSelection: [String]?
-    /// The tooltip text of the last write that reached the button. The blink
-    /// never changes it, and re-setting an identical string still crosses into
-    /// the system's status-item service, so identical strings skip the write
-    /// (issue #281).
-    private var lastTooltip: String?
-    private var hasAppliedTooltip = false
-    private var restoreGate: StatusItemImageRestoreGate<NSImage>?
-    private var imageWipeObservation: NSKeyValueObservation?
 
     /// Coalesces renders into actual button writes: at most one per
     /// `minimumWriteInterval`, plus the trailing flush. Everything the pixels
@@ -73,8 +51,9 @@ final class StatusItemLabelDriver {
     /// system's status-item service (issue #281).
     private var writeGate: StatusItemWriteGate<LabelContent>?
 
-    init(monitor: QuotaMonitor, settings: AppSettings, sessionMonitor: SessionMonitor,
+    init(item: MenuBarItem, monitor: QuotaMonitor, settings: AppSettings, sessionMonitor: SessionMonitor,
          restWhenEmpty: RestWhenEmpty? = nil) {
+        self.item = item
         self.monitor = monitor
         self.settings = settings
         self.sessionMonitor = sessionMonitor
@@ -129,55 +108,14 @@ final class StatusItemLabelDriver {
         var restingIds: Set<String> = []
     }
 
-    /// Attaches to an `NSStatusItem` and starts rendering. Repeated callbacks
-    /// re-assert the image (cheap, idempotent).
-    ///
-    /// Rejects an item with no `button`, because every render into it would
-    /// silently no-op and the menu bar would show nothing but the 1x1
-    /// placeholder label — an invisible, unfindable status item with no route
-    /// to Settings (issue #258).
-    ///
-    /// That is reachable through MenuBarExtraAccess, which hands over
-    /// `statusItems[0]`. With "Displays have Separate Spaces" there is one
-    /// `NSStatusBarWindow` per screen — the real item plus one replicant per
-    /// additional display — and only the real one carries a button. Before
-    /// macOS 26 the replicant was a distinct class the library filtered out;
-    /// on macOS 26 both report `NSSceneStatusItem`, so its filter keeps both
-    /// and which one lands at index 0 is left to `NSApp.windows` ordering.
-    func attach(_ statusItem: NSStatusItem) {
-        guard statusItem.button != nil else {
-            AppLog.ui.warning("Status item has no button (per-display replicant); looking for the real one")
-            startAttachWatchdog()
-            return
-        }
-        guard self.statusItem !== statusItem else {
-            labelSync?.renderNow()
-            return
-        }
-        attachWatchdog?.cancel()
-        attachWatchdog = nil
-        hasLoggedMissingButton = false
-        self.statusItem = statusItem
-        labelSync?.stop()
-
-        // A fresh gate per attachment: its writes resolve `statusItem?.button`
-        // at write time, so a flush left over from the previous item lands on
-        // the button we actually hold now.
+    /// Starts drawing the label into the item. Call once at app startup,
+    /// alongside `startMonitoringLifecycle`.
+    func start() {
+        guard labelSync == nil else { return }
         writeGate = StatusItemWriteGate(
             minimumInterval: Self.minimumWriteInterval,
-            write: { [weak self] content in self?.applyToButton(content) }
+            write: { [weak self] content in self?.show(content) }
         )
-        imageWipeObservation?.invalidate()
-        restoreGate = StatusItemImageRestoreGate { [weak self, weak button = statusItem.button] image in
-            guard let button, self?.lastImage === image, button.image !== image else { return }
-            button.image = image
-        }
-        // The new button has never seen a tooltip: forget what the previous
-        // one had, so the first write assigns tooltip and accessibility to
-        // it instead of skipping as "unchanged" (issue #281 review).
-        hasAppliedTooltip = false
-        lastTooltip = nil
-
         let sync = ObservationRenderSync(
             read: { [self] in currentLabelContent() },
             render: { [self] content in render(content) }
@@ -186,40 +124,18 @@ final class StatusItemLabelDriver {
         sync.start()
         startBlinkLifecycle()
 
-        // Restore an isolated placeholder immediately and bound repeated wipes (#727).
-        imageWipeObservation = statusItem.button?.observe(\.image, options: [.new]) { [weak self] button, change in
-            MainActor.assumeIsolated {
-                guard let self, let owned = self.lastImage else { return }
-                if button.image !== owned {
-                    self.restoreGate?.submit(owned)
-                }
-            }
-        }
+        // Nothing observable feeds `LabelContent.isDarkAppearance`; the menu
+        // bar turns light or dark on a system change and, on macOS 26, when
+        // the wallpaper behind it changes brightness.
+        item.onAppearanceChange { [weak self] in self?.labelSync?.renderNow() }
 
-        if wakeObserver == nil {
-            // Belt-and-braces: repaint after wake even if nothing changed,
-            // in case the menu bar was rebuilt with stale content.
-            wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
-                forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor in self?.labelSync?.renderNow() }
-            }
-        }
-
-        // Nothing observable feeds `LabelContent.isDarkAppearance`; the
-        // button's appearance flips on a system change and, on macOS 26,
-        // when the wallpaper behind the bar changes brightness.
-        appearanceObserver?.invalidate()
-        appearanceObserver = statusItem.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
+        // Belt-and-braces: re-read after wake, in case the clock moved on
+        // while the Mac slept.
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
             Task { @MainActor in self?.labelSync?.renderNow() }
         }
-    }
-
-    /// Defense-in-depth repaint around dropdown open/close (the KVO observer
-    /// in `attach` is the primary guard against SwiftUI's image wipes). A
-    /// no-op when the image is intact, so it never causes extra redraws.
-    func reassertPresentation() {
-        labelSync?.renderNow()
     }
 
     private func currentLabelContent() -> LabelContent {
@@ -294,7 +210,7 @@ final class StatusItemLabelDriver {
     /// and picks light or dark ink from the wallpaper behind it, independent
     /// of the system appearance setting.
     private var isDarkAppearance: Bool {
-        let appearance = statusItem?.button?.effectiveAppearance ?? NSApp.effectiveAppearance
+        let appearance = item.appearance
         return appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     }
 
@@ -319,18 +235,9 @@ final class StatusItemLabelDriver {
     }
 
     private func render(_ content: LabelContent) {
-        guard statusItem?.button != nil else {
-            // Loud but once: the symptom is a menu bar item that is invisible
-            // and unclickable, which otherwise leaves no trace in the log.
-            if !hasLoggedMissingButton {
-                hasLoggedMissingButton = true
-                AppLog.ui.error("Status item has no button — nothing can be drawn into the menu bar")
-            }
-            return
-        }
-        // Skip when nothing changed and our image is still in place —
-        // re-setting an identical image redraws the button and can flicker.
-        if content == lastContent, let lastImage, statusItem?.button?.image === lastImage {
+        // Skip when nothing changed: the item already shows it, and nothing
+        // but this driver writes the item (menu-bar design).
+        if content == lastContent {
             // The screen already shows this content, so a flush still armed
             // from an earlier render is stale: point it at what is visible
             // now instead of letting it publish an older value (issue #281).
@@ -344,17 +251,13 @@ final class StatusItemLabelDriver {
         writeGate?.submit(content)
     }
 
-    /// The write gate's single sink: one actual write into the button. Runs at
+    /// The write gate's single sink: one label shown on the item. Runs at
     /// most once per `minimumWriteInterval`, plus the trailing flush.
-    private func applyToButton(_ content: LabelContent) {
-        guard let button = statusItem?.button else { return }
-        // Check at publication time as an unchanged render may already be queued.
-        guard restoreGate?.allowsContentWrite(changed: content != lastContent) != false else { return }
+    private func show(_ content: LabelContent) {
+        // A flush can publish what is already on show.
+        guard content != lastContent else { return }
         let image = Self.compose(content, theme: resolvedTheme(for: content))
         lastContent = content
-        lastImage = image
-        button.image = image
-        button.imagePosition = .imageOnly
         let primaryText = [content.primaryProviderName, content.label?.text, content.primaryIsResting ? RestText.readoutSuffix : nil]
             .compactMap { $0 }.joined(separator: " ")
         let additionalTexts = content.additionalLabels.map { label in
@@ -362,14 +265,7 @@ final class StatusItemLabelDriver {
         }
         let tooltip = settings.shown(([primaryText].filter { !$0.isEmpty } + additionalTexts)
             .joined(separator: " | "))
-        // The blink never changes the tooltip text; re-setting an identical
-        // string would still round-trip into the system service, so apply the
-        // string properties only when the text actually changed (issue #281).
-        guard !hasAppliedTooltip || tooltip != lastTooltip else { return }
-        hasAppliedTooltip = true
-        lastTooltip = tooltip
-        button.toolTip = tooltip.isEmpty ? nil : tooltip
-        button.setAccessibilityLabel(tooltip.isEmpty ? "ClaudeBar" : tooltip)
+        item.show(image, tooltip: tooltip)
     }
 
     private func resolvedTheme(for content: LabelContent) -> any AppThemeProvider {
@@ -618,87 +514,6 @@ final class StatusItemLabelDriver {
         }
         composed.isTemplate = false
         return composed
-    }
-
-    // MARK: - Attachment Lifecycle
-
-    /// Retry cadence for finding the status item: fast at first (it normally
-    /// exists within a second of launch), then backing off to cover a slow
-    /// first launch. Gives up after roughly two minutes.
-    private static let attachRetryDelays: [Double] =
-        Array(repeating: 0.25, count: 20)   // first 5s
-        + Array(repeating: 1.0, count: 25)  // to 30s
-        + Array(repeating: 5.0, count: 18)  // to ~2min
-
-    /// Starts owning the status-item attachment instead of depending solely on
-    /// MenuBarExtraAccess. Call once at app startup, alongside
-    /// `startMonitoringLifecycle`.
-    ///
-    /// The library's introspection has two failure modes that both leave the
-    /// menu bar permanently blank (issue #258): it hands over `statusItems[0]`,
-    /// which on macOS 26 can be the button-less per-display replicant (see
-    /// `attach`), and it polls for only two seconds before giving up for the
-    /// rest of the app's lifetime. Since v0.4.69 every visible pixel is drawn
-    /// into `button.image` — the SwiftUI label is a 1x1 transparent
-    /// placeholder — so either failure means no icon, no width, and no way to
-    /// open Settings.
-    func startAttachLifecycle() {
-        startAttachWatchdog()
-
-        guard screenObserver == nil else { return }
-        // Attaching or detaching a display rebuilds the status bar windows, so
-        // the item we hold can turn into a replicant. Re-check on every change.
-        screenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.revalidateAttachment() }
-        }
-    }
-
-    /// Polls for a drawable status item until one turns up. A no-op while we
-    /// already hold one, and while a poll is already running.
-    private func startAttachWatchdog() {
-        guard attachWatchdog == nil, statusItem?.button == nil else { return }
-        attachWatchdog = Task { @MainActor [weak self] in
-            // Release the slot however this ends, so a later display change can
-            // start a fresh search instead of being locked out by a spent task.
-            defer { self?.attachWatchdog = nil }
-            for delay in Self.attachRetryDelays {
-                try? await Task.sleep(for: .seconds(delay))
-                guard !Task.isCancelled, let self else { return }
-                guard self.statusItem?.button == nil else { return }
-                guard let item = Self.drawableStatusItem() else { continue }
-                AppLog.ui.notice("Attached to the status item via the watchdog")
-                self.attach(item)
-                return
-            }
-            AppLog.ui.error("No drawable status item found — the menu bar will stay blank")
-        }
-    }
-
-    /// Drops an item we can no longer draw into and goes looking for the real
-    /// one; otherwise just repaints, in case the menu bar was rebuilt stale.
-    private func revalidateAttachment() {
-        guard statusItem?.button == nil else {
-            labelSync?.renderNow()
-            return
-        }
-        statusItem = nil
-        startAttachWatchdog()
-    }
-
-    /// The app's own status items, read the way AppKit exposes them: every
-    /// `NSStatusBarWindow` carries its item under a private `statusItem` key.
-    /// Only the real item has a button — the per-display replicants do not —
-    /// so that, not position, is what identifies the one we can render into.
-    private static func drawableStatusItem() -> NSStatusItem? {
-        NSApplication.shared.windows
-            .filter { $0.className.contains("NSStatusBarWindow") }
-            .compactMap { window -> NSStatusItem? in
-                guard window.responds(to: Selector(("statusItem"))) else { return nil }
-                return window.value(forKey: "statusItem") as? NSStatusItem
-            }
-            .first { $0.button != nil }
     }
 
     // MARK: - Countdown Tick

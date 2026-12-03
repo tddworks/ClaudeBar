@@ -65,10 +65,10 @@ one owner the first three laws hold by construction, and the guards go.
 | Piece | Where | One job |
 |---|---|---|
 | `MenuBarItem` | `Sources/App/MenuBar/MenuBarItem.swift` | owns the `NSStatusItem` it creates at launch: shows a label image (through `StatusItemWriteGate`), only when it changed; opens and closes the popover |
-| `MenuBarPopover` | `Sources/App/MenuBar/MenuBarPopover.swift` | the panel under the item that hosts `MenuContentView`: where it sits, and when it closes |
+| `MenuBarPanel` | `Sources/App/MenuBar/MenuBarPanel.swift` | the panel under the item that hosts `MenuContentView` while open: where it sits, its size, and when it closes |
 | `StatusItemLabelDriver` | `Sources/App/StatusItemLabelDriver.swift` | unchanged in what it draws (`LabelContent` → image); tells `MenuBarItem` to show it instead of reaching into a button |
 | `StatusItemWriteGate` | `Sources/App/StatusItemWriteGate.swift` | unchanged (#281) |
-| Composition | `ClaudeBarApp` / `AppDelegate` | creates the item at launch; `claudebar://open` tells it to open |
+| Composition | `ClaudeBarApp` / `AppDelegate` | creates the item at launch; `claudebar://open` tells it to open. Settings, now the only SwiftUI scene, opens only when asked (`.defaultLaunchBehavior(.suppressed)`), and closing it never quits ClaudeBar (`applicationShouldTerminateAfterLastWindowClosed`) |
 
 Goes away: the `MenuBarExtra` scene and its placeholder label,
 MenuBarExtraAccess, `StatusItemImageRestoreGate` and its tests, the image
@@ -78,14 +78,17 @@ where the app starts, not in a label's `onAppear`.
 
 ## Tests
 
-Named for what she sees, on a fake status bar (a narrow port for the
-`NSStatusItem` button, so no test touches the real menu bar):
+Named for what she sees. `MenuBarItemTests` run on a fake button and popover
+(`MenuBarButton`, `MenuBarPopover`), so no test touches the real menu bar;
+`MenuBarPanelTests` open the real panel under a stand-in item:
 
 - `should show the label from the moment ClaudeBar starts`
 - `should keep showing the label when the popover opens and closes`
 - `should write the label only when it changed`
-- `should show the latest label within a second when it changes quickly` (the #281 tests stay)
-- `should open the popover under the item when asked to open ClaudeBar`
+- `should open ClaudeBar on a click and close it on the next`
+- `should size the popover to ClaudeBar's content` · `should open just under the item` · `should stay under the menu bar when its content grows` · `should draw ClaudeBar's content`
+- `should keep running when Settings, its last window, closes`
+- the #281 write-gate tests stay
 
 ## To check before building
 
@@ -110,6 +113,6 @@ today's build, before the old scene goes:
 
 ## Slices
 
-1. This design, confirmed.
-2. `MenuBarItem` and `MenuBarPopover` behind the fake status bar, with the tests above; the app switches to them and the pieces under *Goes away* are deleted in the same PR, with the checks above done by hand and screenshots on mock data.
+1. This design, confirmed (2026-12-03).
+2. `MenuBarItem` and `MenuBarPanel` behind the fake status bar, with the tests above; the app switches to them and the pieces under *Goes away* are deleted in the same PR, with the checks above done by hand and screenshots on mock data.
 3. `countdown-colon.md` keeps only the label's own laws (the colon, the write gate); the restore-gate section moves here as history in *Why the item changes owner*.

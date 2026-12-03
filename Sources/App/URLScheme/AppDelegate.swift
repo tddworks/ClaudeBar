@@ -6,11 +6,11 @@ import UserNotifications
 /// Receives `claudebar://` URLs for the app's whole lifetime.
 ///
 /// SwiftUI delivers a URL to a window scene and then to the `.onOpenURL`
-/// views inside it. A `MenuBarExtra` is not a window scene, so a handler on
-/// the popover's content never sees the URL. Worse, SwiftUI presents the only
-/// window scene it has, the Settings window, to deliver it, which is how
-/// `claudebar://open` used to open Settings. AppKit hands URLs to the
-/// application delegate before any of that, so the routing lives here.
+/// views inside it. The popover is not a scene, so a handler on its content
+/// never sees the URL. Worse, SwiftUI presents the only window scene it has,
+/// the Settings window, to deliver it, which is how `claudebar://open` used to
+/// open Settings. AppKit hands URLs to the application delegate before any of
+/// that, so the routing lives here.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Runs each action. The app installs it once its scenes exist; actions
@@ -39,6 +39,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if Bundle.main.bundleIdentifier != nil {
             UNUserNotificationCenter.current().delegate = self
         }
+    }
+
+    /// ClaudeBar lives in the menu bar: closing Settings never quits it. With
+    /// the Settings window as its only SwiftUI scene, SwiftUI would otherwise
+    /// quit the app when that window closes (menu-bar design).
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
     }
 
     private func deliverPending() {
