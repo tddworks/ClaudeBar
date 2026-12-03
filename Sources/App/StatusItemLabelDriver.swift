@@ -63,6 +63,7 @@ final class StatusItemLabelDriver {
     /// (issue #281).
     private var lastTooltip: String?
     private var hasAppliedTooltip = false
+    private var restoreGate: StatusItemImageRestoreGate<NSImage>?
     private var imageWipeObservation: NSKeyValueObservation?
 
     /// Coalesces renders into actual button writes: at most one per
@@ -166,6 +167,11 @@ final class StatusItemLabelDriver {
             minimumInterval: Self.minimumWriteInterval,
             write: { [weak self] content in self?.applyToButton(content) }
         )
+        imageWipeObservation?.invalidate()
+        restoreGate = StatusItemImageRestoreGate { [weak self, weak button = statusItem.button] image in
+            guard let button, self?.lastImage === image, button.image !== image else { return }
+            button.image = image
+        }
         // The new button has never seen a tooltip: forget what the previous
         // one had, so the first write assigns tooltip and accessibility to
         // it instead of skipping as "unchanged" (issue #281 review).
@@ -180,17 +186,12 @@ final class StatusItemLabelDriver {
         sync.start()
         startBlinkLifecycle()
 
-        // SwiftUI wipes `button.image` whenever the scene re-evaluates (every
-        // dropdown open/close flips the `isPresented` binding). Restore it
-        // synchronously in the same runloop pass so a blank frame never
-        // reaches the screen — repainting from `onAppear`/`onDisappear` alone
-        // leaves a visible flash.
-        imageWipeObservation?.invalidate()
+        // Restore an isolated placeholder immediately and bound repeated wipes (#727).
         imageWipeObservation = statusItem.button?.observe(\.image, options: [.new]) { [weak self] button, change in
             MainActor.assumeIsolated {
                 guard let self, let owned = self.lastImage else { return }
                 if button.image !== owned {
-                    button.image = owned
+                    self.restoreGate?.submit(owned)
                 }
             }
         }
@@ -347,6 +348,8 @@ final class StatusItemLabelDriver {
     /// most once per `minimumWriteInterval`, plus the trailing flush.
     private func applyToButton(_ content: LabelContent) {
         guard let button = statusItem?.button else { return }
+        // Check at publication time as an unchanged render may already be queued.
+        guard restoreGate?.allowsContentWrite(changed: content != lastContent) != false else { return }
         let image = Self.compose(content, theme: resolvedTheme(for: content))
         lastContent = content
         lastImage = image
