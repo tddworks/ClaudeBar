@@ -8,19 +8,37 @@ import Providers
 /// bar a day, with two choices — what is counted (cost, tokens or cache)
 /// and how the bars split (by kind, or by model, from the day's lines).
 /// Hovering a bar shows its day, named by model when split by model.
-/// Everything it says, `Days` answers.
+/// Its *24h* range shows the last twenty-four hours instead, a bar an hour,
+/// with the login's running quota window behind them (daily-usage design §7).
+/// Everything it says, `Days` and `RecentHours` answer.
 struct UsageHistoryChartView: View {
     let days: Days
+    /// The last twenty-four hours, when the login has them.
+    let lastDay: RecentHours?
+    /// The login's quotas — `RecentHours` picks the window they mark.
+    let quotas: [UsageQuota]
     @State private var count: Days.Unit
     @State private var split: Split
+    @State private var range: Period
     @State private var selectedDate: Date?
 
     @Environment(\.appTheme) private var theme
 
-    init(days: Days) {
+    init(days: Days, lastDay: RecentHours? = nil, quotas: [UsageQuota] = []) {
         self.days = days
+        self.lastDay = lastDay
+        self.quotas = quotas
         _count = State(initialValue: days.defaultUnit)
         _split = State(initialValue: .kind)
+        _range = State(initialValue: .days)
+    }
+
+    /// Which range the bars cover — the hours only when the login has them.
+    enum Period: String, CaseIterable, Identifiable {
+        case days = "30d"
+        case hours = "24h"
+
+        var id: String { rawValue }
     }
 
     /// How the bars split — by model only when the log names models.
@@ -37,9 +55,29 @@ struct UsageHistoryChartView: View {
     }
 
     /// The split on show — the chosen one, unless it is no longer offered.
+    /// The hours are never split by model: the day says which model.
     private var shownSplit: Split {
-        split == .models && !days.hasModels ? .kind : split
+        split == .models && (!days.hasModels || shownRange == .hours) ? .kind : split
     }
+
+    /// The range on show — the chosen one, unless it is no longer offered.
+    private var shownRange: Period {
+        range == .hours && lastDay == nil ? .days : range
+    }
+
+    private var ranges: [Period] { lastDay == nil ? [.days] : Period.allCases }
+
+    /// The hours, while they are the range on show.
+    private var shownHours: RecentHours? {
+        shownRange == .hours ? lastDay : nil
+    }
+
+    private var rangeSelection: Binding<Period> {
+        Binding(get: { shownRange }, set: { range = $0; selectedDate = nil })
+    }
+
+    /// Whether the split chips are offered: models named, and days on show.
+    private var offersSplit: Bool { days.hasModels && shownRange == .days }
 
     private var countSelection: Binding<Days.Unit> {
         Binding(get: { shownCount }, set: { count = $0 })
@@ -67,15 +105,27 @@ struct UsageHistoryChartView: View {
             header
             HStack(spacing: 4) {
                 if theme.isOutlined {
+                    if ranges.count > 1 {
+                        InkSegmentedPicker(title: "Range", options: ranges, selection: rangeSelection, label: \.rawValue)
+                    }
                     InkSegmentedPicker(title: "Count", options: counts, selection: countSelection, label: \.label)
-                    if days.hasModels {
+                    if offersSplit {
                         InkSegmentedPicker(title: "Split", options: splits, selection: splitSelection, label: \.rawValue)
                     }
                 } else {
+                    if ranges.count > 1 {
+                        ForEach(ranges) { choice in
+                            chip(choice, selection: rangeSelection, shown: shownRange)
+                        }
+                        Rectangle()
+                            .fill(theme.glassBorder)
+                            .frame(width: 1, height: 10)
+                            .padding(.horizontal, 2)
+                    }
                     ForEach(counts) { choice in
                         chip(choice, selection: countSelection, shown: shownCount)
                     }
-                    if days.hasModels {
+                    if offersSplit {
                         ForEach(splits) { choice in
                             chip(choice, selection: splitSelection, shown: shownSplit)
                         }
@@ -84,8 +134,14 @@ struct UsageHistoryChartView: View {
                 Spacer(minLength: 0)
                 legend
             }
-            chart
-                .frame(height: 110)
+            Group {
+                if let hours = shownHours {
+                    hourChart(hours)
+                } else {
+                    chart
+                }
+            }
+            .frame(height: 110)
             if shownSplit == .models {
                 modelsList
             }
@@ -110,7 +166,7 @@ struct UsageHistoryChartView: View {
                 Image(systemName: "chart.bar.fill")
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(colors[0])
-                Text("DAILY USAGE — LAST 30 DAYS")
+                Text(shownRange == .hours ? "HOURLY USAGE — LAST 24 HOURS" : "DAILY USAGE — LAST 30 DAYS")
                     .font(theme.font(size: 8, weight: .medium))
                     .foregroundStyle(theme.textSecondary)
                     .tracking(0.3)
@@ -147,12 +203,22 @@ struct UsageHistoryChartView: View {
     /// their names in the list under the chart.
     @ViewBuilder
     private var legend: some View {
-        if shownSplit != .models, kinds.count > 1 {
+        if shownSplit != .models, kinds.count > 1 || window != nil {
             HStack(spacing: 8) {
-                ForEach(Array(zip(kinds, colors)), id: \.0) { kind, color in
+                if kinds.count > 1 {
+                    ForEach(Array(zip(kinds, colors)), id: \.0) { kind, color in
+                        HStack(spacing: 3) {
+                            Circle().fill(color).frame(width: 5, height: 5)
+                            Text(kind)
+                                .font(theme.font(size: 8, weight: .medium))
+                                .foregroundStyle(theme.textTertiary)
+                        }
+                    }
+                }
+                if let window {
                     HStack(spacing: 3) {
-                        Circle().fill(color).frame(width: 5, height: 5)
-                        Text(kind)
+                        RoundedRectangle(cornerRadius: 1.5).fill(Self.windowColor.opacity(0.35)).frame(width: 8, height: 6)
+                        Text(Self.windowLabel(window))
                             .font(theme.font(size: 8, weight: .medium))
                             .foregroundStyle(theme.textTertiary)
                     }
@@ -162,19 +228,53 @@ struct UsageHistoryChartView: View {
     }
 
     private var selectedDay: DailyUsageStat? {
-        guard let selectedDate else { return nil }
+        guard shownRange == .days, let selectedDate else { return nil }
         return days.stats.first { Calendar.current.isDate($0.date, inSameDayAs: selectedDate) }
     }
 
-    /// The hovered day's value, else the thirty-day total — in the unit on
-    /// show, which `Days` answers.
+    /// The hovered hour, while the hours are on show.
+    private var selectedHour: RecentHours.Hour? {
+        guard let hours = shownHours, let selectedDate else { return nil }
+        return hours.hours.first { $0.start <= selectedDate && selectedDate < $0.end }
+    }
+
+    /// The login's running quota window on the hours on show — `RecentHours`
+    /// picks it.
+    private var window: DateInterval? {
+        shownHours?.window(of: quotas)
+    }
+
+    /// The hovered bar's value, else the range's total — in the unit on
+    /// show, which `Days` and `RecentHours` answer. An hour whose day kept
+    /// no hours has no value.
     private var headline: String {
+        if let hours = shownHours {
+            if let hour = selectedHour {
+                return hours.value(of: hour, in: shownCount).map { unit($0) } ?? "—"
+            }
+            return unit(hours.total(in: shownCount))
+        }
         if let day = selectedDay { return unit(days.value(of: day, in: shownCount)) }
         return unit(days.total(in: shownCount))
     }
 
     private var caption: String {
-        selectedDay?.formattedDate ?? "30-day total"
+        if shownHours != nil {
+            guard let hour = selectedHour else { return "24-hour total" }
+            let time = hour.start.formatted(.dateTime.hour().minute())
+            return hour.isKnown ? time : "\(time) · hours not kept"
+        }
+        return selectedDay?.formattedDate ?? "30-day total"
+    }
+
+    /// The window band's colour — the quota's, not a count's.
+    private static let windowColor = Color.yellow
+
+    /// A window's name in the legend: its length, `5h window`.
+    private static func windowLabel(_ window: DateInterval) -> String {
+        let hours = window.duration / 3600
+        let length = hours == hours.rounded() ? "\(Int(hours))h" : String(format: "%.1fh", hours)
+        return "\(length) window"
     }
 
     /// The value in the unit on show — money when cost, tokens otherwise.
@@ -278,6 +378,84 @@ struct UsageHistoryChartView: View {
         }
         .animation(.easeInOut(duration: 0.25), value: shownCount)
         .animation(.easeInOut(duration: 0.25), value: shownSplit)
+    }
+
+    // MARK: - Hours
+
+    /// One hour's stacked parts, by kind, in the unit on show — the same
+    /// kinds as a day's bar.
+    private func hourSegments(_ hours: RecentHours) -> [Segment] {
+        hours.hours.flatMap { hour -> [Segment] in
+            guard let spend = hour.spend else { return [] }
+            switch shownCount {
+            case .cost:
+                return [Segment(date: hour.start, kind: "Cost", value: spend.value(in: .cost))]
+            case .tokens:
+                return [Segment(date: hour.start, kind: "Input", value: Double(spend.inputTokens)),
+                        Segment(date: hour.start, kind: "Output", value: Double(spend.outputTokens))]
+            case .cache:
+                return [Segment(date: hour.start, kind: "Cache write", value: Double(spend.cacheCreationTokens)),
+                        Segment(date: hour.start, kind: "Cache read", value: Double(spend.cacheReadTokens))]
+            }
+        }
+    }
+
+    /// The last twenty-four hours, a bar an hour: the running window a band
+    /// behind its hours, and an hour whose day kept no hours a faint slot,
+    /// never a zero.
+    private func hourChart(_ hours: RecentHours) -> some View {
+        let segments = hourSegments(hours)
+        let unknown = hours.hours.filter { !$0.isKnown }
+        let tallest = hours.hours.compactMap { hours.value(of: $0, in: shownCount) }.max() ?? 0
+        let first = hours.hours.first?.start ?? hours.now
+        let last = hours.hours.last?.end ?? hours.now
+        let band = window.flatMap { window -> (start: Date, end: Date)? in
+            let start = max(window.start, first), end = min(window.end, last)
+            return start < end ? (start, end) : nil
+        }
+        return Chart {
+            if let band {
+                RectangleMark(xStart: .value("Window start", band.start), xEnd: .value("Window end", band.end))
+                    .foregroundStyle(Self.windowColor.opacity(0.10))
+            }
+            ForEach(unknown, id: \.start) { hour in
+                RectangleMark(xStart: .value("Hour", hour.start), xEnd: .value("Hour end", hour.end),
+                              yStart: .value(shownCount.label, 0.0), yEnd: .value(shownCount.label, tallest * 0.2))
+                    .foregroundStyle(theme.textTertiary.opacity(0.15))
+            }
+            ForEach(segments) { segment in
+                BarMark(
+                    x: .value("Hour", segment.date, unit: .hour),
+                    y: .value(shownCount.label, segment.value)
+                )
+                .foregroundStyle(by: .value("Kind", segment.kind))
+                .opacity(selectedHour == nil || selectedHour?.start == segment.date ? 1 : 0.35)
+            }
+        }
+        .chartForegroundStyleScale(domain: kinds, range: colors)
+        .chartLegend(.hidden)
+        .chartXScale(domain: first...last)
+        .chartXSelection(value: $selectedDate)
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .hour, count: 6)) { _ in
+                AxisValueLabel(format: .dateTime.hour(), centered: false)
+                    .font(theme.font(size: 7))
+                    .foregroundStyle(theme.textTertiary)
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+                AxisGridLine().foregroundStyle(theme.progressTrack)
+                AxisValueLabel {
+                    if let amount = value.as(Double.self) {
+                        Text(UsageFormat.value(amount, in: shownCount, whole: true))
+                            .font(theme.font(size: 7))
+                            .foregroundStyle(theme.textTertiary)
+                    }
+                }
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: shownCount)
     }
 
     // MARK: - Formatting
