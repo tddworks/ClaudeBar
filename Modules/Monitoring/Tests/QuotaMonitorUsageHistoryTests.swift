@@ -22,7 +22,7 @@ struct QuotaMonitorUsageHistoryTests {
         let lines = [Date(), Date().addingTimeInterval(-100 * 86_400)].map { at in
             #"{"at":\#(at.timeIntervalSince1970),"tokens":1000,"cost":2}"#
         }
-        try lines.joined(separator: "\n").write(to: dir.appendingPathComponent("log.jsonl"), atomically: true, encoding: .utf8)
+        try lines.joined(separator: "\n").write(to: dir.appendingPathComponent("log.jsonl"), atomically: false, encoding: .utf8)
         let definition = UsageLog.Definition(records: UsageLog.Records(
             files: "~/.acme/*.jsonl", at: "$.at", tokens: UsageLog.Tokens(total: "$.tokens"), cost: "$.cost"))
         return UsageHistory(log: DataSources.makeUsageLog(definition, environment: { _ in nil }, homeDirectory: home))
