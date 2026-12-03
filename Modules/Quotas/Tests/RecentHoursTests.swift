@@ -225,4 +225,26 @@ struct RecentHoursTests {
 
         #expect(hours.hour(at: repeated) == hours.hours.last)
     }
+
+    // MARK: - Cache hit rate
+
+    private func asked(_ hour: Int, input: Int, cacheRead: Int) -> HourUsageLine {
+        HourUsageLine(hour: hour, spend: Spend(inputTokens: input, cacheReadTokens: cacheRead, totalTokens: input))
+    }
+
+    @Test func `should read an hour's cache hit rate, none for an idle or unknown hour`() {
+        let hours = recent([day(yesterday, hours: nil),
+                            day(today, hours: [asked(16, input: 20, cacheRead: 80)])])
+
+        #expect(hours.cacheHitRate(of: hours.hours[23]) == 0.8)   // today 16:00
+        #expect(hours.cacheHitRate(of: hours.hours[20]) == nil)   // today 13:00, idle
+        #expect(hours.cacheHitRate(of: hours.hours[0]) == nil)    // yesterday, hours not kept
+    }
+
+    @Test func `should read the known hours' cache hit rate from their summed tokens`() {
+        let hours = recent([day(yesterday, hours: []),
+                            day(today, hours: [asked(15, input: 10, cacheRead: 90), asked(16, input: 900, cacheRead: 0)])])
+
+        #expect(hours.cacheHitRate == 0.09)
+    }
 }

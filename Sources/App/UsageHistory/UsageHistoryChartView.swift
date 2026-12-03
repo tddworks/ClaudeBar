@@ -8,6 +8,8 @@ import Providers
 /// bar a day, with two choices — what is counted (cost, tokens or cache)
 /// and how the bars split (by kind, or by model, from the day's lines).
 /// Hovering a bar shows its day, named by model when split by model.
+/// Its *Hit rate* reading shows the cache's share of the input instead, a
+/// 0–100% bar, read whole (daily-usage design §8).
 /// Its *24h* range shows the last twenty-four hours instead, a bar an hour,
 /// with the login's running quota window behind them (daily-usage design §7).
 /// Everything it says, `Days` and `RecentHours` answer.
@@ -17,7 +19,7 @@ struct UsageHistoryChartView: View {
     let lastTwentyFourHours: RecentHours?
     /// The login's quotas — `RecentHours` picks the window they mark.
     let quotas: [UsageQuota]
-    @State private var count: Days.Unit
+    @State private var count: Reading
     @State private var split: Split
     @State private var range: Period
     @State private var selectedDate: Date?
@@ -28,7 +30,7 @@ struct UsageHistoryChartView: View {
         self.days = days
         self.lastTwentyFourHours = lastTwentyFourHours
         self.quotas = quotas
-        _count = State(initialValue: days.defaultUnit)
+        _count = State(initialValue: .unit(days.defaultUnit))
         _split = State(initialValue: .kind)
         _range = State(initialValue: .days)
     }
@@ -49,15 +51,41 @@ struct UsageHistoryChartView: View {
         var id: String { rawValue }
     }
 
-    /// The count on show — the chosen one, unless it is no longer offered.
+    /// What a bar reads: a total in a unit, or the cache hit rate — a
+    /// share, which no bar stacks and no range sums (daily-usage design §8).
+    enum Reading: Hashable, Identifiable {
+        case unit(Days.Unit)
+        case hitRate
+
+        var label: String {
+            switch self {
+            case .unit(let unit): unit.label
+            case .hitRate: "Hit rate"
+            }
+        }
+
+        var id: String { label }
+    }
+
+    /// The reading on show — the chosen one, unless it is no longer offered.
+    private var shownReading: Reading {
+        counts.contains(count) ? count : .unit(days.defaultUnit)
+    }
+
+    /// Whether the cache hit rate is on show.
+    private var showsHitRate: Bool { shownReading == .hitRate }
+
+    /// The unit on show — the hit rate is read from the cache's tokens, so
+    /// what it names when the rate is on show is the cache.
     private var shownCount: Days.Unit {
-        counts.contains(count) ? count : days.defaultUnit
+        if case .unit(let unit) = shownReading { return unit }
+        return .cache
     }
 
     /// The split on show — the chosen one, unless it is no longer offered.
     /// The hours are never split by model: the day says which model.
     private var shownSplit: Split {
-        split == .models && (!days.hasModels || shownRange == .hours) ? .kind : split
+        split == .models && (!days.hasModels || shownRange == .hours || showsHitRate) ? .kind : split
     }
 
     /// The range on show — the chosen one, unless it is no longer offered.
@@ -77,18 +105,21 @@ struct UsageHistoryChartView: View {
     }
 
     /// Whether the split chips are offered: models named, and days on show.
-    private var offersSplit: Bool { days.hasModels && shownRange == .days }
+    private var offersSplit: Bool { days.hasModels && shownRange == .days && !showsHitRate }
 
-    private var countSelection: Binding<Days.Unit> {
-        Binding(get: { shownCount }, set: { count = $0 })
+    private var countSelection: Binding<Reading> {
+        Binding(get: { shownReading }, set: { count = $0 })
     }
 
     private var splitSelection: Binding<Split> {
         Binding(get: { shownSplit }, set: { split = $0 })
     }
 
-    /// What is counted — the units `Days` offers, cost only when a day holds one.
-    private var counts: [Days.Unit] { days.units }
+    /// What is counted — the units `Days` offers, cost only when a day holds
+    /// one, and the hit rate when a day read from the cache.
+    private var counts: [Reading] {
+        days.units.map(Reading.unit) + (days.offersCacheHitRate ? [.hitRate] : [])
+    }
 
     private var splits: [Split] { days.hasModels ? Split.allCases : [.kind] }
 
@@ -123,7 +154,7 @@ struct UsageHistoryChartView: View {
                             .padding(.horizontal, 2)
                     }
                     ForEach(counts) { choice in
-                        chip(choice, selection: countSelection, shown: shownCount)
+                        chip(choice, selection: countSelection, shown: shownReading)
                     }
                     if offersSplit {
                         ForEach(splits) { choice in
@@ -240,6 +271,7 @@ struct UsageHistoryChartView: View {
     /// show, which `Days` and `RecentHours` answer. An hour whose day kept
     /// no hours has no value, nor do hours none of which is known.
     private var headline: String {
+        if showsHitRate { return hitRateHeadline }
         if let hours = shownHours {
             let value = selectedHour.map { hours.value(of: $0, in: shownCount) } ?? hours.total(in: shownCount)
             return value.map { unit($0) } ?? "—"
@@ -249,6 +281,7 @@ struct UsageHistoryChartView: View {
     }
 
     private var caption: String {
+        if showsHitRate { return hitRateCaption }
         if let hours = shownHours {
             guard let hour = selectedHour else { return hours.hasUnknownHours ? "known hours" : "24-hour total" }
             let time = hour.start.formatted(.dateTime.hour().minute())
@@ -256,6 +289,44 @@ struct UsageHistoryChartView: View {
         }
         return selectedDay?.formattedDate ?? "30-day total"
     }
+
+    /// The hovered bar's hit rate, else the range's — "—" when it asked nothing.
+    private var hitRateHeadline: String {
+        let rate: Double?
+        if let hours = shownHours {
+            rate = selectedHour.map { hours.cacheHitRate(of: $0) } ?? hours.cacheHitRate
+        } else {
+            rate = selectedDay.map { days.cacheHitRate(of: $0) } ?? days.cacheHitRate
+        }
+        return rate.map(UsageFormat.share) ?? "—"
+    }
+
+    /// The range, or the hovered bar's date or hour and how much of its
+    /// input the cache served.
+    private var hitRateCaption: String {
+        let when: String, spend: Spend?
+        if let hours = shownHours {
+            guard let hour = selectedHour else { return hours.hasUnknownHours ? "known hours' rate" : "24-hour rate" }
+            when = hour.start.formatted(.dateTime.hour().minute())
+            guard hour.isKnown else { return "\(when) · hours not kept" }
+            spend = hour.spend
+        } else {
+            guard let day = selectedDay else { return "30-day rate" }
+            when = day.formattedDate
+            spend = day.spend
+        }
+        guard let spend, spend.cacheHitRateIfAsked != nil else { return "\(when) · no input" }
+        let asked = spend.cacheReadTokens + spend.inputTokens
+        return "\(when) · \(UsageFormat.count(spend.cacheReadTokens)) of \(UsageFormat.count(asked)) from cache"
+    }
+
+    /// A y-axis value: a share when the hit rate is on show, else in the unit.
+    private func axisLabel(_ amount: Double) -> String {
+        showsHitRate ? UsageFormat.share(amount) : UsageFormat.value(amount, in: shownCount, whole: true)
+    }
+
+    /// The hit rate's bar colour — the cache's read.
+    private static let hitRateColor = Color.cyan
 
     /// The window band's colour — the theme's accent, apart from every
     /// count's colour (cost is yellow).
@@ -284,17 +355,21 @@ struct UsageHistoryChartView: View {
     /// The parts a bar stacks by kind — the range's spend's own, so the
     /// legend names what the bars hold (`Spend.parts(in:)`).
     private var kinds: [Spend.Part.Kind] {
+        // The hit rate is one share, not parts.
+        if showsHitRate { return [] }
         let spend = shownHours.map { $0.spend ?? .none } ?? days.spend
         return spend.parts(in: shownCount).map(\.kind)
     }
 
     /// The chart's colour key: the models, or the kinds by their names.
     private var keys: [String] {
-        shownSplit == .models ? modelKinds : kinds.map(Self.label(of:))
+        if showsHitRate { return [Reading.hitRate.label] }
+        return shownSplit == .models ? modelKinds : kinds.map(Self.label(of:))
     }
 
     private var colors: [Color] {
-        shownSplit == .models ? modelColors : kinds.map(Self.color(of:))
+        if showsHitRate { return [Self.hitRateColor] }
+        return shownSplit == .models ? modelColors : kinds.map(Self.color(of:))
     }
 
     /// A part's name on the legend — the page's words.
@@ -338,7 +413,10 @@ struct UsageHistoryChartView: View {
 
     private var segments: [Segment] {
         days.stats.flatMap { day -> [Segment] in
-            switch shownSplit {
+            if showsHitRate {
+                return days.cacheHitRate(of: day).map { [Segment(date: day.date, kind: Reading.hitRate.label, value: $0)] } ?? []
+            }
+            return switch shownSplit {
             case .models:
                 day.lines.map { Segment(date: day.date, kind: $0.model, value: $0.spend.value(in: shownCount)) }
             case .kind:
@@ -357,6 +435,7 @@ struct UsageHistoryChartView: View {
             .opacity(selectedDate == nil || Calendar.current.isDate(segment.date, inSameDayAs: selectedDate!) ? 1 : 0.35)
         }
         .chartForegroundStyleScale(domain: keys, range: colors)
+        .shareScale(showsHitRate)
         .chartLegend(.hidden)
         .chartXSelection(value: $selectedDate)
         .chartXAxis {
@@ -371,14 +450,14 @@ struct UsageHistoryChartView: View {
                 AxisGridLine().foregroundStyle(theme.progressTrack)
                 AxisValueLabel {
                     if let amount = value.as(Double.self) {
-                        Text(UsageFormat.value(amount, in: shownCount, whole: true))
+                        Text(axisLabel(amount))
                             .font(theme.font(size: 7))
                             .foregroundStyle(theme.textTertiary)
                     }
                 }
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: shownCount)
+        .animation(.easeInOut(duration: 0.25), value: shownReading)
         .animation(.easeInOut(duration: 0.25), value: shownSplit)
     }
 
@@ -387,7 +466,12 @@ struct UsageHistoryChartView: View {
     /// One hour's stacked parts, by kind, in the unit on show — the same
     /// kinds as a day's bar.
     private func hourSegments(_ hours: RecentHours) -> [Segment] {
-        hours.hours.flatMap { hour in hour.spend.map { segments(of: $0, on: hour.start) } ?? [] }
+        hours.hours.flatMap { hour -> [Segment] in
+            if showsHitRate {
+                return hours.cacheHitRate(of: hour).map { [Segment(date: hour.start, kind: Reading.hitRate.label, value: $0)] } ?? []
+            }
+            return hour.spend.map { segments(of: $0, on: hour.start) } ?? []
+        }
     }
 
     /// The last twenty-four hours, a bar an hour: the running window a band
@@ -417,6 +501,7 @@ struct UsageHistoryChartView: View {
             }
         }
         .chartForegroundStyleScale(domain: keys, range: colors)
+        .shareScale(showsHitRate)
         .chartLegend(.hidden)
         .chartXScale(domain: hours.interval.start...hours.interval.end)
         .chartXSelection(value: $selectedDate)
@@ -432,14 +517,14 @@ struct UsageHistoryChartView: View {
                 AxisGridLine().foregroundStyle(theme.progressTrack)
                 AxisValueLabel {
                     if let amount = value.as(Double.self) {
-                        Text(UsageFormat.value(amount, in: shownCount, whole: true))
+                        Text(axisLabel(amount))
                             .font(theme.font(size: 7))
                             .foregroundStyle(theme.textTertiary)
                     }
                 }
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: shownCount)
+        .animation(.easeInOut(duration: 0.25), value: shownReading)
     }
 
     // MARK: - Formatting
@@ -488,4 +573,13 @@ extension Days.Unit: @retroactive Identifiable {
     }
 
     public var id: String { label }
+}
+
+private extension View {
+    /// A share's y-axis runs 0…100% whatever the bars reach, so a 50% day
+    /// never looks full.
+    @ViewBuilder
+    func shareScale(_ isShare: Bool) -> some View {
+        if isShare { chartYScale(domain: 0.0...1.0) } else { self }
+    }
 }
