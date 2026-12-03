@@ -13,7 +13,6 @@ struct InkSegmentedPicker<Option: Hashable & Identifiable>: View {
     let label: (Option) -> String
 
     @Environment(\.appTheme) private var theme
-    @Namespace private var thumb
 
     var body: some View {
         HStack(spacing: 0) {
@@ -22,8 +21,7 @@ struct InkSegmentedPicker<Option: Hashable & Identifiable>: View {
             }
         }
         .padding(2)
-        .background(theme.controlShape.fill(theme.cardGradient))
-        .overlay(theme.controlShape.stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth * 0.8))
+        .surface(.track)
         .accessibilityRepresentation {
             Picker(title, selection: $selection) {
                 ForEach(options) { option in
@@ -41,18 +39,11 @@ struct InkSegmentedPicker<Option: Hashable & Identifiable>: View {
         } label: {
             Text(label(option))
                 .font(theme.font(size: 9.5, weight: .heavy))
-                .foregroundStyle(isOn ? theme.cardGradient : LinearGradient(colors: [theme.textPrimary], startPoint: .leading, endPoint: .trailing))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 3)
-                .background {
-                    if isOn {
-                        theme.controlShape
-                            .fill(theme.glassBorder)
-                            .matchedGeometryEffect(id: "thumb", in: thumb)
-                    }
-                }
                 .contentShape(theme.controlShape)
         }
         .buttonStyle(.plain)
+        .surface(.segment, selected: isOn)
     }
 }

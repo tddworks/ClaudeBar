@@ -85,34 +85,14 @@ struct CostStatCard: View {
         .padding(12)
         .padding(.top, printedBudget == nil ? 0 : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            ZStack {
+        .background {
+            // A printed budget tints its card with the accent.
+            if printedBudget != nil {
                 RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .fill(theme.cardGradient).themeShadow(theme)
-
-                if printedBudget != nil {
-                    RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                        .fill(theme.accentPrimary.opacity(0.16))
-                }
-
-                // Light mode shadow
-                if colorScheme == .light && !theme.isOutlined {
-                    RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                        .fill(Color.clear)
-                        .shadow(color: Color.black.opacity(0.1), radius: 6, y: 3)
-                }
-
-                // An outlined theme inks its cards solid, like every other card.
-                if theme.isOutlined {
-                    RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                        .stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth)
-                } else {
-                    RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                        .stroke(cardBorderGradient, lineWidth: 1)
-                }
+                    .fill(theme.accentPrimary.opacity(0.16))
             }
-        )
-        .themeRivets()
+        }
+        .surface(.card)
         .overlay(alignment: .topTrailing) {
             if printedBudget != nil {
                 sticker.offset(x: -12, y: -9)
@@ -319,17 +299,6 @@ struct CostStatCard: View {
             colors: [color.opacity(0.8), color],
             startPoint: .leading,
             endPoint: .trailing
-        )
-    }
-
-    private var cardBorderGradient: LinearGradient {
-        LinearGradient(
-            colors: [
-                theme.glassBorder.opacity(isHovering ? 1.2 : 1.0),
-                theme.glassBorder.opacity(0.3)
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
         )
     }
 

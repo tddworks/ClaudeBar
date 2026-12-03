@@ -15,6 +15,7 @@ public struct PlatformerTheme: AppThemeProvider {
     public let id = "platformer"
     public let displayName = "Platformer"
     public let icon = "gamecontroller.fill"
+    public let colorScheme: ColorScheme? = .light
     public let subtitle: String? = "8-bit"
 
     // MARK: - Palette

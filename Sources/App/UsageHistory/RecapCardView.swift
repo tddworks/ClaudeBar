@@ -48,15 +48,7 @@ struct RecapCardView: View {
             }
         }
         .padding(12)
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .fill(theme.cardGradient).themeShadow(theme)
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth)
-            }
-        )
-        .themeRivets()
+        .surface(.card)
         .alert("The report could not be saved", isPresented: Binding(
             get: { saver.failure != nil },
             set: { if !$0 { saver.dismissFailure() } }

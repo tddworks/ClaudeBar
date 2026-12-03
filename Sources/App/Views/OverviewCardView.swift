@@ -118,14 +118,7 @@ struct OverviewBarRowView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                ZStack {
-                    RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                        .fill(theme.cardGradient).themeShadow(theme)
-                    RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                        .stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth)
-                }
-            )
+            .surface(.card)
             .contentShape(.rect)
             .scaleEffect(isHovering ? 1.01 : 1.0)
             .animation(.easeOut(duration: 0.15), value: isHovering)
@@ -259,14 +252,7 @@ struct OverviewCardView: View {
                 .foregroundStyle(theme.textTertiary)
             }
             .padding(10)
-            .background(
-                ZStack {
-                    RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                        .fill(theme.cardGradient).themeShadow(theme)
-                    RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                        .stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth)
-                }
-            )
+            .surface(.card)
             .contentShape(.rect)
             .scaleEffect(isHovering ? 1.015 : 1.0)
             .animation(.easeOut(duration: 0.15), value: isHovering)

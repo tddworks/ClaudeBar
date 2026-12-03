@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **A `CLAUDE_CONFIG_DIR` or `CODEX_HOME` you already set is left alone**: the in-use lines overwrote it on every `claude` and `codex` run. They now set it only when it's empty, and a block an earlier ClaudeBar wrote is updated in place at launch, where the file can be written. ([#725](https://github.com/tddworks/ClaudeBar/issues/725)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/features/in-use/README.md)
 
+### Added
+- **Liquid Glass theme**: the whole popover is clear macOS glass over your desktop; cards, tabs and buttons are glass too. Frosted before macOS 26, solid with Reduce Transparency. → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/features/app/themes/README.md)
+
 ---
 
 ## [0.5.30] - 2026-11-28

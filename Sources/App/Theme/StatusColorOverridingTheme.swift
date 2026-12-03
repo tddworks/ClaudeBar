@@ -26,6 +26,12 @@ struct StatusColorOverridingTheme: AppThemeProvider {
     var backgroundGradient: LinearGradient { base.backgroundGradient }
     var showBackgroundOrbs: Bool { base.showBackgroundOrbs }
     @MainActor var overlayView: AnyView? { base.overlayView }
+    @MainActor var backdrop: AnyView? { base.backdrop }
+    var colorScheme: ColorScheme? { base.colorScheme }
+
+    // MARK: Surfaces
+
+    var surfaceStyle: AnySurfaceStyle { base.surfaceStyle }
 
     // MARK: Cards & Glass
 
