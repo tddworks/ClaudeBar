@@ -64,9 +64,26 @@ public struct RecentHours: Sendable, Equatable {
         hour.spend?.value(in: unit)
     }
 
-    /// The known hours' total in `unit`.
-    public func total(in unit: Days.Unit) -> Double {
-        hours.reduce(0) { $0 + (value(of: $1, in: unit) ?? 0) }
+    /// The first hour's start to the last hour's end.
+    public var interval: DateInterval {
+        DateInterval(start: hours.first?.start ?? now, end: hours.last?.end ?? now)
+    }
+
+    /// The hour holding `moment` — nil outside the hours.
+    public func hour(at moment: Date) -> Hour? {
+        hours.first { $0.start <= moment && moment < $0.end }
+    }
+
+    /// What the known hours spent — nil when no hour is known. With
+    /// `hasUnknownHours` it is part of the hours, never all of them.
+    public var spend: Spend? {
+        let known = hours.compactMap(\.spend)
+        return known.isEmpty ? nil : known.reduce(.none, +)
+    }
+
+    /// The known hours' total in `unit` — nil when no hour is known.
+    public func total(in unit: Days.Unit) -> Double? {
+        spend?.value(in: unit)
     }
 
     /// Whether no known hour held anything.
@@ -74,27 +91,18 @@ public struct RecentHours: Sendable, Equatable {
         hours.allSatisfy { hour in Days.Unit.allCases.allSatisfy { (value(of: hour, in: $0) ?? 0) == 0 } }
     }
 
-    /// Whether any hour holds tokens its log didn't split into input and
-    /// output — a log that keeps only a total.
-    public var hasUnsplitTokens: Bool { hours.contains { ($0.spend?.unsplitTokens ?? 0) > 0 } }
 
     /// Whether any hour's spend isn't known.
     public var hasUnknownHours: Bool { hours.contains { !$0.isKnown } }
 
-    /// The window running on these hours: the shortest window among
-    /// `quotas` whose length the quota states, no longer than the hours
-    /// span, and running now: its reset still ahead and its start passed —
-    /// from its reset less its length to its reset. Nil when no quota has one.
+    /// The window running on these hours: the shortest of `quotas`'
+    /// windows running now (`Window.running(at:)`) no longer than the hours
+    /// span. Nil when no quota has one.
     public func window(of quotas: [UsageQuota]) -> DateInterval? {
         let span = TimeInterval(Self.span) * 3600
         return quotas
-            .compactMap { quota -> (length: TimeInterval, resets: Date)? in
-                guard let window = quota.window, let length = window.length, length > 0, length <= span,
-                      let resets = window.resetsAt, resets > now,
-                      resets.timeIntervalSince(now) <= length else { return nil }
-                return (length, resets)
-            }
-            .min { $0.length < $1.length }
-            .map { DateInterval(start: $0.resets.addingTimeInterval(-$0.length), end: $0.resets) }
+            .compactMap { $0.window?.running(at: now) }
+            .filter { $0.duration <= span }
+            .min { $0.duration < $1.duration }
     }
 }

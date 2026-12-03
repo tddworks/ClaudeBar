@@ -505,25 +505,35 @@ end, so no log is read for them and every login with a usage history gets it
 
 ```
 RecentHours(of: lastThirtyDays, endingAt: now, calendar: log.calendar)
- ├ hours      24 × Hour(start, spend?) — oldest first, the last one holds now
+ ├ hours      24 × Hour(start, end, spend?) — oldest first, the last one holds now
  │            spend nil: the day doesn't know its hours (not read, not kept)
- ├ value(of:in:) · total(in:)   in the unit the chart chose (Days.Unit)
+ ├ interval   the first hour's start … the last hour's end
+ ├ hour(at:)  the hour holding a moment — the hovered one
+ ├ spend      the known hours summed; nil when no hour is known
+ ├ value(of:in:) · total(in:)   in the unit the chart chose (Days.Unit); total nil when none known
+ ├ hasUnknownHours              the total is the known hours', partial
  ├ isEmpty    no known hour held anything
- └ window(of: quotas)  the login's shortest quota window that fits in the hours
-                       shown and is running now: resetsAt − length … resetsAt
+ └ window(of: quotas)  the shortest quota window running now (Window.running(at:))
+                       no longer than the hours shown
 ```
 
-| Law | Owner |
+The laws are CANONICAL's: the hours and their window ([§5, `RecentHours`](../../../architecture/CANONICAL_MODEL.md#5--the-laws-on-the-node-that-owns-them)),
+when a window is running (`Window.running(at:)`), and a spend's parts in a
+unit (`Spend.parts(in:)`). What is this feature's own:
+
+| Decision | Owner |
 |---|---|
-| the last twenty-four hours are the clock hours ending with the one that holds now, each read from its own day's hour lines in the log's calendar; an hour of a day that doesn't know its hours is unknown, never zero; an hour of a known day with no line is zero. On the autumn change the hour that comes twice is one bar, and on the spring change the skipped hour is not a bar | `RecentHours` |
-| the window marked is the shortest quota window, among the login's, whose length is the quota's own word (`UsageQuota.window`, never guessed from the name), no longer than the hours shown, and whose reset is still ahead: it runs from its reset less its length to its reset. No such quota, no window | `RecentHours.window(of:)` |
-| the hours are built once a read, beside the thirty days, from the same days; a login without thirty days has no hours either | `UsageHistory.lastDay` |
+| on the autumn change the hour that comes twice is one bar, running until the next hour, so the last bar still holds now; on the spring change the skipped hour is not a bar | `RecentHours` |
+| the hours are built once a read, beside the thirty days, from the same days; a login without thirty days has no hours either | `UsageHistory.lastTwentyFourHours` |
 | the unit offered is the thirty days' (cost only when they hold one), so switching the range keeps the unit; there is no model split by the hour — the hour says how much, the day says which model | the chart (App), asking `Days.units` |
+| a bar's parts and the legend's are the spend's own (`Spend.parts(in:)`): the day's or hour's spend for a bar, the range's (`Days.spend`, `RecentHours.spend`) for the legend | the chart (App), asking `Spend` |
 
 On the page: the card's range chips read **30d · 24h**, *Daily usage — last
 30 days* and *Hourly usage — last 24 hours* in its title; the headline is the
 range's total, or the hovered bar's value with its hour (`14:00`) under it.
-An unknown hour is a hatched slot and its hover says *hours not kept*; the
+When some hours aren't known the total reads *known hours* under it, and
+*—* when none is. An unknown hour is a faint slot the chart's full height,
+never a bar of zero, and its hover says *hours not kept*; the
 window is a tinted band behind its hours with its length (`5h window`) in
 the legend. The view renders and tells: `RecentHours` answers every number,
 `Days` every unit. Mockup: [design-concept/hourly-usage](../../../../design-concept/hourly-usage/index.html).

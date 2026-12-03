@@ -91,4 +91,37 @@ struct LeftAndWindowTests {
         #expect(QuotaType.session.conventionalWindow == .hours(5))
         #expect(QuotaType.timeLimit("Monthly").conventionalWindow == .days(30))
     }
+
+    // MARK: - A window running
+
+    private let now = Date(timeIntervalSince1970: 1_792_454_400)
+
+    @Test
+    func `should run a window from its reset less its length to its reset`() {
+        let window = Window(length: 5 * 3600, resetsAt: now.addingTimeInterval(2 * 3600))
+
+        #expect(window.running(at: now) == DateInterval(start: now.addingTimeInterval(-3 * 3600),
+                                                        end: now.addingTimeInterval(2 * 3600)))
+    }
+
+    @Test
+    func `should not run a window once its reset has passed`() {
+        let window = Window(length: 5 * 3600, resetsAt: now.addingTimeInterval(-60))
+
+        #expect(window.running(at: now) == nil)
+    }
+
+    @Test
+    func `should not run a window that has not started yet`() {
+        let window = Window(length: 5 * 3600, resetsAt: now.addingTimeInterval(6 * 3600))
+
+        #expect(window.running(at: now) == nil)
+    }
+
+    @Test
+    func `should not run a window whose length or reset is unknown`() {
+        #expect(Window(length: nil, resetsAt: now.addingTimeInterval(3600)).running(at: now) == nil)
+        #expect(Window(length: 5 * 3600, resetsAt: nil).running(at: now) == nil)
+        #expect(Window(length: 0, resetsAt: now.addingTimeInterval(3600)).running(at: now) == nil)
+    }
 }

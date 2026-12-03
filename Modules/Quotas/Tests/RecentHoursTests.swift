@@ -85,13 +85,13 @@ struct RecentHoursTests {
     }
 
     /// A log that keeps only a total (Mistral's sessions) says no input or output.
-    @Test func `should say when an hour holds tokens its log didn't split into input and output`() {
+    @Test func `should draw an hour's tokens its log didn't split into input and output as their own part`() {
         let split = recent([day(yesterday, hours: []), day(today, hours: [
             HourUsageLine(hour: 16, spend: Spend(inputTokens: 600, outputTokens: 300, totalTokens: 900))])])
         let totalOnly = recent([day(yesterday, hours: []), day(today, hours: [hour(16, cost: 2, tokens: 900)])])
 
-        #expect(!split.hasUnsplitTokens)
-        #expect(totalOnly.hasUnsplitTokens)
+        #expect(split.hours[23].spend?.parts(in: .tokens).map(\.kind) == [.input, .output])
+        #expect(totalOnly.hours[23].spend?.parts(in: .tokens).map(\.kind) == [.tokens])
         #expect(totalOnly.hours[23].spend?.unsplitTokens == 900)
     }
 
@@ -176,5 +176,53 @@ struct RecentHoursTests {
 
         #expect(hours.hours[20].overlaps(window))   // 13:00 – 14:00
         #expect(!hours.hours[19].overlaps(window))  // 12:00 – 13:00
+    }
+
+    @Test func `should sum what the known hours spent`() {
+        let hours = recent([day(yesterday, hours: nil), day(today, hours: [hour(16, cost: 2, tokens: 900), hour(9, cost: 1)])])
+
+        #expect(hours.spend?.cost == 3)
+        #expect(hours.spend?.totalTokens == 900)
+    }
+
+    @Test func `should have no total when no hour is known`() {
+        let hours = recent([day(yesterday, hours: nil), day(today, hours: nil)])
+
+        #expect(hours.spend == nil)
+        #expect(hours.total(in: .cost) == nil)
+    }
+
+    @Test func `should span from the first hour's start to the last one's end`() {
+        let hours = recent([day(yesterday, hours: []), day(today, hours: [])])
+
+        #expect(hours.interval == DateInterval(start: yesterday.addingTimeInterval(17 * 3600),
+                                               end: today.addingTimeInterval(17 * 3600)))
+    }
+
+    @Test func `should find the hour holding a moment`() {
+        let hours = recent([day(yesterday, hours: []), day(today, hours: [])])
+
+        #expect(hours.hour(at: today.addingTimeInterval(9.5 * 3600))?.start == today.addingTimeInterval(9 * 3600))
+        #expect(hours.hour(at: today.addingTimeInterval(20 * 3600)) == nil)
+    }
+
+    @Test func `should mark no window that has not started yet`() {
+        let session = UsageQuota(percentRemaining: 100, quotaType: .session, providerId: "claude",
+                                 resetsAt: now.addingTimeInterval(6 * 3600), windowDuration: 5 * 3600)
+        let hours = recent([day(yesterday, hours: []), day(today, hours: [])])
+
+        #expect(hours.window(of: [session]) == nil)
+    }
+
+    @Test func `should keep now in the last hour during the hour that comes twice in autumn`() throws {
+        var berlin = Calendar(identifier: .gregorian)
+        berlin.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        // 2026-10-25: 01:30 UTC is 02:30 CET, the second 02:00 of the day.
+        let day = try #require(berlin.date(from: DateComponents(year: 2026, month: 10, day: 25)))
+        let before = try #require(berlin.date(byAdding: .day, value: -1, to: day))
+        let repeated = Date(timeIntervalSince1970: 1_792_891_800)
+        let hours = recent([self.day(before, hours: []), self.day(day, hours: [])], at: repeated, calendar: berlin)
+
+        #expect(hours.hour(at: repeated) == hours.hours.last)
     }
 }
