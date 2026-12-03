@@ -46,4 +46,14 @@ extension Window {
         guard let length, length > 0, let untilReset = untilReset(at: now) else { return nil }
         return min(length, max(0, length - untilReset))
     }
+
+    /// The cycle running at `now`, from its reset less its length to its
+    /// reset — `nil` before it starts, once it has reset, or when its length
+    /// or reset is unknown.
+    public func running(at now: Date) -> DateInterval? {
+        guard let length, length > 0, let resetsAt, resetsAt > now else { return nil }
+        let start = resetsAt.addingTimeInterval(-length)
+        guard start <= now else { return nil }
+        return DateInterval(start: start, end: resetsAt)
+    }
 }
