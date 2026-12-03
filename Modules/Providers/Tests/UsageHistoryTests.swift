@@ -12,12 +12,14 @@ import Testing
 struct UsageHistoryTests {
     private let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 
-    private func history() -> UsageHistory {
+    private func history(now: Date? = nil) -> UsageHistory {
         let definition = UsageLog.Definition(records: UsageLog.Records(
             files: "~/.acme/*.jsonl", at: "$.at", tokens: UsageLog.Tokens(total: "$.tokens"), cost: "$.cost"))
-        return UsageHistory(log: DataSources.makeUsageLog(definition, environment: { _ in nil }, homeDirectory: home))
+        return UsageHistory(log: DataSources.makeUsageLog(definition, environment: { _ in nil }, homeDirectory: home,
+                                                          now: { now ?? Date() }))
     }
 
+    /// Today's records are at `now`, the others at their day's noon.
     private func log(_ entries: [(cost: String, daysAgo: Int)], now: Date = Date()) throws {
         let dir = home.appendingPathComponent(".acme")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -111,12 +113,12 @@ struct UsageHistoryTests {
     func `should show the last twenty-four hours, what was used just now in its own hour`() async throws {
         let written = Date()
         try log([("14", 0), ("41", 29)], now: written)
-        let history = history()
+        let history = history(now: written)
 
         await history.read()
 
-        // The hour the record was written in, whichever hour the read ran in.
-        let hours = try #require(history.lastDay)
+        // The hour the record was written in, read on the same clock.
+        let hours = try #require(history.lastTwentyFourHours)
         let holding = hours.hours.filter { $0.start <= written && written < $0.end }
         #expect(holding.count == 1)
         #expect(holding.first.flatMap { hours.value(of: $0, in: .cost) } == 14)
@@ -129,7 +131,7 @@ struct UsageHistoryTests {
 
         await history.read()
 
-        #expect(history.lastDay == nil)
+        #expect(history.lastTwentyFourHours == nil)
     }
 
     // MARK: - The insights' year
