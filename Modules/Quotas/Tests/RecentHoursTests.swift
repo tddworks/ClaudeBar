@@ -85,13 +85,13 @@ struct RecentHoursTests {
     }
 
     /// A log that keeps only a total (Mistral's sessions) says no input or output.
-    @Test func `should say when an hour holds tokens its log didn't split into input and output`() {
+    @Test func `should draw an hour's tokens its log didn't split into input and output as their own part`() {
         let split = recent([day(yesterday, hours: []), day(today, hours: [
             HourUsageLine(hour: 16, spend: Spend(inputTokens: 600, outputTokens: 300, totalTokens: 900))])])
         let totalOnly = recent([day(yesterday, hours: []), day(today, hours: [hour(16, cost: 2, tokens: 900)])])
 
-        #expect(!split.hasUnsplitTokens)
-        #expect(totalOnly.hasUnsplitTokens)
+        #expect(split.hours[23].spend?.parts(in: .tokens).map(\.kind) == [.input, .output])
+        #expect(totalOnly.hours[23].spend?.parts(in: .tokens).map(\.kind) == [.tokens])
         #expect(totalOnly.hours[23].spend?.unsplitTokens == 900)
     }
 

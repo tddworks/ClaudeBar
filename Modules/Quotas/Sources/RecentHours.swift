@@ -91,9 +91,6 @@ public struct RecentHours: Sendable, Equatable {
         hours.allSatisfy { hour in Days.Unit.allCases.allSatisfy { (value(of: hour, in: $0) ?? 0) == 0 } }
     }
 
-    /// Whether any hour holds tokens its log didn't split into input and
-    /// output — a log that keeps only a total.
-    public var hasUnsplitTokens: Bool { hours.contains { ($0.spend?.unsplitTokens ?? 0) > 0 } }
 
     /// Whether any hour's spend isn't known.
     public var hasUnknownHours: Bool { hours.contains { !$0.isKnown } }

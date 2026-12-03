@@ -102,12 +102,10 @@ public struct Spend: Sendable, Equatable, Codable {
         case .cost:
             return [Part(kind: .cost, value: value(in: .cost))]
         case .tokens:
-            let split = inputTokens + outputTokens
-            let unsplit = totalTokens - split
             let parts = [Part(kind: .input, value: Double(inputTokens)), Part(kind: .output, value: Double(outputTokens))]
-            guard unsplit > 0 else { return parts }
-            let rest = Part(kind: .tokens, value: Double(unsplit))
-            return split > 0 ? parts + [rest] : [rest]
+            guard unsplitTokens > 0 else { return parts }
+            let rest = Part(kind: .tokens, value: Double(unsplitTokens))
+            return inputTokens + outputTokens > 0 ? parts + [rest] : [rest]
         case .cache:
             return [Part(kind: .cacheWrite, value: Double(cacheCreationTokens)),
                     Part(kind: .cacheRead, value: Double(cacheReadTokens))]
