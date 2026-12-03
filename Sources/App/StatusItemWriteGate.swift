@@ -172,9 +172,10 @@ final class StatusItemWriteGate<Content: Equatable> {
     }
 
     /// One-shot timer on the main runloop, in `.common` so an open menu
-    /// (tracking mode) cannot stall the trailing edge. The block hops back to
+    /// (tracking mode) cannot stall the trailing edge; the restore gate's
+    /// pause uses it too. The block hops back to
     /// the main actor the same way the countdown tick does.
-    private static func scheduleOnMainRunLoop(
+    static func scheduleOnMainRunLoop(
         _ delay: TimeInterval,
         _ fire: @escaping @MainActor @Sendable () -> Void
     ) {

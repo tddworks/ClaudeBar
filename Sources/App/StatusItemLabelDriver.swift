@@ -186,7 +186,8 @@ final class StatusItemLabelDriver {
         sync.start()
         startBlinkLifecycle()
 
-        // Restore an isolated placeholder immediately and bound repeated wipes (#727).
+        // Put the icon back when SwiftUI swaps in its placeholder, bounding a
+        // loop of replacements with a pause that ends on its own (#727).
         imageWipeObservation = statusItem.button?.observe(\.image, options: [.new]) { [weak self] button, change in
             MainActor.assumeIsolated {
                 guard let self, let owned = self.lastImage else { return }
@@ -348,8 +349,14 @@ final class StatusItemLabelDriver {
     /// most once per `minimumWriteInterval`, plus the trailing flush.
     private func applyToButton(_ content: LabelContent) {
         guard let button = statusItem?.button else { return }
-        // Check at publication time as an unchanged render may already be queued.
-        guard restoreGate?.allowsContentWrite(changed: content != lastContent) != false else { return }
+        // Checked at publication time, as an unchanged render may already be
+        // queued: a changed label ends a restore pause; an unchanged one waits
+        // it out, since writing it would only feed the storm (#727).
+        if content != lastContent {
+            restoreGate?.labelChanged()
+        } else if restoreGate?.holdsUnchangedLabel == true {
+            return
+        }
         let image = Self.compose(content, theme: resolvedTheme(for: content))
         lastContent = content
         lastImage = image
