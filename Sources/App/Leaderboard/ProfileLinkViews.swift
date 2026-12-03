@@ -108,14 +108,13 @@ struct ProfileLinkField: View {
                 }
                 Text(title).font(theme.font(size: 11, weight: .bold))
             }
-            .foregroundStyle(isOn ? AnyShapeStyle(theme.cardGradient) : AnyShapeStyle(theme.textSecondary))
+            .foregroundStyle(isOn ? theme.textOnAccent : theme.textSecondary)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
-            .background(Capsule().fill(isOn ? theme.glassBorder : Color.clear)
-                .overlay(Capsule().stroke(isOn ? Color.clear : theme.glassBorder.opacity(0.35), lineWidth: 1)))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .surface(.pill, in: Capsule(), selected: isOn)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

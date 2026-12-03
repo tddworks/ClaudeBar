@@ -49,6 +49,17 @@ public protocol AppThemeProvider {
     /// Optional overlay view (e.g., snowfall for Christmas theme)
     @MainActor var overlayView: AnyView? { get }
 
+    /// What the popover stands on; `nil` lets the desktop show through.
+    @MainActor var backdrop: AnyView? { get }
+
+    /// Light or dark; `nil` follows macOS.
+    var colorScheme: ColorScheme? { get }
+
+    // MARK: - Surfaces
+
+    /// How this theme draws its panel, cards, pills and controls.
+    var surfaceStyle: AnySurfaceStyle { get }
+
     // MARK: - Cards & Glass
 
     /// Card background gradient
@@ -226,6 +237,11 @@ public extension AppThemeProvider {
 
     /// Default overlay is nil
     @MainActor var overlayView: AnyView? { nil }
+
+    /// The gradient, and the orbs when the theme shows them.
+    @MainActor var backdrop: AnyView? { AnyView(ThemeBackdrop(theme: self)) }
+
+    var surfaceStyle: AnySurfaceStyle { .painted }
 
     var cardBorderWidth: CGFloat { 1 }
     var cardShadow: ThemeShadow? { nil }

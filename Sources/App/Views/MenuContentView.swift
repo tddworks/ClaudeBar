@@ -84,18 +84,8 @@ struct MenuContentView: View {
 
     var body: some View {
         ZStack {
-            // Gradient background from theme
-            theme.backgroundGradient
-                .ignoresSafeArea()
-
-            // Background orbs (if theme supports them)
-            if theme.showBackgroundOrbs {
-                if theme.id == "christmas" {
-                    ChristmasBackgroundOrbs()
-                } else {
-                    backgroundOrbs
-                }
-            }
+            // What the popover stands on: the theme's, or the desktop.
+            theme.backdrop
 
             // Theme overlay (e.g., snowfall for Christmas)
             theme.overlayView
@@ -197,6 +187,7 @@ struct MenuContentView: View {
         }
         .frame(width: popoverWidth)
         .fixedSize(horizontal: false, vertical: true)
+        .surface(.panel, in: RoundedRectangle(cornerRadius: 16))
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .onAppear {
             openCount += 1
@@ -347,48 +338,6 @@ struct MenuContentView: View {
             }
         } else {
             onClose?()
-        }
-    }
-
-    // MARK: - Background Orbs
-
-    private var backgroundOrbs: some View {
-        GeometryReader { geo in
-            ZStack {
-                // Large purple orb
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [
-                                BaseTheme.purpleVibrant.opacity(colorScheme == .dark ? 0.4 : 0.15),
-                                Color.clear
-                            ],
-                            center: .center,
-                            startRadius: 0,
-                            endRadius: 120
-                        )
-                    )
-                    .frame(width: 240, height: 240)
-                    .offset(x: -60, y: -80)
-                    .blur(radius: 40)
-
-                // Pink orb
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [
-                                BaseTheme.pinkHot.opacity(colorScheme == .dark ? 0.35 : 0.12),
-                                Color.clear
-                            ],
-                            center: .center,
-                            startRadius: 0,
-                            endRadius: 100
-                        )
-                    )
-                    .frame(width: 200, height: 200)
-                    .offset(x: geo.size.width - 80, y: geo.size.height - 150)
-                    .blur(radius: 30)
-            }
         }
     }
 
@@ -571,16 +520,8 @@ struct MenuContentView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: theme.pillCornerRadius)
-                .fill(outlined ? fill : theme.glassBackground)
-                .themeShadow(theme, scale: 0.5)
-                .overlay(
-                    RoundedRectangle(cornerRadius: theme.pillCornerRadius)
-                        .stroke(outlined ? theme.glassBorder : statusColor.opacity(0.5),
-                                lineWidth: outlined ? theme.cardBorderWidth * 0.8 : 1)
-                )
-        )
+        // A printed theme fills with its "in progress" colour while syncing.
+        .surface(.status, tint: outlined ? fill : statusColor)
     }
 
     private var statusText: String {
@@ -1562,27 +1503,23 @@ struct MenuContentView: View {
                 openWindow(id: "settings")
                 NSApp.activate(ignoringOtherApps: true)
             } label: {
-                ZStack {
-                    theme.controlShape
-                        .fill(theme.glassBackground)
-                        .themeShadow(theme, scale: 0.6)
-                        .overlay(theme.controlShape.stroke(theme.isOutlined ? theme.glassBorder : .clear, lineWidth: theme.cardBorderWidth))
-                        .frame(width: 32, height: 32)
-
-                    Image(systemName: "gearshape.fill")
-                        .popoverFont(12, weight: .bold)
-                        .foregroundStyle(theme.textSecondary)
-
-                    // Update available indicator
-                    #if ENABLE_SPARKLE
-                    if sparkleUpdater?.isUpdateAvailable == true {
-                        UpdateBadge(accentColor: theme.accentPrimary)
-                            .offset(x: 14, y: -14)
-                    }
-                    #endif
-                }
+                Image(systemName: "gearshape.fill")
+                    .popoverFont(12, weight: .bold)
+                    .foregroundStyle(theme.textSecondary)
+                    .frame(width: 32, height: 32)
+                    .contentShape(theme.controlShape)
             }
             .buttonStyle(.plain)
+            .surface(.control)
+            .overlay {
+                // Update available indicator
+                #if ENABLE_SPARKLE
+                if sparkleUpdater?.isUpdateAvailable == true {
+                    UpdateBadge(accentColor: theme.accentPrimary)
+                        .offset(x: 14, y: -14)
+                }
+                #endif
+            }
             .help(updateAvailableHelpText)
             .keyboardShortcut(",")
 
@@ -1590,19 +1527,14 @@ struct MenuContentView: View {
             Button {
                 NSApplication.shared.terminate(nil)
             } label: {
-                ZStack {
-                    theme.controlShape
-                        .fill(theme.glassBackground)
-                        .themeShadow(theme, scale: 0.6)
-                        .overlay(theme.controlShape.stroke(theme.isOutlined ? theme.glassBorder : .clear, lineWidth: theme.cardBorderWidth))
-                        .frame(width: 32, height: 32)
-
-                    Image(systemName: "xmark")
-                        .popoverFont(12, weight: .bold)
-                        .foregroundStyle(theme.textSecondary)
-                }
+                Image(systemName: "xmark")
+                    .popoverFont(12, weight: .bold)
+                    .foregroundStyle(theme.textSecondary)
+                    .frame(width: 32, height: 32)
+                    .contentShape(theme.controlShape)
             }
             .buttonStyle(.plain)
+            .surface(.control)
             .help("Quit ClaudeBar (⌘Q)")
             .keyboardShortcut("q")
         }
@@ -1680,31 +1612,10 @@ struct ProviderPill: View {
             .foregroundStyle(isSelected ? theme.textOnAccent : theme.textPrimary)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(
-                ZStack {
-                    if isSelected {
-                        if theme.isOutlined {
-                            // Printed: an inked chip with a hard shadow, no glow.
-                            RoundedRectangle(cornerRadius: theme.pillCornerRadius)
-                                .fill(theme.accentGradient)
-                                .themeShadow(theme, scale: 0.5)
-                        } else {
-                            RoundedRectangle(cornerRadius: theme.pillCornerRadius)
-                                .fill(theme.accentGradient)
-                                .shadow(color: theme.accentPrimary.opacity(0.3), radius: 6, y: 2)
-                        }
-                    } else {
-                        RoundedRectangle(cornerRadius: theme.pillCornerRadius)
-                            .fill(isHovering ? theme.hoverOverlay : theme.glassBackground)
-                    }
-
-                    RoundedRectangle(cornerRadius: theme.pillCornerRadius)
-                        .stroke(isSelected && !theme.isOutlined ? theme.accentPrimary.opacity(0.5) : theme.glassBorder,
-                                lineWidth: theme.cardBorderWidth)
-                }
-            )
+            .contentShape(RoundedRectangle(cornerRadius: theme.pillCornerRadius))
         }
         .buttonStyle(.plain)
+        .surface(.pill, selected: isSelected, hovered: isHovering)
         .onHover { isHovering = $0 }
     }
 
@@ -2028,16 +1939,7 @@ struct WrappedStatCard: View {
             }
         }
         .padding(12)
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .fill(theme.cardGradient).themeShadow(theme)
-
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth)
-            }
-        )
-        .themeRivets()
+        .surface(.card)
         .scaleEffect(isHovering ? 1.015 : 1.0)
         .animation(.easeOut(duration: 0.15), value: isHovering)
         .onHover { isHovering = $0 }
@@ -2194,33 +2096,34 @@ struct WrappedActionButton: View {
             .foregroundStyle(isHovering && !theme.isOutlined ? .white : theme.textPrimary)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(
-                ZStack {
-                    if theme.isOutlined {
-                        // Printed: a paper chip on a hard shadow, mint under the
-                        // pointer, sky while it works — never greyed out.
-                        theme.controlShape
-                            .fill(isLoading ? theme.accentSecondary : (isHovering ? theme.statusHealthy : theme.glassBackground))
-                            .themeShadow(theme, scale: isHovering ? 1 : 0.75)
-                    } else {
-                        theme.controlShape
-                            .fill(isHovering ? AnyShapeStyle(gradient) : AnyShapeStyle(theme.glassBackground))
-                    }
-
-                    theme.controlShape
-                        .stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth)
-                }
-            )
+            .background { highlight }
             .offset(x: theme.isOutlined && isHovering ? -1 : 0, y: theme.isOutlined && isHovering ? -1 : 0)
             .shadow(color: isHovering && !theme.isOutlined ? theme.accentPrimary.opacity(0.3) : .clear, radius: 8, y: 2)
             .animation(.easeOut(duration: 0.12), value: isHovering)
         }
         .buttonStyle(.plain)
+        // The button itself stands on the surface, so glass is never cut by
+        // the label's bounds.
+        .surface(.control)
         .onHover { isHovering = $0 }
         // A disabled button is dimmed; a printed theme shows its sky "working"
         // chip at full strength instead, and simply ignores clicks meanwhile.
         .disabled(isLoading && !theme.isOutlined)
         .allowsHitTesting(!isLoading)
+    }
+
+    /// Lit under the pointer or while working, over the button's surface.
+    /// Printed: mint under the pointer, sky while it works — never greyed out.
+    @ViewBuilder private var highlight: some View {
+        if theme.isOutlined {
+            if isLoading {
+                theme.controlShape.fill(theme.accentSecondary)
+            } else if isHovering {
+                theme.controlShape.fill(theme.statusHealthy)
+            }
+        } else if isHovering {
+            theme.controlShape.fill(gradient)
+        }
     }
 }
 

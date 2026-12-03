@@ -28,15 +28,7 @@ struct ProjectMixView: View {
             rows(split)
         }
         .padding(12)
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .fill(theme.cardGradient).themeShadow(theme)
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth)
-            }
-        )
-        .themeRivets()
+        .surface(.card)
     }
 
     // MARK: - Header

@@ -9,6 +9,7 @@ public struct DarkTheme: AppThemeProvider {
     public let id = "dark"
     public let displayName = "Dark"
     public let icon = "moon.stars.fill"
+    public let colorScheme: ColorScheme? = .dark
 
     // MARK: - Background
 

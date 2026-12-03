@@ -9,6 +9,7 @@ public struct LightTheme: AppThemeProvider {
     public let id = "light"
     public let displayName = "Light"
     public let icon = "sun.max.fill"
+    public let colorScheme: ColorScheme? = .light
 
     // MARK: - Background
 

@@ -11,6 +11,7 @@ public struct ChristmasTheme: AppThemeProvider {
     public let id = "christmas"
     public let displayName = "Christmas"
     public let icon = "snowflake"
+    public let colorScheme: ColorScheme? = .dark
     public let subtitle: String? = "Festive"
     public var tagline: String? { "Happy Holidays!" }
     public let statusBarIconName: String? = "snowflake"
@@ -45,6 +46,11 @@ public struct ChristmasTheme: AppThemeProvider {
     }
 
     public var showBackgroundOrbs: Bool { true }
+
+    /// The gradient under Christmas's own red and green glows.
+    @MainActor public var backdrop: AnyView? {
+        AnyView(ZStack { backgroundGradient.ignoresSafeArea(); ChristmasBackgroundOrbs() })
+    }
 
     @MainActor
     public var overlayView: AnyView? {
@@ -244,54 +250,6 @@ struct ChristmasBackgroundOrbs: View {
                     .blur(radius: 18)
             }
         }
-    }
-}
-
-// MARK: - Christmas Glass Card Modifier
-
-struct ChristmasGlassCardStyle: ViewModifier {
-    @Environment(\.themeMode) private var themeMode
-    var cornerRadius: CGFloat = 16
-    var padding: CGFloat = 12
-
-    func body(content: Content) -> some View {
-        content
-            .padding(padding)
-            .background(
-                ZStack {
-                    // Base glass layer
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .fill(themeMode.isChristmas ? ChristmasTheme.cardGradient : AppTheme.cardGradient(for: .dark))
-
-                    // Inner border with gold accent for Christmas
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .stroke(
-                            themeMode.isChristmas ? ChristmasTheme.glassBorder : AppTheme.glassBorder(for: .dark),
-                            lineWidth: 1
-                        )
-
-                    // Top edge shine
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .stroke(
-                            LinearGradient(
-                                colors: [
-                                    themeMode.isChristmas ? ChristmasTheme.glassHighlight : AppTheme.glassHighlight(for: .dark),
-                                    Color.clear,
-                                    Color.clear
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            lineWidth: 1
-                        )
-                }
-            )
-    }
-}
-
-extension View {
-    func christmasGlassCard(cornerRadius: CGFloat = 16, padding: CGFloat = 12) -> some View {
-        modifier(ChristmasGlassCardStyle(cornerRadius: cornerRadius, padding: padding))
     }
 }
 

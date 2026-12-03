@@ -45,16 +45,7 @@ struct CustomWebCardView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         .padding(12)
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .fill(theme.cardGradient).themeShadow(theme)
-
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth)
-            }
-        )
-        .themeRivets()
+        .surface(.card)
         .scaleEffect(isHovering ? 1.015 : 1.0)
         .animation(.easeOut(duration: 0.15), value: isHovering)
         .onHover { isHovering = $0 }

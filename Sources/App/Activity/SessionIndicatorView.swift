@@ -80,14 +80,10 @@ struct SessionIndicatorView: View {
             }
         }
         .padding(12)
-        .background(
-            ZStack {
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .fill(theme.cardGradient).themeShadow(theme)
-
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .stroke(phaseColor.opacity(0.3), lineWidth: 1)
-            }
+        .surface(.card)
+        .overlay(
+            RoundedRectangle(cornerRadius: theme.cardCornerRadius)
+                .stroke(phaseColor.opacity(0.3), lineWidth: 1)
         )
     }
 

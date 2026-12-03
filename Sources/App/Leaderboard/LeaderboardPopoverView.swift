@@ -35,12 +35,7 @@ struct LeaderboardCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) { content }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .fill(theme.cardGradient)
-                    .overlay(RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                        .stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth))
-            )
+            .surface(.card)
     }
 }
 
@@ -224,9 +219,11 @@ struct LeaderboardJoinView: View {
                         .font(theme.font(size: 13, weight: .bold))
                         .foregroundStyle(theme.textOnStatus)
                         .frame(maxWidth: .infinity, minHeight: 32)
-                        .background(RoundedRectangle(cornerRadius: theme.pillCornerRadius).fill(theme.accentGradient))
+                        .contentShape(RoundedRectangle(cornerRadius: theme.pillCornerRadius))
                 }
                 .buttonStyle(.plain)
+                // The one main action: a pill that is on.
+                .surface(.pill, selected: true)
                 .disabled(username == nil || sharing.isEmpty || isJoining || linkIsInvalid)
                 .opacity(username == nil || sharing.isEmpty ? 0.5 : 1)
 

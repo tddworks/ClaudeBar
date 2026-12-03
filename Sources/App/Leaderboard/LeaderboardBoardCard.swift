@@ -205,7 +205,6 @@ struct LeaderboardBoardCard: View {
         .background(alignment: .leading) {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    shape.fill(theme.progressTrack.opacity(0.5))
                     HStack(spacing: 0) {
                         ForEach(mix(of: member), id: \.provider) { part in
                             Rectangle()
@@ -217,8 +216,12 @@ struct LeaderboardBoardCard: View {
                 .clipShape(shape)
             }
         }
-        .overlay(shape.stroke(isMe ? theme.accentPrimary : theme.glassBorder.opacity(theme.isOutlined ? 0.9 : 0.4),
-                              lineWidth: isMe ? max(1.5, theme.cardBorderWidth * 0.8) : max(1, theme.cardBorderWidth * 0.6)))
+        .surface(.track, in: shape)
+        .overlay {
+            if isMe {
+                shape.stroke(theme.accentPrimary, lineWidth: max(1.5, theme.cardBorderWidth * 0.8))
+            }
+        }
         .accessibilityElement(children: .combine)
     }
 
@@ -247,17 +250,13 @@ struct FilterChip: View {
                 // wraps stops reading as a filter ("OpenCo / de Go").
                 .lineLimit(1)
                 .fixedSize()
-                // The period picker's colours: ink fill, card-paper label — legible in every theme.
-                .foregroundStyle(isOn ? theme.cardGradient : LinearGradient(colors: [theme.textSecondary], startPoint: .leading, endPoint: .trailing))
                 .padding(.horizontal, 9)
                 .padding(.vertical, 3)
-                .background(
-                    Capsule().fill(isOn ? theme.glassBorder : Color.clear)
-                        .overlay(Capsule().stroke(isOn ? Color.clear : theme.glassBorder.opacity(0.35), lineWidth: 1))
-                )
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        // The period picker's look, said by the theme.
+        .surface(.segment, in: Capsule(), selected: isOn)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

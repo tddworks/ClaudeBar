@@ -103,8 +103,7 @@ struct InUseSetupCard: View {
                 .foregroundStyle(theme.textTertiary)
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(theme.cardGradient))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth))
+        .surface(.card, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 

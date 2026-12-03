@@ -47,6 +47,84 @@
   (Platformer's Pixelify Sans) reaches every word; without one it is the
   same system font.
 
+## Surfaces and backdrops
+
+> Before this, about 30 views drew their own card (`theme.cardGradient` +
+> `glassBorder`), views branched on `theme.isOutlined`, `MenuContentView`
+> checked `theme.id == "christmas"` for its orbs, and the theme modifier chose
+> a colour scheme from a `switch` over every theme id. Each new look (Liquid
+> Glass is the first) edited all of them. Styles replace those branches, the
+> way SwiftUI itself is extended (`ButtonStyle`, `LabelStyle`).
+
+### The words
+
+- A **surface** is anything a theme fills behind content. Every surface has
+  a **role**, chosen by the view: `panel` (the popover itself), `card`,
+  `pill` (tabs, badges, chips), `control` (round buttons), `segment` (a
+  filter chip or picker segment), `track` (what segments or a row's bar sit
+  in) and `status` (the header's pill, told its status colour as `tint`). A view says
+  *what* the thing is (`.surface(.card)`) and never *how* it is drawn.
+- A **surface style** draws a role in a shape. It is a protocol shaped like
+  `ButtonStyle`: `makeBody(_ configuration: SurfaceConfiguration)`, where the
+  configuration carries the role, the shape, the theme, the content, and
+  whether it is **selected** (a chip or tab that is on, or the one main
+  action) or **hovered**, as `ButtonStyle` is told `isPressed`. A view never
+  draws "on" itself. A theme has exactly one style: `theme.surfaceStyle`
+  (`.painted` by default).
+- A **backdrop** is what the popover stands on: gradient and orbs, Christmas
+  orbs, or nothing. It is the theme's `backdrop`, a view the theme builds.
+- A theme's **colour scheme** is its own: `colorScheme` is `.dark`, `.light`,
+  or `nil` to follow macOS. No list of theme ids decides it. It reaches the
+  windows too (`WindowAppearance` sets the app's appearance), because a
+  window's own material, which glass is made of, ignores the SwiftUI
+  environment.
+
+### The styles
+
+| Style | Card | Pill / control | Panel | Used by |
+|---|---|---|---|---|
+| `PaintedSurfaceStyle` | `cardGradient`, `cardShadow`, a `cardBorderWidth` line of `glassBorder`, rivets when `cardRivetSize` | off: `glassBackground` (lit under the pointer); on: `accentGradient` with a glow | nothing: the backdrop shows | every theme until now. Pop's and Platformer's paper, ink and rivets are their values, not another style |
+| `GlassSurfaceStyle` | regular Liquid Glass tinted black at 28% | interactive glass; a pill or segment that is on is lit white at 22%; a track is regular glass | clear glass the desktop bends through, top to bottom; the window goes clear and shadowless | Liquid Glass |
+
+A printed style of its own comes only when a printed theme draws
+differently from its values.
+
+### The laws and their owners
+
+| Law | Owner |
+|---|---|
+| Which role a thing is | the view: `.surface(.card)`, `.surface(.pill, in: Capsule())` |
+| How a role is drawn | the theme's `surfaceStyle`; no view and no modifier branches on a style or a theme |
+| Which backdrop the popover stands on | the theme's `backdrop`; `MenuContentView` only places it |
+| Light or dark, in the views and the windows | the chosen theme's `colorScheme`; the theme modifier applies it, `WindowAppearance` tells the app. System's is `nil`, so its windows keep following macOS |
+| Which finish glass gets: Liquid Glass, material (before macOS 26) or solid (Reduce Transparency) | `GlassFinish`, told the OS and the setting |
+| macOS 27 draws a near-black glass tint as opaque: clear glass over its own tint fill | `GlassFinish`, nowhere else |
+| Glass is never cut by a label's bounds | a button's surface goes on the `Button`, not inside its label |
+
+### Open for extension, closed for change
+
+- **A new look is one new type.** Write a `SurfaceStyle`, use it from a theme,
+  register the theme in `ThemeRegistry.registerBuiltInThemes()`. No view, no
+  modifier and no other theme changes.
+- **Wrappers forward the style.** `StatusColorOverridingTheme` passes
+  `surfaceStyle`, `backdrop` and `colorScheme` through, so a person's status
+  colours never drop the glass.
+- Later, only if asked: `theme.surfaced(with:)`, the same theme with another
+  style, which a "Liquid Glass over any theme" switch would use. Glass ships
+  as its own theme, because paper and pixel themes are not drawn to be seen
+  through.
+
+### Pieces
+
+| Piece | Holds |
+|---|---|
+| `Theme/Surface/SurfaceStyle.swift` | `SurfaceRole`, `SurfaceConfiguration`, the protocol, `AnySurfaceStyle` |
+| `Theme/Surface/SurfaceModifier.swift` | `.surface(_:in:)`: reads `\.appTheme` and calls its style, nothing else |
+| `Theme/Surface/PaintedSurfaceStyle.swift`, `GlassSurfaceStyle.swift` | one look each; `GlassFinish` beside the glass |
+| `Theme/Surface/Backdrop.swift` | the default backdrop (gradient and orbs) |
+| `Theme/Surface/WindowAppearance.swift` | the theme's light or dark, told to the app |
+| `Theme/Themes/LiquidGlassTheme.swift` | the glass theme's colours, `surfaceStyle`, empty `backdrop` |
+
 ## Updates while a window is visible
 
 `WindowFrameTicker` owns periodic view updates: it advances only while the

@@ -58,25 +58,23 @@ public struct AppThemeProviderModifier: ViewModifier {
         )
     }
 
-    private var effectiveColorScheme: ColorScheme {
-        let mode = ThemeMode(rawValue: themeModeId)
-        switch mode {
-        case .light, .pop, .platformer: return .light
-        case .dark, .cli, .christmas: return .dark
-        case .system: return systemColorScheme
-        case .none:
-            // Imported theme — check dark preference
-            if let imported = ThemeRegistry.shared.theme(for: themeModeId) as? ImportedTerminalTheme {
-                return imported.prefersDarkColorScheme ? .dark : .light
-            }
-            return systemColorScheme
-        }
+    /// The chosen theme's own scheme, not the resolved one: System resolves
+    /// to Light or Dark, but its windows must keep following macOS.
+    @MainActor
+    private var windowAppearance: WindowAppearance {
+        let chosen = ThemeRegistry.shared.theme(for: themeModeId) ?? ThemeRegistry.shared.defaultTheme
+        return WindowAppearance(for: chosen.colorScheme)
     }
 
     public func body(content: Content) -> some View {
+        let theme = resolvedTheme
         content
-            .environment(\.appTheme, resolvedTheme)
-            .environment(\.colorScheme, effectiveColorScheme)
+            .environment(\.appTheme, theme)
+            .environment(\.colorScheme, theme.colorScheme ?? systemColorScheme)
+            // The windows too: glass and system materials take the app's
+            // appearance, not the environment's. `nil` leaves it to macOS.
+            .onAppear { windowAppearance.apply() }
+            .onChange(of: themeModeId) { windowAppearance.apply() }
     }
 }
 
@@ -110,10 +108,10 @@ extension View {
         modifier(ThemeTextModifier(style: .tertiary))
     }
 
-    /// Applies the theme's card styling
+    /// Puts the view on the theme's card surface.
     @MainActor
     public func themeCard() -> some View {
-        modifier(ThemeCardModifier())
+        surface(.card)
     }
 }
 
@@ -134,24 +132,6 @@ private struct ThemeTextModifier: ViewModifier {
         case .secondary: theme.textSecondary
         case .tertiary: theme.textTertiary
         }
-    }
-}
-
-// MARK: - Theme Card Modifier
-
-private struct ThemeCardModifier: ViewModifier {
-    @Environment(\.appTheme) private var theme
-
-    func body(content: Content) -> some View {
-        content
-            .background(
-                RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                    .fill(theme.cardGradient).themeShadow(theme)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: theme.cardCornerRadius)
-                            .stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth)
-                    )
-            )
     }
 }
 

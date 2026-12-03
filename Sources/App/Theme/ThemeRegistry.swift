@@ -43,6 +43,7 @@ public final class ThemeRegistry {
         register(ChristmasTheme())
         register(PopTheme())
         register(PlatformerTheme())
+        register(LiquidGlassTheme())
     }
 
     // MARK: - Public API
@@ -162,6 +163,8 @@ public struct SystemTheme: AppThemeProvider {
     public let id = "system"
     public let displayName = "System"
     public let icon = "circle.lefthalf.filled"
+    /// Follows macOS: resolved to Light or Dark by `ThemeRegistry.resolveTheme`.
+    public let colorScheme: ColorScheme? = nil
 
     // System theme delegates to Dark theme by default
     // The actual theme is resolved at runtime based on system appearance

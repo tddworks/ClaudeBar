@@ -12,6 +12,7 @@ public struct PopTheme: AppThemeProvider {
     public let id = "pop"
     public let displayName = "Pop"
     public let icon = "paintpalette.fill"
+    public let colorScheme: ColorScheme? = .light
     public let subtitle: String? = "Cute"
 
     // MARK: - Palette

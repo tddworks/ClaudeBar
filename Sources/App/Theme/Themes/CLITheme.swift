@@ -12,6 +12,7 @@ public struct CLITheme: AppThemeProvider {
     public let id = "cli"
     public let displayName = "CLI"
     public let icon = "terminal.fill"
+    public let colorScheme: ColorScheme? = .dark
     public let subtitle: String? = "Terminal"
     public var tagline: String? { "> usage monitor" }
     public var textOnAccent: Color { textPrimary }
@@ -137,37 +138,4 @@ public struct CLITheme: AppThemeProvider {
     // MARK: - Initializer
 
     public init() {}
-}
-
-// MARK: - CLI Glass Card Modifier
-
-struct CLIGlassCardStyle: ViewModifier {
-    @Environment(\.themeMode) private var themeMode
-    var cornerRadius: CGFloat = 8  // Sharper corners for CLI aesthetic
-    var padding: CGFloat = 12
-
-    func body(content: Content) -> some View {
-        content
-            .padding(padding)
-            .background(
-                ZStack {
-                    // Base card layer - flat dark background
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .fill(themeMode.isCLI ? CLITheme.cardGradient : AppTheme.cardGradient(for: .dark))
-
-                    // Simple border - thin green line for CLI
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .stroke(
-                            themeMode.isCLI ? CLITheme.glassBorder : AppTheme.glassBorder(for: .dark),
-                            lineWidth: 1
-                        )
-                }
-            )
-    }
-}
-
-extension View {
-    func cliGlassCard(cornerRadius: CGFloat = 8, padding: CGFloat = 12) -> some View {
-        modifier(CLIGlassCardStyle(cornerRadius: cornerRadius, padding: padding))
-    }
 }

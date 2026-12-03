@@ -406,95 +406,13 @@ enum AppTheme {
     }
 }
 
-// MARK: - Adaptive Glass Card Modifier
-
-struct AdaptiveGlassCardStyle: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.appTheme) private var theme
-    var cornerRadius: CGFloat = 16
-    var padding: CGFloat = 12
-
-    func body(content: Content) -> some View {
-        if theme.isOutlined {
-            // A printed theme has no glass: its paper card, outline and shadow.
-            content
-                .padding(padding)
-                .background(
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .fill(theme.cardGradient)
-                        .themeShadow(theme)
-                        .overlay(RoundedRectangle(cornerRadius: cornerRadius)
-                            .stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth))
-                )
-        } else {
-            glass(content)
-        }
-    }
-
-    private func glass(_ content: Content) -> some View {
-        content
-            .padding(padding)
-            .background(
-                ZStack {
-                    // Base glass layer
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .fill(AppTheme.cardGradient(for: colorScheme))
-
-                    // Shadow for light mode depth
-                    if colorScheme == .light {
-                        RoundedRectangle(cornerRadius: cornerRadius)
-                            .fill(Color.clear)
-                            .shadow(
-                                color: AppTheme.glassShadow(for: colorScheme),
-                                radius: 8,
-                                x: 0,
-                                y: 4
-                            )
-                    }
-
-                    // Inner border
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .stroke(AppTheme.glassBorder(for: colorScheme), lineWidth: 1)
-
-                    // Top edge shine
-                    RoundedRectangle(cornerRadius: cornerRadius)
-                        .stroke(
-                            LinearGradient(
-                                colors: [
-                                    AppTheme.glassHighlight(for: colorScheme),
-                                    Color.clear,
-                                    Color.clear
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            lineWidth: 1
-                        )
-                }
-            )
-    }
-}
-
-// MARK: - Glass Card Modifier (Legacy - uses adaptive internally)
-
-struct GlassCardStyle: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
-    var cornerRadius: CGFloat = 16
-    var padding: CGFloat = 12
-
-    func body(content: Content) -> some View {
-        content
-            .modifier(AdaptiveGlassCardStyle(cornerRadius: cornerRadius, padding: padding))
-    }
-}
+// MARK: - Glass Card
 
 extension View {
+    /// A padded card on the theme's surface.
     func glassCard(cornerRadius: CGFloat = 16, padding: CGFloat = 12) -> some View {
-        modifier(GlassCardStyle(cornerRadius: cornerRadius, padding: padding))
-    }
-
-    func adaptiveGlassCard(cornerRadius: CGFloat = 16, padding: CGFloat = 12) -> some View {
-        modifier(AdaptiveGlassCardStyle(cornerRadius: cornerRadius, padding: padding))
+        self.padding(padding)
+            .surface(.card, in: RoundedRectangle(cornerRadius: cornerRadius))
     }
 }
 

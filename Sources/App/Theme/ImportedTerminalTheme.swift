@@ -37,6 +37,7 @@ public struct ImportedTerminalTheme: AppThemeProvider {
 
     /// Whether this imported theme prefers a dark color scheme (derived from background luminance).
     public var prefersDarkColorScheme: Bool { props.isDark }
+    public var colorScheme: ColorScheme? { prefersDarkColorScheme ? .dark : .light }
 
     // MARK: - Background
 
