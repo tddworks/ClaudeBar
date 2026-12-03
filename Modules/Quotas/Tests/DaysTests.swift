@@ -169,4 +169,12 @@ struct DaysTests {
 
         #expect(Days.merged([priced, idle]).knowsCost)
     }
+
+    @Test func `should sum what the whole range spent`() {
+        let days = Days([day(15, lines: [], tokens: 100, cacheRead: 5), day(3, lines: [], tokens: 20)], knowsCost: true)
+
+        #expect(days.spend.cost == 18)
+        #expect(days.spend.totalTokens == 120)
+        #expect(days.spend.cacheReadTokens == 5)
+    }
 }

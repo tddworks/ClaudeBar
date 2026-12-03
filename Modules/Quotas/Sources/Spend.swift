@@ -72,4 +72,45 @@ public struct Spend: Sendable, Equatable, Codable {
         case .cache: Double(cacheCreationTokens + cacheReadTokens)
         }
     }
+
+    /// One part of a spend in a unit — what a bar stacks.
+    public struct Part: Sendable, Equatable {
+        public enum Kind: Sendable, Hashable, CaseIterable {
+            case cost
+            case input
+            case output
+            /// Tokens the log counts only as a total, never as input and output.
+            case tokens
+            case cacheWrite
+            case cacheRead
+        }
+
+        public let kind: Kind
+        public let value: Double
+
+        public init(kind: Kind, value: Double) {
+            self.kind = kind
+            self.value = value
+        }
+    }
+
+    /// The spend's parts in `unit`, adding up to its value in it: the cost;
+    /// input and output, and beside them the tokens the log counted only as
+    /// a total — a total-only spend is that one part; cache writes and reads.
+    public func parts(in unit: Days.Unit) -> [Part] {
+        switch unit {
+        case .cost:
+            return [Part(kind: .cost, value: value(in: .cost))]
+        case .tokens:
+            let split = inputTokens + outputTokens
+            let unsplit = totalTokens - split
+            let parts = [Part(kind: .input, value: Double(inputTokens)), Part(kind: .output, value: Double(outputTokens))]
+            guard unsplit > 0 else { return parts }
+            let rest = Part(kind: .tokens, value: Double(unsplit))
+            return split > 0 ? parts + [rest] : [rest]
+        case .cache:
+            return [Part(kind: .cacheWrite, value: Double(cacheCreationTokens)),
+                    Part(kind: .cacheRead, value: Double(cacheReadTokens))]
+        }
+    }
 }

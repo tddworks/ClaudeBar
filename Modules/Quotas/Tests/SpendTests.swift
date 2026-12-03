@@ -31,4 +31,31 @@ struct SpendTests {
         #expect(spend.value(in: .tokens) == 120)
         #expect(spend.value(in: .cache) == 50)
     }
+
+    @Test func `should split itself into parts that add up to its value in each unit`() {
+        #expect(spend.parts(in: .cost) == [Spend.Part(kind: .cost, value: 12)])
+        #expect(spend.parts(in: .tokens) == [Spend.Part(kind: .input, value: 100), Spend.Part(kind: .output, value: 20)])
+        #expect(spend.parts(in: .cache) == [Spend.Part(kind: .cacheWrite, value: 10), Spend.Part(kind: .cacheRead, value: 40)])
+        for unit in Days.Unit.allCases {
+            #expect(spend.parts(in: unit).reduce(0) { $0 + $1.value } == spend.value(in: unit))
+        }
+    }
+
+    /// A log that counts tokens only as a total: one part, never an empty bar.
+    @Test func `should keep tokens counted only as a total as one unsplit part`() {
+        let total = Spend(totalTokens: 900)
+
+        #expect(total.parts(in: .tokens) == [Spend.Part(kind: .tokens, value: 900)])
+    }
+
+    @Test func `should keep tokens the split leaves out as an unsplit part beside it`() {
+        let mixed = Spend(inputTokens: 100, outputTokens: 20, totalTokens: 1_000)
+
+        #expect(mixed.parts(in: .tokens) == [Spend.Part(kind: .input, value: 100), Spend.Part(kind: .output, value: 20),
+                                             Spend.Part(kind: .tokens, value: 880)])
+    }
+
+    @Test func `should split nothing spent into input and output`() {
+        #expect(Spend.none.parts(in: .tokens) == [Spend.Part(kind: .input, value: 0), Spend.Part(kind: .output, value: 0)])
+    }
 }
