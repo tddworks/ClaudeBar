@@ -9,7 +9,6 @@ import Storage
 import Diagnostics
 import Providers
 import AWSClients
-import MenuBarExtraAccess
 #if ENABLE_SPARKLE
 import Sparkle
 #endif
@@ -57,9 +56,14 @@ struct ClaudeBarApp: App {
     /// Brings a session's terminal forward from the Claude Code card or the notch.
     private let sessionFocus: SessionFocus
 
-    /// Drives the menu-bar pixels and the background-refresh lifecycle
-    /// imperatively, outside SwiftUI — the MenuBarExtra label hosting can
-    /// permanently stop re-evaluating after system sleep (issue #192).
+    /// ClaudeBar's item in the menu bar, and the popover it opens. ClaudeBar
+    /// creates it and is its only writer (menu-bar design).
+    private let menuBarItem: MenuBarItem
+    private let menuBarPanel: MenuBarPanel
+
+    /// Draws the item's label and runs the background-refresh lifecycle,
+    /// outside SwiftUI — a scene's label can stop re-evaluating after sleep
+    /// (issue #192).
     private let statusItemDriver: StatusItemLabelDriver
 
     /// Draws Claude Code session and quota state into the notch. Comes up and
@@ -75,14 +79,10 @@ struct ClaudeBarApp: App {
     /// *WEEKLY RECAP*'s ranges across the lineup, read by the All page.
     private let recaps: Recaps
 
-    /// Binding required by `.menuBarExtraAccess`; also enables programmatic
-    /// dropdown control if ever needed.
-    @State private var isMenuPresented = false
-
     @Environment(\.openWindow) private var openWindow
 
-    /// Receives `claudebar://` URLs. Lives outside SwiftUI's scene routing,
-    /// which cannot reach a MenuBarExtra (see AppDelegate).
+    /// Receives `claudebar://` URLs. Lives outside SwiftUI's scene routing
+    /// (see AppDelegate).
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     /// The hook HTTP server that receives events from Claude Code
@@ -216,17 +216,21 @@ struct ClaudeBarApp: App {
         let sessionFocus = SessionFocus(terminals: Activity.makeTerminalFocus())
         self.sessionFocus = sessionFocus
 
-        // The driver owns the menu-bar pixels and the refresh-loop lifecycle
-        // (outside SwiftUI — see StatusItemLabelDriver). Pixels start flowing
-        // once `.menuBarExtraAccess` hands over the NSStatusItem.
+        // The item is in the menu bar from launch; the driver draws its label
+        // and owns the refresh-loop lifecycle (see StatusItemLabelDriver).
+        let menuBarPanel = MenuBarPanel()
+        self.menuBarPanel = menuBarPanel
+        let menuBarItem = MenuBarItem.inMenuBar(popover: menuBarPanel)
+        self.menuBarItem = menuBarItem
         statusItemDriver = StatusItemLabelDriver(
+            item: menuBarItem,
             monitor: monitor,
             settings: AppSettings.shared,
             sessionMonitor: sessionMonitor,
             restWhenEmpty: restWhenEmpty
         )
         statusItemDriver.startMonitoringLifecycle()
-        statusItemDriver.startAttachLifecycle()
+        statusItemDriver.start()
 
         notchDriver = NotchWindowDriver(
             monitor: monitor,
@@ -415,8 +419,7 @@ struct ClaudeBarApp: App {
                 await monitor.refreshAll()
             }
         case .open:
-            isMenuPresented = true
-            NSApp.activate(ignoringOtherApps: true)
+            menuBarItem.open()
         case .settings:
             openWindow(id: "settings")
             NSApp.activate(ignoringOtherApps: true)
@@ -429,8 +432,7 @@ struct ClaudeBarApp: App {
             case .waitingForSetup:
                 // The shell lines aren't there yet: the popover shows the setup.
                 monitor.selectedProviderId = providerId
-                isMenuPresented = true
-                NSApp.activate(ignoringOtherApps: true)
+                menuBarItem.open()
             }
         case let .showAnyway(providerId):
             if let product = monitor.providers.provider(id: providerId) {
@@ -441,54 +443,43 @@ struct ClaudeBarApp: App {
         }
     }
 
+    /// The popover's content: what opens under the menu bar item. Hosted only
+    /// while it is open, so `isPopoverShown` is true wherever it is read.
+    private var popoverContent: some View {
+        Group {
+            #if ENABLE_SPARKLE
+            MenuContentView(monitor: monitor, sessionMonitor: sessionMonitor, sessionFocus: sessionFocus, notifications: notifications, leaderboard: leaderboard, recaps: recaps, onClose: { [menuBarItem] in menuBarItem.close() }) { enabled in
+                    if enabled { startHookServer() } else { stopHookServer() }
+                }
+                .appThemeProvider(themeModeId: settings.themeMode)
+                .environment(\.popoverTextSize, settings.popoverTextSize)
+                .environment(\.sparkleUpdater, sparkleUpdater)
+            #else
+            MenuContentView(monitor: monitor, sessionMonitor: sessionMonitor, sessionFocus: sessionFocus, notifications: notifications, leaderboard: leaderboard, recaps: recaps, onClose: { [menuBarItem] in menuBarItem.close() }) { enabled in
+                    if enabled { startHookServer() } else { stopHookServer() }
+                }
+                .appThemeProvider(themeModeId: settings.themeMode)
+                .environment(\.popoverTextSize, settings.popoverTextSize)
+            #endif
+        }
+        .environment(newSessions)
+        .environment(quotaAlerts)
+        .environment(restWhenEmpty)
+        .environment(\.isPopoverShown, true)
+    }
+
+    /// Hands the menu bar item what only the scenes can give it: the popover's
+    /// content and the URL handler, which reach the App's state and
+    /// `openWindow`. Runs while the scenes are built, at launch; doing it
+    /// again changes nothing.
+    private func connectMenuBarItem() -> Bool {
+        menuBarPanel.setContent { AnyView(popoverContent) }
+        appDelegate.onAction = handle
+        return true
+    }
+
     var body: some Scene {
-        MenuBarExtra {
-            Group {
-                #if ENABLE_SPARKLE
-                MenuContentView(monitor: monitor, sessionMonitor: sessionMonitor, sessionFocus: sessionFocus, notifications: notifications, leaderboard: leaderboard, recaps: recaps, onClose: { isMenuPresented = false }) { enabled in
-                        if enabled { startHookServer() } else { stopHookServer() }
-                    }
-                    .appThemeProvider(themeModeId: settings.themeMode)
-                    .environment(\.popoverTextSize, settings.popoverTextSize)
-                    .environment(\.sparkleUpdater, sparkleUpdater)
-                #else
-                MenuContentView(monitor: monitor, sessionMonitor: sessionMonitor, sessionFocus: sessionFocus, notifications: notifications, leaderboard: leaderboard, recaps: recaps, onClose: { isMenuPresented = false }) { enabled in
-                        if enabled { startHookServer() } else { stopHookServer() }
-                    }
-                    .appThemeProvider(themeModeId: settings.themeMode)
-                    .environment(\.popoverTextSize, settings.popoverTextSize)
-                #endif
-            }
-            .environment(newSessions)
-            .environment(quotaAlerts)
-            .environment(restWhenEmpty)
-            .environment(\.isPopoverShown, isMenuPresented)
-            // Opening/closing the dropdown flips `isMenuPresented`, which makes
-            // SwiftUI re-evaluate the scene and wipe the AppKit-drawn button
-            // image. The dropdown's lifecycle maps 1:1 to those flips, so
-            // re-assert the menu-bar pixels on both edges.
-            .onAppear { statusItemDriver.reassertPresentation() }
-            .onDisappear { statusItemDriver.reassertPresentation() }
-        } label: {
-            // Deliberately static: the menu-bar pixels are drawn by
-            // StatusItemLabelDriver into the status item's button image,
-            // because this SwiftUI label hosting can permanently stop
-            // re-evaluating after system sleep (issue #192). The placeholder
-            // only gives the scene a label to anchor the dropdown to.
-            Color.clear.frame(width: 1, height: 1)
-                // The label is the one view hosted from launch, so this is
-                // where the URL handler meets the App's state (`isMenuPresented`,
-                // `openWindow`). The popover content would only be live while
-                // the dropdown is open. The handler keeps working even if this
-                // hosting later goes dead (issue #192): it captures the state
-                // wrappers, not the view.
-                .onAppear { appDelegate.onAction = handle }
-        }
-        // Must be the first scene modifier (extends MenuBarExtra, not Scene).
-        .menuBarExtraAccess(isPresented: $isMenuPresented) { statusItem in
-            statusItemDriver.attach(statusItem)
-        }
-        .menuBarExtraStyle(.window)
+        let _ = connectMenuBarItem()
 
         // Standalone Settings window (opened from the popover's gear button).
         // Hidden title bar: the sidebar runs the full window height and the
@@ -518,6 +509,8 @@ struct ClaudeBarApp: App {
             .environment(webhooks)
         }
         .windowStyle(.hiddenTitleBar)
+        // The menu bar item is the app's face: Settings opens only when asked.
+        .defaultLaunchBehavior(.suppressed)
         .defaultSize(width: 980, height: 660)
         .windowResizability(.contentMinSize)
         // Without this, the Settings window is the only window scene and

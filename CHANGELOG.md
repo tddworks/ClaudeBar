@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Breaking: Antigravity's App no longer falls back to Cloud. Select Cloud or CLI in Settings if you relied on it. App stays the default. Cloud works with 2.36+; CLI runs `agy usage --json`. You can set a custom `agy` path. ClaudeBar uses the official icon. ([#726](https://github.com/tddworks/ClaudeBar/pull/726)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/antigravity/README.md)
 
 ### Fixed
-- ClaudeBar limits repeated menu bar icon restores when macOS keeps replacing the icon, reducing CPU and memory pressure. ([#727](https://github.com/tddworks/ClaudeBar/issues/727))
+- **The menu bar item is ClaudeBar's own and never goes blank**: ClaudeBar now creates its menu bar item instead of borrowing SwiftUI's, so nothing replaces the label, nothing can loop redrawing it, and it keeps updating after sleep. ([#727](https://github.com/tddworks/ClaudeBar/issues/727))
 - **A `CLAUDE_CONFIG_DIR` or `CODEX_HOME` you already set is left alone**: the in-use lines overwrote it on every `claude` and `codex` run. They now set it only when it's empty, and a block an earlier ClaudeBar wrote is updated in place at launch, where the file can be written. ([#725](https://github.com/tddworks/ClaudeBar/issues/725)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/features/in-use/README.md)
 
 ### Added

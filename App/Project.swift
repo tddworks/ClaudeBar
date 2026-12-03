@@ -107,7 +107,6 @@ let project = Project(
                 .target(name: "Storage"),
                 .external(name: "Mockable"),
                 .external(name: "Sparkle"),
-                .external(name: "MenuBarExtraAccess"),
                 .external(name: "Matrix"),
             ],
             settings: .settings(
