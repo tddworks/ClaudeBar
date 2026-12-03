@@ -487,3 +487,52 @@ and the `@Mockable` `GuestPassSource` port live in `Providers`;
 `Infrastructure/Providers`, and moves to the App when `Infrastructure` is
 carved — the composition root is where a vendor may be named. If a second
 product ever offers passes or referrals, that is the moment to make it data.
+
+## 7 · The last 24 hours
+
+A person on a plan with a **five-hour limit** (Claude's *Session*, OpenCode
+Go's *$12 per 5 hours*) sees "72% used" on the quota card and asks **"which
+hours spent it?"**. Thirty bars a day can't say: a day's total hides
+whether it was spread over eight hours or burned in one. So the chart card
+offers a second range beside the thirty days: **the last twenty-four hours,
+a bar an hour**, with the quota's current window marked on it.
+
+It is **another range of the same answer**, not a new read. A day already
+keeps its hours (`DailyUsageStat.hours`, [recap design §3](../recap/design.md));
+the last twenty-four hours are yesterday's and today's hour lines laid end to
+end, so no log is read for them and every login with a usage history gets it
+— Claude, OpenCode, and the others alike, with no line of Swift naming one.
+
+```
+RecentHours(of: lastThirtyDays, endingAt: now, calendar: log.calendar)
+ ├ hours      24 × Hour(start, spend?) — oldest first, the last one holds now
+ │            spend nil: the day doesn't know its hours (not read, not kept)
+ ├ value(of:in:) · total(in:)   in the unit the chart chose (Days.Unit)
+ ├ isEmpty    no known hour held anything
+ └ window(of: quotas)  the login's shortest quota window that fits in the hours
+                       shown and is running now: resetsAt − length … resetsAt
+```
+
+| Law | Owner |
+|---|---|
+| the last twenty-four hours are the clock hours ending with the one that holds now, each read from its own day's hour lines in the log's calendar; an hour of a day that doesn't know its hours is unknown, never zero; an hour of a known day with no line is zero. On the autumn change the hour that comes twice is one bar, and on the spring change the skipped hour is not a bar | `RecentHours` |
+| the window marked is the shortest quota window, among the login's, whose length is the quota's own word (`UsageQuota.window`, never guessed from the name), no longer than the hours shown, and whose reset is still ahead: it runs from its reset less its length to its reset. No such quota, no window | `RecentHours.window(of:)` |
+| the hours are built once a read, beside the thirty days, from the same days; a login without thirty days has no hours either | `UsageHistory.lastDay` |
+| the unit offered is the thirty days' (cost only when they hold one), so switching the range keeps the unit; there is no model split by the hour — the hour says how much, the day says which model | the chart (App), asking `Days.units` |
+
+On the page: the card's range chips read **30d · 24h**, *Daily usage — last
+30 days* and *Hourly usage — last 24 hours* in its title; the headline is the
+range's total, or the hovered bar's value with its hour (`14:00`) under it.
+An unknown hour is a hatched slot and its hover says *hours not kept*; the
+window is a tinted band behind its hours with its length (`5h window`) in
+the legend. The view renders and tells: `RecentHours` answers every number,
+`Days` every unit. Mockup: [design-concept/hourly-usage](../../../../design-concept/hourly-usage/index.html).
+
+Not done, and why:
+
+| Instead | Why not |
+|---|---|
+| a delta per hour against yesterday's same hour | an hour swings too much for a comparison to mean anything; the day cards keep *vs yesterday* |
+| a split by model per hour | the ledger keeps no model per hour (recap design, *an hour line per model*); the day's model split stays the thirty-day chart's |
+| finer slots (15 or 5 minutes) | a day keeps hour lines only; finer slots would mean a live read of the logs, and a cache that a summing change starts over |
+| the window's share of the quota as a sum of these hours | the cost here is the API list price, not what the plan counts; the band shows *when*, the quota card *how much* |

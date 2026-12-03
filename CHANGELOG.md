@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Liquid Glass theme**: the whole popover is clear macOS glass over your desktop; cards, tabs and buttons are glass too. Frosted before macOS 26, solid with Reduce Transparency. ([#733](https://github.com/tddworks/ClaudeBar/pull/733)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/features/app/themes/README.md)
+- **See which hours used your quota**: the daily usage chart has a 24h range with a bar per hour, the current five-hour window shaded (Claude, OpenCode Go). ([#732](https://github.com/tddworks/ClaudeBar/pull/732)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/features/usage-history/daily-usage/README.md)
 
 ---
 
