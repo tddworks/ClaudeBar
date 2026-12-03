@@ -111,4 +111,4 @@ While a duration is shown the countdown refreshes itself, and in the `H:MM` rang
 
 ## See also
 
-[countdown-colon.md](countdown-colon.md) · [status colors](../../quota/status-colors/README.md) · [themes](../themes/README.md) · [Touch Bar](../../alerting/touch-bar/README.md) · [notch](../../activity/notch/README.md)
+[design](design.md) · [countdown-colon.md](countdown-colon.md) · [status colors](../../quota/status-colors/README.md) · [themes](../themes/README.md) · [Touch Bar](../../alerting/touch-bar/README.md) · [notch](../../activity/notch/README.md)
