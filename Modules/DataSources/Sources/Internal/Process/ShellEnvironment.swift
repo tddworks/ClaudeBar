@@ -29,19 +29,36 @@ final class ShellEnvironment: @unchecked Sendable {
         return value
     }
 
-    /// The credential lookup is synchronous; the shell is not.
+    /// The credential lookup is synchronous; the shell is not. The caller
+    /// blocks until the shell answers, and it may itself hold one of the
+    /// shared pool's few threads, so the lookup runs on a thread of its own:
+    /// on a busy pool a pooled task could wait past the timeout and read a
+    /// variable the shell does set as missing.
     private static func wait(_ work: @escaping @Sendable () async -> String?) -> String? {
         let done = DispatchSemaphore(value: 0)
         let result = Box()
-        Task.detached {
+        Task(executorPreference: lookupThread) {
             result.value = await work()
             done.signal()
         }
         // The shell has its own 10-second timeout; this only guards against a
-        // lookup that never gets a thread.
+        // lookup that never ends.
         guard done.wait(timeout: .now() + 15) == .success else { return nil }
         return result.value
     }
 
+    private static let lookupThread = LookupThread()
+
     private final class Box: @unchecked Sendable { var value: String? }
+
+    /// The login-shell lookups' own thread: lookups run on it one after
+    /// another, never on the shared pool.
+    private final class LookupThread: TaskExecutor, @unchecked Sendable {
+        private let queue = DispatchQueue(label: "ClaudeBar.ShellEnvironment")
+
+        func enqueue(_ job: consuming ExecutorJob) {
+            let job = UnownedJob(job)
+            queue.async { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
+        }
+    }
 }
