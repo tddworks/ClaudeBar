@@ -44,6 +44,17 @@ public struct PaintedSurfaceStyle: SurfaceStyle {
                                      lineWidth: theme.cardBorderWidth)
                     }
                 )
+        case .status:
+            // Printed: filled with the status, inked. Otherwise the glass
+            // fill, edged in the status.
+            let status = configuration.tint ?? theme.statusHealthy
+            configuration.content
+                .background(
+                    shape.fill(theme.isOutlined ? status : theme.glassBackground)
+                        .themeShadow(theme, scale: 0.5)
+                        .overlay(shape.stroke(theme.isOutlined ? theme.glassBorder : status.opacity(0.5),
+                                              lineWidth: theme.isOutlined ? theme.cardBorderWidth * 0.8 : 1))
+                )
         case .segment:
             // Ink: filled with the line colour and lettered in card paper
             // when on, outlined and quiet when off.

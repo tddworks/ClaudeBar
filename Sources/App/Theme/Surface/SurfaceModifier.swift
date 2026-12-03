@@ -6,6 +6,7 @@ private struct SurfaceModifier: ViewModifier {
     let shape: AnyShape?
     var isSelected = false
     var isHovered = false
+    var tint: Color?
     @Environment(\.appTheme) private var theme
 
     func body(content: Content) -> some View {
@@ -15,7 +16,8 @@ private struct SurfaceModifier: ViewModifier {
             theme: theme,
             content: AnyView(content),
             isSelected: isSelected,
-            isHovered: isHovered
+            isHovered: isHovered,
+            tint: tint
         ))
     }
 }
@@ -27,7 +29,7 @@ extension SurfaceRole {
         switch self {
         case .panel: AnyShape(Rectangle())
         case .card: AnyShape(RoundedRectangle(cornerRadius: theme.cardCornerRadius))
-        case .pill: AnyShape(RoundedRectangle(cornerRadius: theme.pillCornerRadius))
+        case .pill, .status: AnyShape(RoundedRectangle(cornerRadius: theme.pillCornerRadius))
         case .control, .segment, .track: theme.controlShape
         }
     }
@@ -41,6 +43,11 @@ extension View {
     public func surface(_ role: SurfaceRole, in shape: some Shape,
                         selected: Bool = false, hovered: Bool = false) -> some View {
         modifier(SurfaceModifier(role: role, shape: AnyShape(shape), isSelected: selected, isHovered: hovered))
+    }
+
+    /// A status pill in the status's colour: `.surface(.status, tint: color)`.
+    public func surface(_ role: SurfaceRole, tint: Color) -> some View {
+        modifier(SurfaceModifier(role: role, shape: nil, tint: tint))
     }
 
     /// Puts this view on a surface in its role's own shape.

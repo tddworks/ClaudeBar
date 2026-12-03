@@ -520,16 +520,8 @@ struct MenuContentView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: theme.pillCornerRadius)
-                .fill(outlined ? fill : theme.glassBackground)
-                .themeShadow(theme, scale: 0.5)
-                .overlay(
-                    RoundedRectangle(cornerRadius: theme.pillCornerRadius)
-                        .stroke(outlined ? theme.glassBorder : statusColor.opacity(0.5),
-                                lineWidth: outlined ? theme.cardBorderWidth * 0.8 : 1)
-                )
-        )
+        // A printed theme fills with its "in progress" colour while syncing.
+        .surface(.status, tint: outlined ? fill : statusColor)
     }
 
     private var statusText: String {

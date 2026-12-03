@@ -85,7 +85,7 @@ private struct GlassSurface: View {
         switch role {
         case .card: style.cardTint
         case .pill, .segment: configuration.isSelected ? style.selectedTint : nil
-        case .panel, .control, .track: nil
+        case .panel, .control, .track, .status: nil
         }
     }
 
@@ -135,6 +135,9 @@ private struct GlassSurface: View {
         switch role {
         case .panel: return .clear
         case .track: return .regular
+        case .status:
+            // Glass lit faintly with the status, so the dot and word carry it.
+            return configuration.tint.map { .regular.tint($0.opacity(0.18)) } ?? .regular
         case .control: return .regular.interactive()
         case .card, .pill, .segment:
             if fillsTintBehind { return .clear }
@@ -147,6 +150,7 @@ private struct GlassSurface: View {
         switch role {
         case .panel: .black
         case .card, .track: style.solidCard
+        case .status: (configuration.tint ?? .clear).opacity(0.35)
         case .pill, .segment, .control: configuration.isSelected ? Color(white: 0.32) : Color(white: 0.2)
         }
     }

@@ -18,6 +18,8 @@ public enum SurfaceRole: Sendable, CaseIterable {
     case segment
     /// What segments, or a row's bar, sit in.
     case track
+    /// A pill that says a status, in the status's colour (`tint`).
+    case status
 }
 
 // MARK: - Configuration
@@ -34,6 +36,8 @@ public struct SurfaceConfiguration {
     public var isSelected = false
     /// Under the pointer.
     public var isHovered = false
+    /// The colour the surface speaks in: a status pill's status.
+    public var tint: Color?
 }
 
 // MARK: - Style

@@ -60,7 +60,9 @@
 
 - A **surface** is anything a theme fills behind content. Every surface has
   a **role**, chosen by the view: `panel` (the popover itself), `card`,
-  `pill` (tabs, badges, chips) and `control` (round buttons). A view says
+  `pill` (tabs, badges, chips), `control` (round buttons), `segment` (a
+  filter chip or picker segment), `track` (what segments or a row's bar sit
+  in) and `status` (the header's pill, told its status colour as `tint`). A view says
   *what* the thing is (`.surface(.card)`) and never *how* it is drawn.
 - A **surface style** draws a role in a shape. It is a protocol shaped like
   `ButtonStyle`: `makeBody(_ configuration: SurfaceConfiguration)`, where the
