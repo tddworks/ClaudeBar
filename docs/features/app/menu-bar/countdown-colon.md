@@ -104,7 +104,15 @@ The blink originally painted straight through: every changed `LabelContent` comp
 
 `StatusItemWriteGate` sits between `render()` and the button: the first write goes out immediately, renders landing inside the one-second window only replace the pending content, and a single trailing flush publishes the latest content when the window closes. The tick rate matches the gate (1s), so each blink phase lands on a window boundary and the phases keep alternating; a 0.5s tick under this gate would replace the bright phase with the dim one inside every window and leave the colon permanently dimmed. Tooltip and accessibility text are skipped entirely when unchanged, which removes the remaining per-tick string writes. The Apple-side abort itself cannot be reproduced in a unit test; the tests pin the update-rate reduction.
 
-SwiftUI can also replace the image with its transparent placeholder. The independent restore gate restores the first two wipes synchronously so the icon stays visible when the menu opens and closes quickly. Further wipes coalesce to one restore per second, with the latest image used for the trailing restore. A second without a wipe allows another immediate pair. At 32 wipes in a one-second counting window, restoration pauses and the pending restore is discarded. Unchanged refreshes leave the placeholder in place. Applying changed label content resumes restoration. Each new status-item attachment starts with a fresh gate.
+SwiftUI can also replace the image with its transparent placeholder, and on some display setups each restore makes it replace the image again: a loop that drove one person's ClaudeBar to 100% CPU and a 62 GiB footprint ([#727](https://github.com/tddworks/ClaudeBar/issues/727)). `StatusItemImageRestoreGate` bounds that loop without ever leaving the icon blank for good. It is in one of three states:
+
+| State | A replacement of the icon… |
+|---|---|
+| **calm** | is restored at once, so the icon stays visible when the menu opens and closes; a burst begins |
+| **burst** (a replacement less than a second after the last) | is restored through a `StatusItemWriteGate`: at most one restore a second, the latest icon on the trailing one. A second without a replacement ends the burst |
+| **paused** (a storm: 32 replacements inside one second) | is ignored until the pause is over. When it ends, the latest icon is restored and the gate is calm again |
+
+The pause is 5 seconds, doubled for each storm that comes back within two minutes of the last pause ending, up to a minute; a storm after two calm minutes starts again at 5 seconds. A changed label ends the pause at once (the driver writes it); an unchanged label is held back while paused, since writing it would only feed the storm. Each new status-item attachment starts with a fresh gate.
 
 ## Scope
 
@@ -118,7 +126,7 @@ The colon only exists in the **1h–24h** range — that is the shape `compactRe
 | `Sources/App/Monitoring/ObservationRenderSync.swift` | New `refreshNow()` |
 | `Sources/App/StatusItemLabelDriver.swift` | Blink timer + lifecycle, `LabelContent.colonVisible`, `CountdownColonStyle`, both renderers |
 | `Sources/App/StatusItemWriteGate.swift` | Coalesces label content writes (#281) |
-| `Sources/App/StatusItemImageRestoreGate.swift` | Bounds placeholder restores independently (#727) |
+| `Sources/App/StatusItemImageRestoreGate.swift` | Bounds placeholder restores: calm, burst, paused with a back-off (#727) |
 
 ## Tests
 
@@ -126,4 +134,5 @@ Logic lives in Domain where it can; the write gate is an App-layer concern (it s
 
 - `Tests/AppTests/MenuBar/CountdownColonTests.swift` — 12 tests: H:MM detection, dual-window labels, `45m`/`2d`/empty labels, colons that are not countdowns (`acct:main`, `4:4m`, `4: 40`), single-character ranges, and `NSRange` conversion against multi-byte text (`·`).
 - `Tests/AppTests/Monitoring/ObservationRenderSyncTests.swift` — 5 added tests for `refreshNow()`, including that it leaves observation armed so later state changes still render.
+- `Tests/AppTests/StatusItem/StatusItemImageRestoreGateTests.swift` — the restore gate: the icon kept on a quick open and close, one restore a second in a burst, the pause after a storm, the icon back when the pause ends, a changed label resuming at once, and the back-off growing and starting over.
 - `Tests/AppTests/StatusItem/StatusItemWriteGateTests.swift` — 8 tests for the gate: first write immediate, deferral inside the window, latest-content trailing flush, one write per second under a 0.5s render cadence, alternation surviving a tick that lands just inside the window, and no-op flushes.
