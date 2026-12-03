@@ -252,7 +252,10 @@ struct UsageHistoryChartView: View {
 
     private var caption: String {
         if shownHours != nil {
-            guard let hour = selectedHour else { return "24-hour total" }
+            // A total that leaves out hours whose day kept none says so.
+            guard let hour = selectedHour else {
+                return shownHours?.hasUnknownHours == true ? "24-hour total · some hours not kept" : "24-hour total"
+            }
             let time = hour.start.formatted(.dateTime.hour().minute())
             return hour.isKnown ? time : "\(time) · hours not kept"
         }
@@ -288,11 +291,15 @@ struct UsageHistoryChartView: View {
         case .kind:
             switch shownCount {
             case .cost: ["Cost"]
-            case .tokens: ["Input", "Output"]
+            case .tokens: unsplitShown ? ["Input", "Output", "Tokens"] : ["Input", "Output"]
             case .cache: ["Cache write", "Cache read"]
             }
         }
     }
+
+    /// Whether the hours on show hold tokens their log didn't split — a
+    /// part of their own, so a total-only log's hours aren't drawn empty.
+    private var unsplitShown: Bool { shownHours?.hasUnsplitTokens ?? false }
 
     private var colors: [Color] {
         switch shownSplit {
@@ -300,7 +307,7 @@ struct UsageHistoryChartView: View {
         case .kind:
             switch shownCount {
             case .cost: [.yellow]
-            case .tokens: [.green, .mint]
+            case .tokens: unsplitShown ? [.green, .mint, .teal] : [.green, .mint]
             case .cache: [.blue, .cyan]
             }
         }
@@ -384,7 +391,8 @@ struct UsageHistoryChartView: View {
                 return [Segment(date: hour.start, kind: "Cost", value: spend.value(in: .cost))]
             case .tokens:
                 return [Segment(date: hour.start, kind: "Input", value: Double(spend.inputTokens)),
-                        Segment(date: hour.start, kind: "Output", value: Double(spend.outputTokens))]
+                        Segment(date: hour.start, kind: "Output", value: Double(spend.outputTokens)),
+                        Segment(date: hour.start, kind: "Tokens", value: Double(spend.unsplitTokens))]
             case .cache:
                 return [Segment(date: hour.start, kind: "Cache write", value: Double(spend.cacheCreationTokens)),
                         Segment(date: hour.start, kind: "Cache read", value: Double(spend.cacheReadTokens))]
@@ -399,6 +407,9 @@ struct UsageHistoryChartView: View {
         let segments = hourSegments(hours)
         let unknown = hours.hours.filter { !$0.isKnown }
         let tallest = hours.hours.compactMap { hours.value(of: $0, in: shownCount) }.max() ?? 0
+        // An unknown hour's slot is a fifth of the tallest bar — of the
+        // axis' first step when no known hour held anything, so it shows.
+        let slot = tallest > 0 ? tallest * 0.2 : 0.2
         let first = hours.hours.first?.start ?? hours.now
         let last = hours.hours.last?.end ?? hours.now
         let band = window.flatMap { window -> (start: Date, end: Date)? in
@@ -412,7 +423,7 @@ struct UsageHistoryChartView: View {
             }
             ForEach(unknown, id: \.start) { hour in
                 RectangleMark(xStart: .value("Hour", hour.start), xEnd: .value("Hour end", hour.end),
-                              yStart: .value(shownCount.label, 0.0), yEnd: .value(shownCount.label, tallest * 0.2))
+                              yStart: .value(shownCount.label, 0.0), yEnd: .value(shownCount.label, slot))
                     .foregroundStyle(theme.textTertiary.opacity(0.15))
             }
             ForEach(segments) { segment in

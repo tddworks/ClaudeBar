@@ -51,6 +51,12 @@ public struct Spend: Sendable, Equatable, Codable {
               cost: whole.cost - part.cost)
     }
 
+    /// The tokens the log counted but didn't split into input and output —
+    /// all of them for a log that keeps only a total.
+    public var unsplitTokens: Int {
+        max(0, totalTokens - inputTokens - outputTokens)
+    }
+
     /// How much of the input came from the cache: cache reads over cache
     /// reads and fresh input, 0…1 — 0 when neither was counted.
     public var cacheHitRate: Double {
