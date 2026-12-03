@@ -182,13 +182,13 @@ struct UsageHistoryChartView: View {
         } label: {
             Text(choice.id)
                 .font(theme.font(size: 9, weight: isOn ? .bold : .medium))
-                .foregroundStyle(isOn ? theme.textPrimary : theme.textTertiary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(theme.controlShape.fill(isOn ? theme.progressTrack : Color.clear))
-                .overlay(theme.controlShape.stroke(theme.glassBorder, lineWidth: isOn ? 0 : 1))
+                .contentShape(theme.controlShape)
         }
         .buttonStyle(.plain)
+        // A filter chip's look, said by the theme.
+        .surface(.segment, selected: isOn)
     }
 
     /// The colours' names, when a bar has more than one part. Models keep
