@@ -154,6 +154,14 @@ public struct DailyUsageStat: Sendable, Equatable, Codable {
                        cachedSavings: cachedSavings, lines: lines, projects: projects, hours: hours)
     }
 
+    /// The same day dated `date` — every figure as it was.
+    public func with(date: Date) -> DailyUsageStat {
+        DailyUsageStat(date: date, totalCost: totalCost, totalTokens: totalTokens, workingTime: workingTime,
+                       sessionCount: sessionCount, inputTokens: inputTokens, outputTokens: outputTokens,
+                       cacheCreationTokens: cacheCreationTokens, cacheReadTokens: cacheReadTokens,
+                       cachedSavings: cachedSavings, lines: lines, projects: projects, hours: hours)
+    }
+
     /// What the whole day spent — its tokens by kind and its cost.
     public var spend: Spend {
         Spend(inputTokens: inputTokens, outputTokens: outputTokens, cacheCreationTokens: cacheCreationTokens,
