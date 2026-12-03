@@ -107,6 +107,27 @@ struct UsageHistoryTests {
         #expect(history.lastThirtyDays == nil)
     }
 
+    @Test
+    func `should show the last twenty-four hours, what was used just now in the last one`() async throws {
+        try log([("14", 0), ("41", 29)])
+        let history = history()
+
+        await history.read()
+
+        let hours = try #require(history.lastDay)
+        #expect(hours.hours.last.flatMap { hours.value(of: $0, in: .cost) } == 14)
+        #expect(hours.total(in: .cost) == 14)
+    }
+
+    @Test
+    func `should show no hours when nothing was used in thirty days`() async {
+        let history = history()
+
+        await history.read()
+
+        #expect(history.lastDay == nil)
+    }
+
     // MARK: - The insights' year
 
     @Test

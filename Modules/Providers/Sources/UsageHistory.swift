@@ -16,6 +16,10 @@ public final class UsageHistory {
     /// *DAILY USAGE — LAST 30 DAYS*: the thirty days ending today, oldest
     /// first, once read and when any of them holds usage.
     public private(set) var lastThirtyDays: Quotas.Days?
+    /// *HOURLY USAGE — LAST 24 HOURS*: the clock hours ending with the one
+    /// that holds now, read from the same days as the thirty — `nil` while
+    /// they are (daily-usage design §7).
+    public private(set) var lastDay: RecentHours?
     /// *USAGE INSIGHTS*: the last year ending today, oldest first, once read
     /// and when any of them holds usage — the heatmap's range and the mix's.
     /// `nil` until `readYear()`, which only a shown year section asks for.
@@ -125,6 +129,7 @@ public final class UsageHistory {
 
         let month = await self.days(in: .last(30, endingOn: log.currentTime, calendar: log.calendar))
         lastThirtyDays = month.stats.allSatisfy(\.isEmpty) ? nil : month
+        lastDay = lastThirtyDays.map { RecentHours(of: $0, endingAt: log.currentTime, calendar: log.calendar) }
     }
 
     /// Reads the last year, for the insights — asked for only while the
