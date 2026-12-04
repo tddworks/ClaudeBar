@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.5.32] - 2026-12-04
+
 ### Changed
 - **The usage chart's Hit rate is a line on a zoomed axis**: 0–100% bars all looked full for a working cache. The rate is now a line from your lowest rate (rounded down to 5%) to 100%, a day without input is a gap, and hovering shows what was read, written and fresh. ([#743](https://github.com/tddworks/ClaudeBar/pull/743)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/features/usage-history/daily-usage/README.md)
 
@@ -494,7 +498,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [0.4](docs/changelog/0.4.md) · [0.3](docs/changelog/0.3.md) · [0.2](docs/changelog/0.2.md) · [0.1](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.31...HEAD
+[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.32...HEAD
+[0.5.32]: https://github.com/tddworks/ClaudeBar/compare/v0.5.31...v0.5.32
 [0.5.31]: https://github.com/tddworks/ClaudeBar/compare/v0.5.30...v0.5.31
 [0.5.30]: https://github.com/tddworks/ClaudeBar/compare/v0.5.29...v0.5.30
 [0.5.29]: https://github.com/tddworks/ClaudeBar/compare/v0.5.28...v0.5.29
