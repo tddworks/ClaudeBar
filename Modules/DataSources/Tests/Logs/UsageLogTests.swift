@@ -35,7 +35,7 @@ struct UsageLogTests {
     private func write(_ lines: [String], to name: String = "project/one.jsonl") throws {
         let url = home.appendingPathComponent(".acme/sessions").appendingPathComponent(name)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        try lines.joined(separator: "\n").write(to: url, atomically: false, encoding: .utf8)
     }
 
     private func stamp(_ offset: TimeInterval = 0, daysAgo: Int = 0) -> String {
@@ -136,7 +136,7 @@ struct UsageLogTests {
     private func route(_ url: String) throws {
         let config = home.appendingPathComponent(".acme/config.json")
         try FileManager.default.createDirectory(at: config.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try #"{"baseURL":"\#(url)"}"#.write(to: config, atomically: true, encoding: .utf8)
+        try #"{"baseURL":"\#(url)"}"#.write(to: config, atomically: false, encoding: .utf8)
     }
 
     @Test func `should cost nothing today for an unlisted model when the tool runs on this Mac`() async throws {
@@ -295,7 +295,7 @@ struct UsageLogTests {
         formatter.dateFormat = "yyyy-MM-dd"
         formatter.timeZone = calendar.timeZone
         let yesterday = formatter.string(from: calendar.date(byAdding: .day, value: -1, to: now)!)
-        try #"{"day":"\#(yesterday)","n":74422}"#.write(to: url, atomically: true, encoding: .utf8)
+        try #"{"day":"\#(yesterday)","n":74422}"#.write(to: url, atomically: false, encoding: .utf8)
 
         let days = await log(app.definition).days(last: 2)
 

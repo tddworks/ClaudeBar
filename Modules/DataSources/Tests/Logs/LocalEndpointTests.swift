@@ -13,7 +13,7 @@ struct LocalEndpointTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let file = dir.appendingPathComponent("config.json")
-        if let json { try json.write(to: file, atomically: true, encoding: .utf8) }
+        if let json { try json.write(to: file, atomically: false, encoding: .utf8) }
         return LocalEndpoint(file: file.path, url: Self.url).isLocal()
     }
 

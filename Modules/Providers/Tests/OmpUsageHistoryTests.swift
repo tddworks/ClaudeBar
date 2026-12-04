@@ -33,7 +33,7 @@ struct OmpUsageHistoryTests {
                        in folder: URL? = nil) throws {
         let url = (folder ?? sessions).appendingPathComponent(path)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
+        try lines.joined(separator: "\n").write(to: url, atomically: false, encoding: .utf8)
     }
 
     private static func stamp(_ date: Date) -> String {

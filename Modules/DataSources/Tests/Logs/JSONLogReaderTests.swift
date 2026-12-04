@@ -11,7 +11,7 @@ struct JSONLogReaderTests {
     private func file(_ name: String, _ content: String) throws -> URL {
         let url = dir.appendingPathComponent(name)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try content.write(to: url, atomically: true, encoding: .utf8)
+        try content.write(to: url, atomically: false, encoding: .utf8)
         return url
     }
 
