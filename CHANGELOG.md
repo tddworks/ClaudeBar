@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **The cache hit rate counts cache writes as misses**: it read about 100% every day for Claude Code, because input written to the cache was left out. It is now cache reads over all the input, writes included. ([#742](https://github.com/tddworks/ClaudeBar/pull/742))
+
 ---
 
 ## [0.5.31] - 2026-12-03
