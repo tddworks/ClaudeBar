@@ -266,7 +266,8 @@ public struct DailyUsageStat: Sendable, Equatable, Codable {
     }
 
     /// Cache hit rate: portion of input that was served from cache.
-    /// Formula: cache_read / (cache_read + input). Returns 0 when denominator is zero.
+    /// Formula: cache_read / (cache_read + cache_write + input); a cache
+    /// write is a miss. Returns 0 when the denominator is zero.
     public var cacheHitRate: Double { spend.cacheHitRate }
 
     /// Formatted cache hit rate (e.g., "92.4%")

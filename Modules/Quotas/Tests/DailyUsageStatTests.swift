@@ -119,6 +119,13 @@ struct DailyUsageStatTests {
         #expect(stat.formattedTotalTokensWithCache == "74.4K")
     }
 
+    @Test func `should count cache writes as misses in the day's hit rate`() {
+        let stat = DailyUsageStat(date: Date(), totalCost: 0, totalTokens: 0, workingTime: 0, sessionCount: 0,
+                                  inputTokens: 20, cacheCreationTokens: 80, cacheReadTokens: 900)
+        #expect(stat.cacheHitRate == 0.9)
+        #expect(stat.formattedHitRate == "90.0%")
+    }
+
     @Test func `should show the cache hit rate as cache reads out of cache reads and input`() {
         let stat = DailyUsageStat(
             date: Date(),

@@ -575,8 +575,17 @@ unit. A rate doesn't add up, so it is not a `Days.Unit` (no total to sum,
 no model to stack, nothing for a recap or a mix to share out): the range's
 rate is the rate of the range's summed spend, never an average of days.
 
+The input asked is **every input token**: cache reads, cache writes and
+fresh input. A cache write is a miss, not a neutral: the prefix was not in
+the cache, so the model computed it fresh and the API billed it above the
+input price (1.25× for a 5-minute write, 2× for a 1-hour one). Leaving writes
+out reads almost 100% on Claude Code's logs, whose `input_tokens` is only the
+few tokens after the last cache breakpoint while nearly every miss is
+recorded as a cache write. LiteLLM and Langfuse count the same way: cache
+reads over all prompt tokens, writes included.
+
 ```
-Spend.cacheHitRateIfAsked     cache read ÷ (cache read + input), nil when neither was counted
+Spend.cacheHitRateIfAsked     cache read ÷ (cache read + cache write + input), nil when none was counted
 Days.offersCacheHitRate       a day of the range read from the cache
 Days.cacheHitRate(of: day)    the day's rate, nil when it asked nothing
 Days.cacheHitRate             the range's, from its summed spend
@@ -586,7 +595,7 @@ RecentHours.cacheHitRate      the known hours', from their summed spend
 
 | Law | Owner |
 |---|---|
-| the cache hit rate is cache reads over cache reads and fresh input, 0…1; nothing asked is no rate, never 0% | `Spend` |
+| the cache hit rate is cache reads over all the input asked — cache reads, cache writes and fresh input — 0…1; a cache write is a miss; nothing asked is no rate, never 0% | `Spend` |
 | a range's rate is the rate of its summed spend, never an average of its days' or hours' rates; the hit rate is offered only when a day of the range read from the cache, so a log without cache fields never shows an empty chip | `Days` · `RecentHours` |
 | the hit rate is read whole: no split by model, no stacked parts; a bar with no rate is a gap, never a zero bar | the chart (App) |
 

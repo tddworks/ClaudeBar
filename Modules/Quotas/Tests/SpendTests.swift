@@ -64,7 +64,20 @@ struct SpendTests {
         #expect(Spend(inputTokens: 10).cacheHitRateIfAsked == 0)
     }
 
-    @Test func `should have no cache hit rate when no input was asked`() {
-        #expect(Spend(outputTokens: 20, cacheCreationTokens: 10).cacheHitRateIfAsked == nil)
+    @Test func `should count cache writes as misses in the hit rate`() {
+        let spend = Spend(inputTokens: 20, cacheCreationTokens: 80, cacheReadTokens: 900)
+
+        #expect(spend.cacheHitRateIfAsked == 0.9)
+        #expect(spend.cacheHitRate == 0.9)
+        #expect(spend.askedInputTokens == 1_000)
+    }
+
+    @Test func `should read a zero hit rate when the input was only written to the cache`() {
+        #expect(Spend(cacheCreationTokens: 10).cacheHitRateIfAsked == 0)
+    }
+
+    @Test func `should have no hit rate when nothing was read, written or asked`() {
+        #expect(Spend(outputTokens: 20).cacheHitRateIfAsked == nil)
+        #expect(Spend(outputTokens: 20).cacheHitRate == 0)
     }
 }
