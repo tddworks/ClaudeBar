@@ -41,7 +41,7 @@ struct DayLedgerTests {
             let day = calendar.date(byAdding: .day, value: -entry.daysAgo, to: calendar.startOfDay(for: now))!
             return #"{"at":\#(day.addingTimeInterval(43_200).timeIntervalSince1970),"tokens":1000,"cost":\#(entry.cost)}"#
         }
-        try lines.joined(separator: "\n").write(to: dir.appendingPathComponent("log.jsonl"), atomically: true, encoding: .utf8)
+        try lines.joined(separator: "\n").write(to: dir.appendingPathComponent("log.jsonl"), atomically: false, encoding: .utf8)
     }
 
     private func forgetLogs() throws {
@@ -136,7 +136,7 @@ struct DayLedgerTests {
             #"{"at":\#(day.addingTimeInterval(43_200).timeIntervalSince1970),"model":"m-large","input":1000,"output":200,"cost":1.5}"#,
             #"{"at":\#(day.addingTimeInterval(43_600).timeIntervalSince1970),"model":"m-small","input":100,"output":200,"cost":0.25}"#,
         ]
-        try lines.joined(separator: "\n").write(to: dir.appendingPathComponent("log.jsonl"), atomically: true, encoding: .utf8)
+        try lines.joined(separator: "\n").write(to: dir.appendingPathComponent("log.jsonl"), atomically: false, encoding: .utf8)
     }
 
     /// A log that names its models and their input and output.

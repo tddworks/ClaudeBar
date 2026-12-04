@@ -31,7 +31,7 @@ struct JSONLinesReaderTests {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("session.jsonl")
-        try content.write(to: url, atomically: true, encoding: .utf8)
+        try content.write(to: url, atomically: false, encoding: .utf8)
         return url
     }
 
@@ -295,7 +295,7 @@ struct JSONLinesReaderTests {
 
         _ = await reader.records(in: [url])
         // An atomic write lands as a new file (new inode) at the same path.
-        try (Self.line("m-large") + "\n" + Self.line("m-small") + "\n").write(to: url, atomically: true, encoding: .utf8)
+        try (Self.line("m-large") + "\n" + Self.line("m-small") + "\n").write(to: url, atomically: false, encoding: .utf8)
         let records = await reader.records(in: [url])
 
         #expect(records.map(\.model) == ["m-large", "m-small"])

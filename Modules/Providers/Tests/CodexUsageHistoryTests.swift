@@ -26,7 +26,7 @@ struct CodexUsageHistoryTests {
     private func write(_ jsonl: String, to name: String = "rollout-2026-10-04T08-00-00-test.jsonl") throws {
         let dir = home.appendingPathComponent(".codex/sessions/2026/10/04")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try jsonl.write(to: dir.appendingPathComponent(name), atomically: true, encoding: .utf8)
+        try jsonl.write(to: dir.appendingPathComponent(name), atomically: false, encoding: .utf8)
     }
 
     private static func stamp(_ date: Date = Date()) -> String {

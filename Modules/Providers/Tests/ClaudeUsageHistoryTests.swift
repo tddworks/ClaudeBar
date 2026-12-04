@@ -27,13 +27,13 @@ struct ClaudeUsageHistoryTests {
     private func write(_ jsonl: String, to name: String = "test-session.jsonl") throws {
         let dir = home.appendingPathComponent(".claude/projects/test-project")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try jsonl.write(to: dir.appendingPathComponent(name), atomically: true, encoding: .utf8)
+        try jsonl.write(to: dir.appendingPathComponent(name), atomically: false, encoding: .utf8)
     }
 
     /// Claude Code's own config, where its route is.
     private func route(_ json: String) throws {
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
-        try json.write(to: home.appendingPathComponent(".claude.json"), atomically: true, encoding: .utf8)
+        try json.write(to: home.appendingPathComponent(".claude.json"), atomically: false, encoding: .utf8)
     }
 
     private static func stamp(_ date: Date = Date()) -> String {
@@ -247,7 +247,7 @@ struct ClaudeUsageHistoryTests {
     @Test func `should show an added login the usage from its own config folder, never the default's`() async throws {
         let work = home.appendingPathComponent("work-claude")
         try FileManager.default.createDirectory(at: work.appendingPathComponent("projects/p"), withIntermediateDirectories: true)
-        try Self.line(input: 2000, output: 1000).write(to: work.appendingPathComponent("projects/p/s.jsonl"), atomically: true, encoding: .utf8)
+        try Self.line(input: 2000, output: 1000).write(to: work.appendingPathComponent("projects/p/s.jsonl"), atomically: false, encoding: .utf8)
         try write(Self.line())
         let provider = try provider(work: work)
         let added = try #require(provider.accounts.first { !$0.isDefault })
@@ -263,8 +263,8 @@ struct ClaudeUsageHistoryTests {
     @Test func `should cost nothing when an added login's own folder routes Claude Code at this Mac`() async throws {
         let work = home.appendingPathComponent("work-claude")
         try FileManager.default.createDirectory(at: work.appendingPathComponent("projects/p"), withIntermediateDirectories: true)
-        try Self.line("acme-internal-7b").write(to: work.appendingPathComponent("projects/p/s.jsonl"), atomically: true, encoding: .utf8)
-        try #"{"env":{"ANTHROPIC_BASE_URL":"http://localhost:11434"}}"#.write(to: work.appendingPathComponent(".claude.json"), atomically: true, encoding: .utf8)
+        try Self.line("acme-internal-7b").write(to: work.appendingPathComponent("projects/p/s.jsonl"), atomically: false, encoding: .utf8)
+        try #"{"env":{"ANTHROPIC_BASE_URL":"http://localhost:11434"}}"#.write(to: work.appendingPathComponent(".claude.json"), atomically: false, encoding: .utf8)
         let added = try #require(try provider(work: work).accounts.first { !$0.isDefault })
 
         await added.usageHistory?.read()
@@ -313,7 +313,7 @@ struct ClaudeUsageHistoryTests {
     private func buddyTokens(_ body: String) throws {
         let dir = home.appendingPathComponent("Library/Application Support/Claude")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try body.write(to: dir.appendingPathComponent("buddy-tokens.json"), atomically: true, encoding: .utf8)
+        try body.write(to: dir.appendingPathComponent("buddy-tokens.json"), atomically: false, encoding: .utf8)
     }
 
     private static func day(daysAgo: Int = 0) -> String {

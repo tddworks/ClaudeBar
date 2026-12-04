@@ -22,7 +22,7 @@ struct FileLedgerStoreTests {
     @Test func `should have no kept days when nothing was saved or the file is damaged`() throws {
         #expect(store.load("claude") == nil)
         try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
-        try "{".write(to: store.directory.appendingPathComponent("claude.json"), atomically: true, encoding: .utf8)
+        try "{".write(to: store.directory.appendingPathComponent("claude.json"), atomically: false, encoding: .utf8)
         #expect(store.load("claude") == nil)
     }
 

@@ -29,7 +29,7 @@ struct MistralUsageHistoryTests {
         formatter.timeZone = TimeZone(identifier: "UTC")
         let dir = home.appendingPathComponent(".vibe/logs/session/session_\(formatter.string(from: date))_\(id)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        if let meta { try meta.write(to: dir.appendingPathComponent("meta.json"), atomically: true, encoding: .utf8) }
+        if let meta { try meta.write(to: dir.appendingPathComponent("meta.json"), atomically: false, encoding: .utf8) }
     }
 
     private func meta(tokens: Int, cost: String = "0.00") -> String {

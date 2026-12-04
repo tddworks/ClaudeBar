@@ -28,7 +28,7 @@ struct UsageHistoryTests {
             let at = entry.daysAgo == 0 ? now : DataSources.calendar().startOfDay(for: day).addingTimeInterval(43_200)
             return #"{"at":\#(at.timeIntervalSince1970),"tokens":1000,"cost":\#(entry.cost)}"#
         }
-        try lines.joined(separator: "\n").write(to: dir.appendingPathComponent("log.jsonl"), atomically: true, encoding: .utf8)
+        try lines.joined(separator: "\n").write(to: dir.appendingPathComponent("log.jsonl"), atomically: false, encoding: .utf8)
     }
 
     private func login(_ id: String) -> ProviderAccountConfig {
@@ -212,7 +212,7 @@ struct UsageHistoryTests {
         let day = DataSources.calendar().date(byAdding: .day, value: -daysAgo, to: Date())!
         let dir = home.appendingPathComponent("Desk")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try #"{"at":\#(day.timeIntervalSince1970),"n":\#(tokens)}"#.write(to: dir.appendingPathComponent("today.json"), atomically: true, encoding: .utf8)
+        try #"{"at":\#(day.timeIntervalSince1970),"n":\#(tokens)}"#.write(to: dir.appendingPathComponent("today.json"), atomically: false, encoding: .utf8)
     }
 
     private var deskDefinition: UsageLog.Definition {
@@ -330,7 +330,7 @@ struct UsageHistoryTests {
             }
         }
         try lines.joined(separator: "\n").write(to: dir.appendingPathComponent("sample.jsonl"),
-                                                atomically: true, encoding: .utf8)
+                                                atomically: false, encoding: .utf8)
     }
 
     /// The demo home's own history, made the way the factory makes one.
