@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Usage chart days stay on their date after a time zone change**: days kept before it were drawn a column early, so yesterday looked empty. Days now follow the Mac's current zone. ([#740](https://github.com/tddworks/ClaudeBar/pull/740))
+
 ---
 
 ## [0.5.31] - 2026-12-03

@@ -29,17 +29,34 @@ public struct DayLedger: Sendable {
 
     /// The kept days, by date, when they were summed the way `fingerprint`
     /// reads — the fingerprint carries how days are summed, so a change to
-    /// the summing starts it over.
-    func days(readAs fingerprint: String) -> [String: DailyUsageStat] {
-        guard let page = store.load(key), page.fingerprint == fingerprint else { return [:] }
-        return page.days
+    /// the summing starts it over. A day's name is the day: each is dated at
+    /// its name's midnight in `calendar`, never at the instant kept beside
+    /// it, the midnight of the zone it was summed in (daily-usage design §3).
+    func days(readAs fingerprint: String, in calendar: Calendar) -> [String: DailyUsageStat] {
+        var days: [String: DailyUsageStat] = [:]
+        for (name, day) in kept(readAs: fingerprint) {
+            days[name] = Self.day(named: name, in: calendar).map { day.with(date: $0) } ?? day
+        }
+        return days
     }
 
     /// Keeps `days`, beside those already kept the same way.
     func keep(_ days: [String: DailyUsageStat], readAs fingerprint: String) {
         guard !days.isEmpty else { return }
-        store.save(LedgerPage(fingerprint: fingerprint, days: self.days(readAs: fingerprint).merging(days) { _, new in new }),
+        store.save(LedgerPage(fingerprint: fingerprint, days: kept(readAs: fingerprint).merging(days) { _, new in new }),
                    for: key)
+    }
+
+    private func kept(readAs fingerprint: String) -> [String: DailyUsageStat] {
+        guard let page = store.load(key), page.fingerprint == fingerprint else { return [:] }
+        return page.days
+    }
+
+    /// The start of the day `name` (`yyyy-MM-dd`) in `calendar`.
+    static func day(named name: String, in calendar: Calendar) -> Date? {
+        let parts = name.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
     static func name(of day: Date, calendar: Calendar) -> String {
