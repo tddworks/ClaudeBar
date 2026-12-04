@@ -16,6 +16,7 @@ final class MenuBarPanel: NSPanel, MenuBarPopover, NSWindowDelegate {
     private var content: (() -> AnyView)?
     private weak var anchor: NSView?
     private var spaceObserver: NSObjectProtocol?
+    private var outsideClickMonitor: Any?
 
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .fullSizeContentView],
@@ -67,9 +68,15 @@ final class MenuBarPanel: NSPanel, MenuBarPopover, NSWindowDelegate {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }
+        // When `activate()` is declined the panel never becomes key, so
+        // `windowDidResignKey` never fires. A global mouse-down monitor still
+        // sees a click in another app or on the desktop (#745). Mouse monitors
+        // need no Accessibility permission, unlike keyboard monitors.
+        startOutsideClickMonitor()
     }
 
     override func close() {
+        stopOutsideClickMonitor()
         if let spaceObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver)
         }
@@ -79,13 +86,38 @@ final class MenuBarPanel: NSPanel, MenuBarPopover, NSWindowDelegate {
         contentView = nil
     }
 
+    /// A click on the item itself is left to the item, which closes it —
+    /// closing here too would reopen it.
+    private func closeUnlessClickIsOnAnchor(_ event: NSEvent) {
+        if let anchorWindow = anchor?.window, event.window === anchorWindow {
+            return
+        }
+        close()
+    }
+
+    private func startOutsideClickMonitor() {
+        stopOutsideClickMonitor()
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]
+        ) { [weak self] event in
+            MainActor.assumeIsolated { self?.closeUnlessClickIsOnAnchor(event) }
+        }
+    }
+
+    private func stopOutsideClickMonitor() {
+        if let outsideClickMonitor {
+            NSEvent.removeMonitor(outsideClickMonitor)
+        }
+        outsideClickMonitor = nil
+    }
+
     // MARK: - NSWindowDelegate
 
     /// A click anywhere else closes it. A click on the item itself is left
     /// to the item, which closes it — closing here too would reopen it.
     func windowDidResignKey(_ notification: Notification) {
-        if let event = NSApp.currentEvent, event.type == .leftMouseDown || event.type == .rightMouseDown,
-           let anchorWindow = anchor?.window, event.window === anchorWindow {
+        if let event = NSApp.currentEvent, event.type == .leftMouseDown || event.type == .rightMouseDown {
+            closeUnlessClickIsOnAnchor(event)
             return
         }
         close()
