@@ -16,8 +16,15 @@ public struct UsageLog: Sendable {
     let reader: LogReader
     let prices: PriceList?
     let localEndpoint: LocalEndpoint?
-    /// The local calendar its days are counted in.
-    public let calendar: Calendar
+    /// The person's zone, asked again for every read: the app runs for days
+    /// and the Mac can change zone under it (daily-usage design §3).
+    let zone: any TimeZoneSource
+    /// The local calendar its days are counted in, in the zone the Mac is in now.
+    public var calendar: Calendar {
+        var calendar = Calendar.current
+        calendar.timeZone = zone.current()
+        return calendar
+    }
     let now: @Sendable () -> Date
     /// Changes whenever how the logs read does — the definition, the price
     /// file, where the files are — so days kept under an older one are
@@ -47,6 +54,7 @@ public struct UsageLog: Sendable {
         }
         let records = LogRecord.deduplicated(raw)
         AppLog.probes.info("Usage history: \(raw.count) raw records, \(records.count) after dedup")
+        let calendar = self.calendar
 
         // `freeWhen` describes the route now, so it prices only the day that
         // holds now: an earlier day keeps its estimate.
@@ -509,7 +517,7 @@ extension DataSources {
                               kept: scans?.appendingPathComponent(scanName + ".json")),
             prices: definition.prices.flatMap { PriceList.load($0.file, from: scripts) },
             localEndpoint: definition.freeWhen?.localEndpoint.map { LocalEndpoint(file: Paths.resolve($0.file, homeDirectory: homeDirectory, environment: pathsEnvironment), url: $0.url) },
-            calendar: platform.calendar,
+            zone: platform.timeZone,
             now: now,
             fingerprint: fingerprint
         )

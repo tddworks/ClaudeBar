@@ -255,4 +255,23 @@ struct DayLedgerTests {
         #expect(days.stats[4] == yesterday)
         #expect(kept(1, now: now) == yesterday)
     }
+
+    @Test func `should show a kept day on its own date after the Mac changed zone`() async throws {
+        let now = today(at: 12)
+        try log([(41, 1)], now: now)
+        _ = await history(now: now).days(in: .last(2, endingOn: now, calendar: calendar))
+        // Kept an hour east of here: its stored midnight is the evening before.
+        let page = try #require(shelf.pages["acme"])
+        let name = try #require(page.days.keys.first)
+        var stat = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(page.days[name])) as? [String: Any])
+        stat["date"] = (stat["date"] as! Double) - 3600
+        let shifted = try JSONDecoder().decode(DailyUsageStat.self, from: JSONSerialization.data(withJSONObject: stat))
+        shelf.pages["acme"] = LedgerPage(fingerprint: page.fingerprint, days: [name: shifted])
+
+        let days = await history(now: now).days(in: .last(2, endingOn: now, calendar: calendar))
+
+        #expect(days.stats[0].date == calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: now)))
+        #expect(days.stats[0].totalCost == 41)
+    }
 }
+
