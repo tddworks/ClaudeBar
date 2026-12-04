@@ -80,7 +80,7 @@ public final class UsageHistory {
         }
         let calendar = log.calendar
         let now = log.currentTime
-        let kept = ledger.days(readAs: log.fingerprint)
+        let kept = ledger.days(readAs: log.fingerprint, in: calendar)
         let dates = range.days(in: calendar)
         guard let firstMissing = dates.first(where: { day in
             guard DayLedger.isClosed(day, at: now, calendar: calendar),

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Usage chart chips stay on one line each**: with Hit rate added, the chart's chips broke their own words in two ("Toke / ns"). They now keep whole and wrap onto a second row when the card is too narrow, and the colour legend sits on its own line under them. ([#741](https://github.com/tddworks/ClaudeBar/pull/741))
+- **The cache hit rate counts cache writes as misses**: it read about 100% every day for Claude Code, because input written to the cache was left out. It is now cache reads over all the input, writes included. ([#742](https://github.com/tddworks/ClaudeBar/pull/742))
+- **Usage chart days stay on their date after a time zone change**: days kept before it were drawn a column early, so yesterday looked empty. Days now follow the Mac's current zone. ([#740](https://github.com/tddworks/ClaudeBar/pull/740))
 
 ---
 

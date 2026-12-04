@@ -57,18 +57,24 @@ public struct Spend: Sendable, Equatable, Codable {
         max(0, totalTokens - inputTokens - outputTokens)
     }
 
-    /// How much of the input came from the cache: cache reads over cache
-    /// reads and fresh input, 0…1 — 0 when neither was counted.
+    /// The input the model was asked to read: cache reads, cache writes
+    /// and fresh input.
+    public var askedInputTokens: Int { cacheReadTokens + cacheCreationTokens + inputTokens }
+
+    /// How much of the input came from the cache: cache reads over all the
+    /// input asked (cache reads, cache writes and fresh input), 0…1 — 0 when
+    /// none was counted. A cache write is a miss: its prefix was computed
+    /// fresh and billed above the input price (daily-usage design §8).
     public var cacheHitRate: Double {
-        let asked = cacheReadTokens + inputTokens
-        return asked > 0 ? Double(cacheReadTokens) / Double(asked) : 0
+        cacheHitRateIfAsked ?? 0
     }
 
-    /// How much of the input came from the cache, 0…1 — nil when neither a
-    /// cache read nor fresh input was counted: nothing asked is no rate,
-    /// never 0% (daily-usage design §8).
+    /// How much of the input came from the cache, 0…1 — nil when no cache
+    /// read, cache write or fresh input was counted: nothing asked is no
+    /// rate, never 0% (daily-usage design §8).
     public var cacheHitRateIfAsked: Double? {
-        cacheReadTokens + inputTokens > 0 ? cacheHitRate : nil
+        let asked = askedInputTokens
+        return asked > 0 ? Double(cacheReadTokens) / Double(asked) : nil
     }
 
     /// The spend in `unit`: its cost, its tokens, or its cache tokens.
