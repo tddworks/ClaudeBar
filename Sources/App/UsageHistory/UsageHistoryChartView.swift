@@ -316,8 +316,7 @@ struct UsageHistoryChartView: View {
             spend = day.spend
         }
         guard let spend, spend.cacheHitRateIfAsked != nil else { return "\(when) · no input" }
-        let asked = spend.cacheReadTokens + spend.inputTokens
-        return "\(when) · \(UsageFormat.count(spend.cacheReadTokens)) of \(UsageFormat.count(asked)) from cache"
+        return "\(when) · \(UsageFormat.count(spend.cacheReadTokens)) of \(UsageFormat.count(spend.askedInputTokens)) from cache"
     }
 
     /// A y-axis value: a share when the hit rate is on show, else in the unit.

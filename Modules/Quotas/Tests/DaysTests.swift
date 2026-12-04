@@ -180,9 +180,9 @@ struct DaysTests {
 
     // MARK: - Cache hit rate
 
-    private func asked(input: Int, cacheRead: Int) -> DailyUsageStat {
+    private func asked(input: Int, cacheWrite: Int = 0, cacheRead: Int) -> DailyUsageStat {
         DailyUsageStat(date: date, totalCost: 0, totalTokens: input, workingTime: 0, sessionCount: 1,
-                       inputTokens: input, cacheReadTokens: cacheRead)
+                       inputTokens: input, cacheCreationTokens: cacheWrite, cacheReadTokens: cacheRead)
     }
 
     @Test func `should read a day's cache hit rate, none for a day that asked nothing`() {
@@ -199,6 +199,14 @@ struct DaysTests {
         let days = Days([asked(input: 10, cacheRead: 90), asked(input: 900, cacheRead: 0)], knowsCost: false)
 
         #expect(days.cacheHitRate == 0.09)
+    }
+
+    @Test func `should count a day's cache writes as misses in its hit rate`() {
+        let day = asked(input: 20, cacheWrite: 80, cacheRead: 900)
+        let days = Days([day, asked(input: 0, cacheWrite: 1_000, cacheRead: 0)], knowsCost: false)
+
+        #expect(days.cacheHitRate(of: day) == 0.9)
+        #expect(days.cacheHitRate == 0.45)   // 900 of 2000 asked
     }
 
     @Test func `should offer the cache hit rate only when a day read from the cache`() {
