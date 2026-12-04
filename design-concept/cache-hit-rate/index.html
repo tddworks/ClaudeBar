@@ -27,47 +27,61 @@
   .chip:focus-visible{outline:2px solid #5AC8FA;outline-offset:1px}
   .sep{width:1px;height:12px;background:rgba(255,255,255,.12);margin:0 4px}
   svg{display:block;margin-top:6px;width:100%;height:auto}
-  svg.dim .bar{opacity:.35} svg.dim .bar.sel{opacity:1}
+  svg.dim .pt{opacity:.35} svg.dim .pt.sel{opacity:1} svg.dim .ln{opacity:.5}
   .axis{font-size:7px;fill:#7d7793;font-weight:500}
 </style>
 </head>
 <body>
-<div class="hint">The chart card gains a fourth reading, <b>Hit rate</b>: cache reads ÷ (cache reads + input), a 0–100% bar per day or hour.
-The corner is the <b>whole range's</b> rate (from its summed tokens). A day that read no input is a <b>gap</b>, never 0%. No model split. Mock data.</div>
+<div class="hint">The chart card's fourth reading, <b>Hit rate</b>, is a <b>line</b> with a point per day or hour. The y-axis <b>zooms</b>:
+its top is 100%, its floor the lowest rate on show rounded down to 5%, labelled. Bars would lie from a raised floor, so it's a line.
+The corner is the <b>whole range's</b> rate; hover a point for the parts it is read from (read · written · fresh). A day that read no input is a <b>gap</b> in the line, never 0%. Mock data.</div>
 <div class="card">
   <div class="head">
     <span class="label"><span class="ico">▙</span><span id="title">DAILY USAGE — LAST 30 DAYS</span></span>
     <span class="right"><div class="headline" id="headline"></div><div class="caption" id="caption"></div></span>
   </div>
   <div class="row"><span id="ranges"></span><span class="sep"></span><span id="units"></span></div>
-  <svg id="chart" viewBox="0 0 516 120" role="img" aria-label="Cache hit rate by day"></svg>
+  <svg id="chart" viewBox="0 -6 516 126" role="img" aria-label="Cache hit rate by day"></svg>
 </div>
 <script>
-// [cache read, input] in millions per day; null = nothing asked that day
+// [cache read, cache written, fresh input] in millions per day; null = nothing asked that day
 const days = Array.from({length:30}, (_, i) => [5,12,19,26].includes(i) ? null
-  : [8 + (i*37 % 11), 0.3 + (i*13 % 7) / 10]);
+  : [8 + (i*37 % 11), 0.1 + (i*7 % 5) / 10, 0.05 + (i*13 % 7) / 40]);
 const label = i => { const d = new Date(2026, 10, 4 + i); return d.toLocaleDateString("en", {month:"short", day:"numeric"}); };
 let sel = null;
-const rate = d => d && d[0] + d[1] > 0 ? d[0] / (d[0] + d[1]) : null;
-const pct = r => (r * 100).toFixed(r > 0.995 && r < 1 ? 1 : 0) + "%";
+const rate = d => d && d[0] + d[1] + d[2] > 0 ? d[0] / (d[0] + d[1] + d[2]) : null;
+const pct = r => (r * 100).toFixed(0) + "%";
+const m = v => v >= 1 ? v.toFixed(1) + "M" : Math.round(v * 1000) + "K";
+// The axis floor: the lowest rate rounded down to 5%, never below 0, 0 when none, 95% when all are 100%.
+function floorOf(rates){ const r = rates.filter(x => x !== null); if (!r.length) return 0;
+  return Math.max(0, Math.min(0.95, Math.floor(Math.min(...r) * 20 + 1e-9) / 20)); }
+// Ticks: floor, top, round steps between (5% / 10% / 25% by span), none crowding the floor.
+function ticksFrom(f){ const lo = Math.round(f * 100), span = 100 - lo, step = span <= 10 ? 5 : span <= 30 ? 10 : 25;
+  const t = [lo]; for (let v = Math.ceil(lo / step) * step; v <= 100; v += step) if (v - lo > step / 2) t.push(v); return t.map(v => v / 100); }
 function draw(){
   document.getElementById("ranges").innerHTML = '<button class="chip on">30d</button><button class="chip">24h</button>';
   document.getElementById("units").innerHTML = ["Cost","Tokens","Cache","Hit rate"].map(n => `<button class="chip${n==="Hit rate"?" on":""}">${n}</button>`).join("");
   const svg = document.getElementById("chart"); svg.innerHTML = ""; svg.classList.toggle("dim", sel !== null);
   const W = 490, H = 100, bw = W / days.length, ns = "http://www.w3.org/2000/svg";
   const el = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
-  for (const f of [0, .5, 1]) { svg.appendChild(el("line", {x1:0, x2:W, y1:H - f*H, y2:H - f*H, stroke:"rgba(255,255,255,.06)"}));
-    const t = el("text", {x:W + 4, y:H - f*H + 3, class:"axis"}); t.textContent = f*100 + "%"; svg.appendChild(t); }
-  days.forEach((d, i) => { const r = rate(d);
-    if (r !== null) svg.appendChild(el("rect", {x:i*bw + 2, y:H - r*H, width:bw - 4, height:r*H, fill:"#5AC8FA", rx:1.5, class:"bar" + (sel === i ? " sel" : "")}));
+  const rates = days.map(rate), lo = floorOf(rates), y = r => H - (r - lo) / (1 - lo) * H, x = i => i*bw + bw/2;
+  for (const f of ticksFrom(lo)) { svg.appendChild(el("line", {x1:0, x2:W, y1:y(f), y2:y(f), stroke:"rgba(255,255,255,.06)"}));
+    const t = el("text", {x:W + 4, y:y(f) + 3, class:"axis"}); t.textContent = pct(f); svg.appendChild(t); }
+  // One path per unbroken run: a day with no rate breaks the line.
+  let run = [];
+  const flush = () => { if (run.length > 1) svg.appendChild(el("polyline", {points:run.map(i => `${x(i)},${y(rates[i])}`).join(" "),
+    fill:"none", stroke:"#5AC8FA", "stroke-width":1.5, class:"ln"})); run = []; };
+  rates.forEach((r, i) => { if (r === null) flush(); else run.push(i); }); flush();
+  rates.forEach((r, i) => {
+    if (r !== null) svg.appendChild(el("circle", {cx:x(i), cy:y(r), r:sel === i ? 3.4 : 2, fill:"#5AC8FA", class:"pt" + (sel === i ? " sel" : "")}));
     const hit = el("rect", {x:i*bw, y:0, width:bw, height:H, fill:"transparent"});
     hit.onmouseenter = () => { sel = i; draw(); }; hit.onmouseleave = () => { sel = null; draw(); }; svg.appendChild(hit);
-    if (i % 7 === 0) { const t = el("text", {x:i*bw + bw/2, y:H + 12, "text-anchor":"middle", class:"axis"}); t.textContent = label(i); svg.appendChild(t); } });
-  const sum = days.filter(Boolean).reduce((a, d) => [a[0] + d[0], a[1] + d[1]], [0, 0]);
+    if (i % 7 === 0) { const t = el("text", {x:x(i), y:H + 12, "text-anchor":"middle", class:"axis"}); t.textContent = label(i); svg.appendChild(t); } });
+  const sum = days.filter(Boolean).reduce((a, d) => [a[0] + d[0], a[1] + d[1], a[2] + d[2]], [0, 0, 0]);
   const d = sel === null ? null : days[sel];
   document.getElementById("headline").textContent = sel === null ? pct(rate(sum)) : (rate(d) === null ? "—" : pct(rate(d)));
   document.getElementById("caption").textContent = sel === null ? "30-day rate"
-    : label(sel) + (d ? ` · ${d[0].toFixed(1)}M of ${(d[0] + d[1]).toFixed(1)}M read from cache` : " · no input");
+    : label(sel) + (d ? ` · ${m(d[0])} read · ${m(d[1])} written · ${m(d[2])} fresh` : " · no input");
 }
 draw();
 </script>

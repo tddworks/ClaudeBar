@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The usage chart's Hit rate is a line on a zoomed axis**: 0–100% bars all looked full for a working cache. The rate is now a line from your lowest rate (rounded down to 5%) to 100%, a day without input is a gap, and hovering shows what was read, written and fresh. ([#743](https://github.com/tddworks/ClaudeBar/pull/743)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/features/usage-history/daily-usage/README.md)
+
 ### Fixed
 - **Usage chart chips stay on one line each**: with Hit rate added, the chart's chips broke their own words in two ("Toke / ns"). They now keep whole and wrap onto a second row when the card is too narrow, and the colour legend sits on its own line under them. ([#741](https://github.com/tddworks/ClaudeBar/pull/741))
 - **The cache hit rate counts cache writes as misses**: it read about 100% every day for Claude Code, because input written to the cache was left out. It is now cache reads over all the input, writes included. ([#742](https://github.com/tddworks/ClaudeBar/pull/742))
