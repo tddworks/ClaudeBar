@@ -1,4 +1,5 @@
 import Foundation
+import Mockable
 import Quotas
 import Testing
 @testable import DataSources
@@ -301,4 +302,21 @@ struct UsageLogTests {
         #expect(days.map(\.totalTokens) == [74422, 0])
         #expect(log(app.definition).knowsCost == false)
     }
+
+    @Test func `should count days in the zone the Mac moved to while the app was running`() async throws {
+        final class Mac: @unchecked Sendable { var zone = TimeZone(identifier: "Asia/Seoul")! }
+        let mac = Mac()
+        let zone = MockTimeZoneSource()
+        given(zone).current().willProduce { mac.zone }
+        let log = DataSources.makeUsageLog(Self.definition, platform: .current(in: zone), environment: { _ in nil },
+                                           homeDirectory: home, now: { [now] in now })
+
+        mac.zone = TimeZone(identifier: "Asia/Shanghai")!
+        var shanghai = Calendar(identifier: .gregorian)
+        shanghai.timeZone = mac.zone
+
+        #expect(log.calendar.timeZone == mac.zone)
+        #expect(log.today == shanghai.startOfDay(for: now))
+    }
 }
+

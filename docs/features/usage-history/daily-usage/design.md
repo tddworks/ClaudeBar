@@ -378,6 +378,19 @@ natural unit to keep:
   marked *not kept* if its hours were to read, so it is asked only once — and
   a day already marked, or one that knows its hours, stays as it is. The
   split costs no bump of the summing version and never a kept day.
+- **A kept day is its name.** The ledger keys a day by its local date
+  (`yyyy-MM-dd`), and that name is the day: on the way out, `DayLedger`
+  dates each kept day at its name's midnight in the calendar reading it,
+  never at the instant stored beside it. That instant is the midnight of the
+  zone the day was summed in; after the person changes zone (a trip, or the
+  Mac set back to its home zone) it lands on the evening before, and the
+  chart, which places a day by its date, drew every kept day one column to
+  the left, an empty column before today reading as "yesterday is missing".
+  A kept day's hours stay as they were summed.
+- **Days are counted in the zone the Mac is in now.** A `UsageLog` asks its
+  zone for each read, never once when it is made: the app runs for days, and
+  a log that kept the zone it started in went on cutting days, and keeping
+  them, in a zone the Mac had left.
 - **A ledger is a cache, not a record**: deleting it re-reads the logs; a
   change to the definition (`usageHistory` or the prices), or to how days
   are summed — both carried in the log's fingerprint — invalidates it.
