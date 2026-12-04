@@ -134,36 +134,42 @@ struct UsageHistoryChartView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
-            HStack(spacing: 4) {
-                if theme.isOutlined {
-                    if ranges.count > 1 {
-                        InkSegmentedPicker(title: "Range", options: ranges, selection: rangeSelection, label: \.rawValue)
-                    }
-                    InkSegmentedPicker(title: "Count", options: counts, selection: countSelection, label: \.label)
-                    if offersSplit {
-                        InkSegmentedPicker(title: "Split", options: splits, selection: splitSelection, label: \.rawValue)
-                    }
-                } else {
-                    if ranges.count > 1 {
-                        ForEach(ranges) { choice in
-                            chip(choice, selection: rangeSelection, shown: shownRange)
+            // The chips wrap whole onto a second line when the card is too
+            // narrow for them all; a chip's own words never break.
+            HStack(alignment: .top, spacing: 4) {
+                FlowRow(spacing: 4, lineSpacing: 4) {
+                    if theme.isOutlined {
+                        if ranges.count > 1 {
+                            InkSegmentedPicker(title: "Range", options: ranges, selection: rangeSelection, label: \.rawValue)
                         }
-                        Rectangle()
-                            .fill(theme.glassBorder)
-                            .frame(width: 1, height: 10)
-                            .padding(.horizontal, 2)
-                    }
-                    ForEach(counts) { choice in
-                        chip(choice, selection: countSelection, shown: shownReading)
-                    }
-                    if offersSplit {
-                        ForEach(splits) { choice in
-                            chip(choice, selection: splitSelection, shown: shownSplit)
+                        InkSegmentedPicker(title: "Count", options: counts, selection: countSelection, label: \.label)
+                        if offersSplit {
+                            InkSegmentedPicker(title: "Split", options: splits, selection: splitSelection, label: \.rawValue)
+                        }
+                    } else {
+                        if ranges.count > 1 {
+                            ForEach(ranges) { choice in
+                                chip(choice, selection: rangeSelection, shown: shownRange)
+                            }
+                            Rectangle()
+                                .fill(theme.glassBorder)
+                                .frame(width: 1, height: 10)
+                                .padding(.horizontal, 2)
+                        }
+                        ForEach(counts) { choice in
+                            chip(choice, selection: countSelection, shown: shownReading)
+                        }
+                        if offersSplit {
+                            ForEach(splits) { choice in
+                                chip(choice, selection: splitSelection, shown: shownSplit)
+                            }
                         }
                     }
                 }
                 Spacer(minLength: 0)
                 legend
+                    .fixedSize()
+                    .padding(.top, 4)
             }
             Group {
                 if let hours = shownHours {
@@ -213,6 +219,7 @@ struct UsageHistoryChartView: View {
         } label: {
             Text(choice.id)
                 .font(theme.font(size: 9, weight: isOn ? .bold : .medium))
+                .lineLimit(1)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .contentShape(theme.controlShape)

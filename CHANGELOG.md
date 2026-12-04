@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Usage chart chips stay on one line each**: with Hit rate added, the chart's chips broke their own words in two ("Toke / ns"). They now keep whole and wrap onto a second row when the card is too narrow. ([#740](https://github.com/tddworks/ClaudeBar/pull/740))
+
 ---
 
 ## [0.5.31] - 2026-12-03
