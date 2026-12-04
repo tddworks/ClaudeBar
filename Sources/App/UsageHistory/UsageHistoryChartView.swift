@@ -134,7 +134,10 @@ struct UsageHistoryChartView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
-            HStack(spacing: 4) {
+            // The chips wrap whole onto a second line when the card is too
+            // narrow for them all; a chip's own words never break. The legend
+            // sits on its own line under them, so it never takes their width.
+            FlowRow(spacing: 4, lineSpacing: 4) {
                 if theme.isOutlined {
                     if ranges.count > 1 {
                         InkSegmentedPicker(title: "Range", options: ranges, selection: rangeSelection, label: \.rawValue)
@@ -162,9 +165,8 @@ struct UsageHistoryChartView: View {
                         }
                     }
                 }
-                Spacer(minLength: 0)
-                legend
             }
+            legend
             Group {
                 if let hours = shownHours {
                     hourChart(hours)
@@ -213,6 +215,7 @@ struct UsageHistoryChartView: View {
         } label: {
             Text(choice.id)
                 .font(theme.font(size: 9, weight: isOn ? .bold : .medium))
+                .lineLimit(1)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .contentShape(theme.controlShape)
