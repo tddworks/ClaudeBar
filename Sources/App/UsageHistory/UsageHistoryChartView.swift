@@ -9,7 +9,8 @@ import Providers
 /// and how the bars split (by kind, or by model, from the day's lines).
 /// Hovering a bar shows its day, named by model when split by model.
 /// Its *Hit rate* reading shows the cache's share of the input instead, a
-/// 0–100% bar, read whole (daily-usage design §8).
+/// line read whole on an axis from the lowest rate (rounded down to 5%) to
+/// 100% (daily-usage design §8).
 /// Its *24h* range shows the last twenty-four hours instead, a bar an hour,
 /// with the login's running quota window behind them (daily-usage design §7).
 /// Everything it says, `Days` and `RecentHours` answer.
@@ -316,8 +317,24 @@ struct UsageHistoryChartView: View {
             spend = day.spend
         }
         guard let spend, spend.cacheHitRateIfAsked != nil else { return "\(when) · no input" }
-        let asked = spend.cacheReadTokens + spend.inputTokens
-        return "\(when) · \(UsageFormat.count(spend.cacheReadTokens)) of \(UsageFormat.count(asked)) from cache"
+        return "\(when) · \(UsageFormat.count(spend.cacheReadTokens)) read"
+            + " · \(UsageFormat.count(spend.cacheCreationTokens)) written"
+            + " · \(UsageFormat.count(spend.inputTokens)) fresh"
+    }
+
+    /// The hit rate's points on show — a day's or an hour's rate, the line
+    /// broken where one has none (`HitRateScale`).
+    private var hitRatePoints: [HitRateScale.Point] {
+        if let hours = shownHours {
+            return HitRateScale.points(hours.hours.map { ($0.start, hours.cacheHitRate(of: $0)) })
+        }
+        return HitRateScale.points(days.stats.map { ($0.date, days.cacheHitRate(of: $0)) })
+    }
+
+    /// Where the hit rate's axis starts, while the rate is on show — nil
+    /// for every other reading, whose axis starts at 0.
+    private var hitRateFloor: Double? {
+        showsHitRate ? HitRateScale.floor(of: hitRatePoints.map(\.rate)) : nil
     }
 
     /// A y-axis value: a share when the hit rate is on show, else in the unit.
@@ -325,7 +342,7 @@ struct UsageHistoryChartView: View {
         showsHitRate ? UsageFormat.share(amount) : UsageFormat.value(amount, in: shownCount, whole: true)
     }
 
-    /// The hit rate's bar colour — the cache's read.
+    /// The hit rate's line colour — the cache's read.
     private static let hitRateColor = Color.cyan
 
     /// The window band's colour — the theme's accent, apart from every
@@ -413,10 +430,7 @@ struct UsageHistoryChartView: View {
 
     private var segments: [Segment] {
         days.stats.flatMap { day -> [Segment] in
-            if showsHitRate {
-                return days.cacheHitRate(of: day).map { [Segment(date: day.date, kind: Reading.hitRate.label, value: $0)] } ?? []
-            }
-            return switch shownSplit {
+            switch shownSplit {
             case .models:
                 day.lines.map { Segment(date: day.date, kind: $0.model, value: $0.spend.value(in: shownCount)) }
             case .kind:
@@ -426,16 +440,24 @@ struct UsageHistoryChartView: View {
     }
 
     private var chart: some View {
-        Chart(segments) { segment in
-            BarMark(
-                x: .value("Day", segment.date, unit: .day),
-                y: .value(shownCount.label, segment.value)
-            )
-            .foregroundStyle(by: .value("Kind", segment.kind))
-            .opacity(selectedDate == nil || Calendar.current.isDate(segment.date, inSameDayAs: selectedDate!) ? 1 : 0.35)
+        Chart {
+            if showsHitRate {
+                hitRateMarks(unit: .day) { date in
+                    selectedDate.map { Calendar.current.isDate(date, inSameDayAs: $0) }
+                }
+            } else {
+                ForEach(segments) { segment in
+                    BarMark(
+                        x: .value("Day", segment.date, unit: .day),
+                        y: .value(shownCount.label, segment.value)
+                    )
+                    .foregroundStyle(by: .value("Kind", segment.kind))
+                    .opacity(selectedDate == nil || Calendar.current.isDate(segment.date, inSameDayAs: selectedDate!) ? 1 : 0.35)
+                }
+            }
         }
         .chartForegroundStyleScale(domain: keys, range: colors)
-        .shareScale(showsHitRate)
+        .hitRateScale(hitRateFloor)
         .chartLegend(.hidden)
         .chartXSelection(value: $selectedDate)
         .chartXAxis {
@@ -445,7 +467,27 @@ struct UsageHistoryChartView: View {
                     .foregroundStyle(theme.textTertiary)
             }
         }
-        .chartYAxis {
+        .chartYAxis { yAxis }
+        .animation(.easeInOut(duration: 0.25), value: shownReading)
+        .animation(.easeInOut(duration: 0.25), value: shownSplit)
+    }
+
+    /// The y-axis: the hit rate's floor, top and round steps between, so a
+    /// raised floor is always labelled; three automatic values otherwise.
+    @AxisContentBuilder
+    private var yAxis: some AxisContent {
+        if let floor = hitRateFloor {
+            AxisMarks(position: .trailing, values: HitRateScale.ticks(from: floor)) { value in
+                AxisGridLine().foregroundStyle(theme.progressTrack)
+                AxisValueLabel {
+                    if let amount = value.as(Double.self) {
+                        Text(axisLabel(amount))
+                            .font(theme.font(size: 7))
+                            .foregroundStyle(theme.textTertiary)
+                    }
+                }
+            }
+        } else {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine().foregroundStyle(theme.progressTrack)
                 AxisValueLabel {
@@ -457,8 +499,33 @@ struct UsageHistoryChartView: View {
                 }
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: shownReading)
-        .animation(.easeInOut(duration: 0.25), value: shownSplit)
+    }
+
+    /// The hit rate as a line with a point a day or an hour — a line, not
+    /// bars, because its axis need not start at 0 and a bar's length from a
+    /// raised floor would lie. A run ends where a day or hour has no rate,
+    /// so the line breaks there, never dropping to 0 nor bridging the gap.
+    /// `isSelected` says whether a point is the hovered one, nil when none is.
+    @ChartContentBuilder
+    private func hitRateMarks(unit: Calendar.Component, isSelected: @escaping (Date) -> Bool?) -> some ChartContent {
+        let label = Reading.hitRate.label
+        ForEach(hitRatePoints, id: \.date) { point in
+            LineMark(
+                x: .value("Date", point.date, unit: unit),
+                y: .value(label, point.rate),
+                series: .value("Run", point.run)
+            )
+            .foregroundStyle(by: .value("Kind", label))
+            .lineStyle(StrokeStyle(lineWidth: 1.5))
+            .opacity(selectedDate == nil ? 1 : 0.5)
+            PointMark(
+                x: .value("Date", point.date, unit: unit),
+                y: .value(label, point.rate)
+            )
+            .foregroundStyle(by: .value("Kind", label))
+            .symbolSize(isSelected(point.date) == true ? 36 : 14)
+            .opacity(isSelected(point.date) == false ? 0.35 : 1)
+        }
     }
 
     // MARK: - Hours
@@ -467,10 +534,7 @@ struct UsageHistoryChartView: View {
     /// kinds as a day's bar.
     private func hourSegments(_ hours: RecentHours) -> [Segment] {
         hours.hours.flatMap { hour -> [Segment] in
-            if showsHitRate {
-                return hours.cacheHitRate(of: hour).map { [Segment(date: hour.start, kind: Reading.hitRate.label, value: $0)] } ?? []
-            }
-            return hour.spend.map { segments(of: $0, on: hour.start) } ?? []
+            hour.spend.map { segments(of: $0, on: hour.start) } ?? []
         }
     }
 
@@ -491,17 +555,23 @@ struct UsageHistoryChartView: View {
                 RectangleMark(xStart: .value("Hour", hour.start), xEnd: .value("Hour end", hour.end))
                     .foregroundStyle(theme.textTertiary.opacity(0.08))
             }
-            ForEach(segments) { segment in
-                BarMark(
-                    x: .value("Hour", segment.date, unit: .hour),
-                    y: .value(shownCount.label, segment.value)
-                )
-                .foregroundStyle(by: .value("Kind", segment.kind))
-                .opacity(selectedHour == nil || selectedHour?.start == segment.date ? 1 : 0.35)
+            if showsHitRate {
+                hitRateMarks(unit: .hour) { date in
+                    selectedHour.map { $0.start == date }
+                }
+            } else {
+                ForEach(segments) { segment in
+                    BarMark(
+                        x: .value("Hour", segment.date, unit: .hour),
+                        y: .value(shownCount.label, segment.value)
+                    )
+                    .foregroundStyle(by: .value("Kind", segment.kind))
+                    .opacity(selectedHour == nil || selectedHour?.start == segment.date ? 1 : 0.35)
+                }
             }
         }
         .chartForegroundStyleScale(domain: keys, range: colors)
-        .shareScale(showsHitRate)
+        .hitRateScale(hitRateFloor)
         .chartLegend(.hidden)
         .chartXScale(domain: hours.interval.start...hours.interval.end)
         .chartXSelection(value: $selectedDate)
@@ -512,18 +582,7 @@ struct UsageHistoryChartView: View {
                     .foregroundStyle(theme.textTertiary)
             }
         }
-        .chartYAxis {
-            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
-                AxisGridLine().foregroundStyle(theme.progressTrack)
-                AxisValueLabel {
-                    if let amount = value.as(Double.self) {
-                        Text(axisLabel(amount))
-                            .font(theme.font(size: 7))
-                            .foregroundStyle(theme.textTertiary)
-                    }
-                }
-            }
-        }
+        .chartYAxis { yAxis }
         .animation(.easeInOut(duration: 0.25), value: shownReading)
     }
 
@@ -576,10 +635,11 @@ extension Days.Unit: @retroactive Identifiable {
 }
 
 private extension View {
-    /// A share's y-axis runs 0…100% whatever the bars reach, so a 50% day
-    /// never looks full.
+    /// The hit rate's y-axis runs from its floor to 100% whatever the line
+    /// reaches, so the top is always 100% and the floor is a round rate
+    /// (`HitRateScale.floor`); every other reading keeps its own scale.
     @ViewBuilder
-    func shareScale(_ isShare: Bool) -> some View {
-        if isShare { chartYScale(domain: 0.0...1.0) } else { self }
+    func hitRateScale(_ floor: Double?) -> some View {
+        if let floor { chartYScale(domain: floor...1.0) } else { self }
     }
 }

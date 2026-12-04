@@ -555,7 +555,7 @@ asked to read, how much came from the cache. The *Cache* bars can't say it
 (a big cache-read bar on a big day is still a big day), and the Token card's
 *N% from cache* is the cache's share of every token, output included. So
 the chart card offers a fourth reading beside Cost, Tokens and Cache:
-**Hit rate**, a 0–100% bar a day (30d) or an hour (24h).
+**Hit rate**, a line with a point a day (30d) or an hour (24h).
 
 It is **another question of the same answer**, not a new read or a new
 unit. A rate doesn't add up, so it is not a `Days.Unit` (no total to sum,
@@ -575,12 +575,19 @@ RecentHours.cacheHitRate      the known hours', from their summed spend
 |---|---|
 | the cache hit rate is cache reads over cache reads and fresh input, 0…1; nothing asked is no rate, never 0% | `Spend` |
 | a range's rate is the rate of its summed spend, never an average of its days' or hours' rates; the hit rate is offered only when a day of the range read from the cache, so a log without cache fields never shows an empty chip | `Days` · `RecentHours` |
-| the hit rate is read whole: no split by model, no stacked parts; a bar with no rate is a gap, never a zero bar | the chart (App) |
+| the hit rate is read whole: no split by model, no stacked parts; a day or hour with no rate is a gap in the line, never a zero and never bridged | the chart (App) |
+| the hit rate's axis runs from the lowest rate on show rounded down to 5% (never below 0%; 0% when nothing has a rate; 95% when every rate is 100%) to 100%, labelled at its floor, its top and round steps between | `HitRateScale` (App) |
 
-On the page: the chips read **Cost · Tokens · Cache · Hit rate**; the y-axis
-is 0–100%; the headline is the range's rate (`94%`, caption *30-day rate* or
-*24-hour rate*), or the hovered bar's with its date or hour and its counts
-(`Nov 18 · 12.1M of 12.8M read from cache`). Mockup:
+On the page: the chips read **Cost · Tokens · Cache · Hit rate**; the rate is
+a line with a point a day or an hour, and the y-axis zooms to where the rates
+are: its top is 100%, its floor the lowest rate on show rounded down to 5%
+(a range whose worst day is 93.7% reads 90–100%, labelled `90% · 95% ·
+100%`). A cache that works sits in the high nineties, so on 0–100% every day
+looks the same; a line, not bars, because a bar's length from a raised floor
+would lie and a point's height does not. The headline is the range's rate
+(`94%`, caption *30-day rate* or *24-hour rate*), or the hovered point's with
+its date or hour and the parts the rate is read from (`Nov 18 · 12.1M read ·
+1.2M written · 220K fresh`: cache reads, cache writes, fresh input). Mockup:
 [design-concept/cache-hit-rate](../../../../design-concept/cache-hit-rate/index.html).
 
 Not done, and why:
@@ -588,5 +595,8 @@ Not done, and why:
 | Instead | Why not |
 |---|---|
 | a line over the *Cache* bars on a second axis | two scales on a 110-pt chart read as one; the chip keeps one unit on show |
+| bars on a 0–100% axis | a working cache sits at 93–99% every day, so every bar looks full: the best and the worst day differ by a few points on a 96-pt plot |
+| bars on an axis from 90% | a bar's length then no longer says the rate: a 95% day draws half as tall as a 100% day |
+| miss-rate bars (100% − rate) on an axis from 0 | the lengths are honest, but a tall bar is a bad day under a chip that says *Hit rate*: the reading is inverted |
 | a hit rate per model | a model's rate is real, but the bars can't stack rates; the day's rate is the question asked |
 | changing the Token card's *N% from cache* | it answers a different question (how much of the day's tokens were cache) and has its own readers |
