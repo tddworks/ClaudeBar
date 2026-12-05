@@ -60,6 +60,8 @@ struct ClaudeBarApp: App {
     /// creates it and is its only writer (menu-bar design).
     private let menuBarItem: MenuBarItem
     private let menuBarPanel: MenuBarPanel
+    /// ClaudeBar in ⌘Tab and the Dock while Settings is open.
+    private let appSwitcherPresence = AppSwitcherPresence()
 
     /// Draws the item's label and runs the background-refresh lifecycle,
     /// outside SwiftUI — a scene's label can stop re-evaluating after sleep
@@ -507,6 +509,10 @@ struct ClaudeBarApp: App {
             .environment(quotaAlerts)
             .environment(restWhenEmpty)
             .environment(webhooks)
+            // Settings can be switched back to with ⌘Tab or the Dock while
+            // it is open, even when another app's window covers it.
+            .onAppear { appSwitcherPresence.settingsWindow(isOpen: true) }
+            .onDisappear { appSwitcherPresence.settingsWindow(isOpen: false) }
         }
         .windowStyle(.hiddenTitleBar)
         // The menu bar item is the app's face: Settings opens only when asked.

@@ -35,6 +35,7 @@ spins until macOS kills it ([#313](https://github.com/tddworks/ClaudeBar/issues/
 | **it shows the latest label**, within about a second, and never as a stream of writes ([#281](https://github.com/tddworks/ClaudeBar/issues/281)): the first change goes out at once, later ones in the same second replace the pending one | `StatusItemWriteGate` |
 | **nothing can loop**: the item is written only when its label changed. Nothing else writes it, so nothing writes back | `MenuBarItem` |
 | **clicking it opens ClaudeBar**: the popover opens under the item and closes on a click outside it, on Esc, or from the popover's own close. `claudebar://open` opens the same popover | `MenuBarItem` |
+| **Settings can always be found again**: ClaudeBar has no Dock icon and no place in ⌘Tab, so a Settings window covered by another app's window could only be reached through the gear again. While Settings is open ClaudeBar is a regular app, in ⌘Tab and the Dock; once it closes, ClaudeBar is back in the menu bar only | `AppSwitcherPresence` |
 | **it keeps updating after sleep** ([#192](https://github.com/tddworks/ClaudeBar/issues/192)): the label is drawn by ClaudeBar, never hosted by a SwiftUI scene that can stop re-evaluating | `MenuBarItem` · `StatusItemLabelDriver` |
 
 ## Why the item changes owner
@@ -65,6 +66,7 @@ one owner the first three laws hold by construction, and the guards go.
 | Piece | Where | One job |
 |---|---|---|
 | `MenuBarItem` | `Sources/App/MenuBar/MenuBarItem.swift` | owns the `NSStatusItem` it creates at launch: shows a label image (through `StatusItemWriteGate`), only when it changed; opens and closes the popover |
+| `AppSwitcherPresence` | `Sources/App/MenuBar/AppSwitcherPresence.swift` | the activation policy: `.regular` while Settings is open, `.accessory` otherwise; told by the Settings window's appearing and disappearing |
 | `MenuBarPanel` | `Sources/App/MenuBar/MenuBarPanel.swift` | the panel under the item that hosts `MenuContentView` while open: where it sits, its size, and when it closes |
 | `StatusItemLabelDriver` | `Sources/App/StatusItemLabelDriver.swift` | unchanged in what it draws (`LabelContent` → image); tells `MenuBarItem` to show it instead of reaching into a button |
 | `StatusItemWriteGate` | `Sources/App/StatusItemWriteGate.swift` | unchanged (#281) |
