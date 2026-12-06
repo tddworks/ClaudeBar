@@ -1,0 +1,42 @@
+{
+  "profile": {
+    "id": "impact-relay",
+    "name": "Impact Relay",
+    "links": { "dashboard": "https://impact-relay.com/billing" },
+    "look": {
+      "symbol": "sparkles",
+      "icon": "ImpactRelayIcon",
+      "color": { "light": [0.45, 0.34, 0.78], "dark": [0.72, 0.63, 0.95] },
+      "gradientEnd": { "light": [0.27, 0.19, 0.55], "dark": [0.52, 0.43, 0.8] }
+    }
+  },
+  "enabledByDefault": false,
+  "order": 320,
+  "settings": [
+    { "id": "apiKey", "label": "API key", "kind": "secret", "scope": "account" },
+    { "id": "authEnvVar", "label": "Environment variable", "default": "IMPACT_API_KEY" }
+  ],
+  "defaultDataSource": "api",
+  "dataSources": [
+    {
+      "kind": "api",
+      "label": "API",
+      "summary": "Reads the Impact Relay balance.",
+      "credential": { "firstOf": [ { "environment": "{{setting.authEnvVar}}" }, { "setting": "apiKey" } ] },
+      "fetch": {
+        "http": {
+          "url": "https://api.impact-relay.com/v1/usage",
+          "headers": { "Authorization": "Bearer {{token}}", "Accept": "application/json" },
+          "timeout": 30
+        }
+      },
+      "mapping": {
+        "json": {
+          "quotas": [ { "kind": "model", "name": "Credits", "left": { "money": "$.credits.balance", "currency": "USD" } } ],
+          "whenEmpty": { "otherwise": "Invalid or missing balance" },
+          "notAnObject": "Invalid usage response"
+        }
+      }
+    }
+  ]
+}

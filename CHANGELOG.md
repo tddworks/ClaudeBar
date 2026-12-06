@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Settings can be found again after switching apps**: a click on another app hid the Settings window behind it, and ClaudeBar was in neither ⌘Tab nor the Dock. While Settings is open ClaudeBar now shows in both; closing Settings puts it back in the menu bar only. ([#747](https://github.com/tddworks/ClaudeBar/pull/747))
 
+### Added
+- **Impact Relay balance**: a new Impact Relay provider shows the balance your new requests can still use, in dollars, from an API key pasted in Settings → Providers → Impact Relay or from `IMPACT_API_KEY`. Off by default. ([#749](https://github.com/tddworks/ClaudeBar/pull/749)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/impact-relay/README.md)
+
 ---
 
 ## [0.5.33] - 2026-12-04
