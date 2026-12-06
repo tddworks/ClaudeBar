@@ -62,6 +62,7 @@ Or download the signed and notarized DMG from [Releases](https://github.com/tddw
 | Runcrate | Credit balance in dollars | [docs](docs/providers/runcrate/README.md) |
 | MartLLM | Prepaid balance in dollars, less what running requests hold | [docs](docs/providers/uberllm/README.md) |
 | Muse Code | Session and weekly subscription allowances through the Muse CLI | [docs](docs/providers/meta-muse/README.md) |
+| Impact Relay | Balance in dollars, less what running requests hold | [docs](docs/providers/impact-relay/README.md) |
 | Your own | Anything a script can print, via `~/.claudebar/extensions/` | [docs](docs/features/providers/extensions/README.md) |
 
 ## What It Covers
