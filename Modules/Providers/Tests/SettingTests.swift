@@ -136,7 +136,7 @@ struct FakePaths: PathChecking {
                     homeDirectory: URL(fileURLWithPath: "/Users/me"), now: { Date() })
             }, paths: Paths())
     }
-    @Test(arguments: [("gemini", "home", "~"), ("kiro", "home", "~"), ("grok", "directory", "~/.grok"), ("kimi", "home", "~/.kimi")])
+    @Test(arguments: [("gemini", "home", "~"), ("kiro", "home", "~"), ("grok", "directory", "~/.grok"), ("kimi", "home", "~/.kimi-code")])
     func `should reject an added login that reuses the default folder`(_ entry: (String, String, String)) throws {
         let account = try provider(entry.0)
         #expect(throws: UsageError.self) { try account.accounts.add(filling: [entry.1: entry.2]) }
@@ -164,7 +164,7 @@ struct FakePaths: PathChecking {
         let owner = try provider("kimi")
         try owner.configuration.set("home", to: "/Users/me/other")
         let added = try owner.accounts.add(filling: [:])
-        #expect(added.values["home"] == "/Users/me/.kimi")
+        #expect(added.values["home"] == "/Users/me/.kimi-code")
     }
     @Test func `should reject a blank default that duplicates another login folder`() throws {
         let owner = try provider("kimi")

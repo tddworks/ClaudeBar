@@ -21,13 +21,15 @@ Shows your Kimi Code plan quota and 5-hour limit, with reset times. The CLI name
 
 There is no fallback between modes: the one you pick is the only one that runs.
 
+CLI mode uses `KIMI_CODE_HOME` or `~/.kimi-code` by default. If you use the archived Python `kimi-cli`, choose its `~/.kimi` folder under **Signed-in Kimi Folder**. An explicitly saved folder is left unchanged.
+
 ## Region (API)
 
 Kimi runs two separate platforms: **kimi.com** (China) and **kimi.ai** (international). Accounts, cookies and quotas are not shared between them. In Kimi's settings, pick the **Region** your account is signed in to — the API then talks to that platform's billing API, reads that platform's `kimi-auth` cookie, and the console link points there. The default is China (kimi.com).
 
 ## More than one account
 
-**Accounts → Add Account** asks for what the active data source needs: on the API, a `kimi-auth` session token (copy it from your browser's cookies for kimi.com or kimi.ai) and its region; on the CLI, a separate folder you signed in to with `KIMI_SHARE_DIR=<folder> kimi` and `/login`. An account added for one data source isn't checked while the other is active.
+**Accounts → Add Account** asks for what the active data source needs: on the API, a `kimi-auth` session token (copy it from your browser's cookies for kimi.com or kimi.ai) and its region; on the CLI, a separate folder you signed in to with `KIMI_CODE_HOME=<folder> kimi` and `/login` (use `KIMI_SHARE_DIR` instead for the archived Python CLI). An account added for one data source isn't checked while the other is active.
 
 ## Permissions
 
@@ -39,7 +41,7 @@ Kimi runs two separate platforms: **kimi.com** (China) and **kimi.ai** (internat
 - **The API with no cookie shows nothing, not an error.** If ClaudeBar can't find a `kimi-auth` cookie for the selected region (or Full Disk Access is missing), Kimi is skipped silently. Sign in to kimi.com (or kimi.ai, if that's your region) in your browser, grant Full Disk Access, or switch to CLI mode.
 - **`KIMI_AUTH_TOKEN` must be in ClaudeBar's own environment.** It's read from the app process, so a variable exported only in `~/.zshrc` isn't seen when ClaudeBar starts from Finder or at login.
 - **"Run `kimi` and sign in with /login"** means the CLI answered `/usage` with "Authorization failed". Sign in again in a terminal.
-- **"No quota data found in Kimi CLI output"** means `/usage` didn't print a quota line within 15 seconds. Run `kimi` in a terminal and check that you're signed in and `/usage` works there. The `/usage` layout changed twice since the probe shipped (kimi CLI 0.36, then 2.x); current ClaudeBar reads all three layouts, and runs the CLI in its own folder so the one-time "Trust this folder?" prompt can't eat the typed `/usage` — update ClaudeBar if you're on an older version.
+- **"No quota data found in Kimi CLI output"** means `/usage` didn't print a quota line within 15 seconds. Run `kimi` in a terminal and check that you're signed in and `/usage` works there. The `/usage` layout changed twice since the probe shipped (kimi CLI 0.36, then 2.x); current ClaudeBar reads all three layouts, and runs the CLI in its own folder so the one-time "Trust this folder?" or "Trust this project?" prompt can't eat the typed `/usage` — update ClaudeBar if you're on an older version.
 - **A newly installed CLI can take up to two minutes to be noticed**, because ClaudeBar caches a "not found" result for that long.
 - **"Key needed" on the API** means the platform rejected the cookie (HTTP 401/403). Sign in to the matching platform again in your browser (kimi.com or kimi.ai, per your Region setting).
 - **An added login needs a folder of its own.** The default login's folder and another listed login's are refused, `~` included. A path you type with `~` is saved as the full folder, because the CLI can't expand it.

@@ -7,7 +7,7 @@ Contributor notes for Kimi's two data sources. User-facing setup is in [README.m
 Kimi is `Modules/Providers/Resources/Providers/kimi.json` with `kimi-cli.js` and `kimi-api.js`, run by the generic [engine](../../architecture/ENGINE_DESIGN.md); no Swift names it. Ported from #393.
 
 - **Region is one choice setting** whose options carry `site` and `domain`: the URL, `Origin`, `Referer`, cookie domains and dashboard are `{{setting.region.site}}` / `{{setting.region.domain}}`. Saved where the old card kept it (`kimi.region`); the old Probe Mode is the data source (`kimi.probeMode`).
-- **CLI.** A `cli` (terminal) fetch with `inputDelay: 1.5`, the `💫` / `context:` auto-responses, the trust-folder Enter and the ready markers below. Checked live with Kimi Code CLI 1.x: the screen settles, `/usage` is typed, and a signed-out CLI's "Authorization failed" now asks for `/login` instead of "No quota data found".
+- **CLI.** A `cli` (terminal) fetch with `inputDelay: 1.5`, the `💫` / `context:` auto-responses, Enter on both the old folder-trust and current project-trust prompts, and the ready markers below. Kimi Code CLI 2.9.0 was checked live through `/usage`; a signed-out CLI's "Authorization failed" asks for `/login` instead of "No quota data found".
 - **API.** `KIMI_AUTH_TOKEN`, then the `kimi-auth` cookie (`browserCookies`, suffix-matched on the region's domain). `{{system.timeZone}}` fills `r-timezone`. 401/403 are *Key needed*.
 - **Left and Window laws.** A limit of 0, or neither `used` nor `remaining`, is no quota rather than 100%. The rate limit's window is its own `window.duration` × `timeUnit`. The plan quota is weekly only for the three weekly plans (by limit); any other plan is "Plan" with no window, where the probe called every plan weekly. The CLI's "Monthly limit" is the month ending on its reset.
 - **Accounts.** `token` is `"for": ["api"]`, `home` is `"for": ["cli"]`; *Add Account* asks for the active source's one plus Region. A CLI login runs `kimi` under `accounts.cli`: `KIMI_SHARE_DIR`/`KIMI_CODE_HOME` set to its folder and `KIMI_AUTH_TOKEN`/`KIMI_API_KEY`/`KIMI_BASE_URL` unset; a folder that is gone fails closed. The API's lookup ends with the account's `token`, so an added login never reads the environment or the browser (#577).
@@ -15,6 +15,8 @@ Kimi is `Modules/Providers/Resources/Providers/kimi.json` with `kimi-cli.js` and
 ## CLI mode: interactive `kimi` + `/usage`
 
 ClaudeBar starts `kimi` with no arguments in a PTY (the TUI needs a terminal), waits for a "ready" marker, types `/usage`, and parses the captured output. Timeout: 15 s.
+
+The default login's folder is `${KIMI_CODE_HOME:-~/.kimi-code}`, the current Kimi Code data root. The archived Python CLI's `~/.kimi` remains available as an explicitly chosen folder; an existing saved folder is unchanged.
 
 ### Ready markers
 
@@ -74,11 +76,12 @@ Parsing rules, line by line:
 
 The probe runs the CLI in a dedicated directory
 (`~/Library/Application Support/ClaudeBar/Probe`, same one the Claude probe
-uses). Inheriting the app's cwd is not safe: the CLI shows a one-time
-**"Trust this folder?"** prompt per folder (project MCP trust), the typed
-`/usage` lands in that prompt instead of the input box, and the probe reports
-"No quota data found" on every run. An auto-response presses Enter on the
-prompt, the choice is remembered per folder, and it never appears again.
+uses). Inheriting the app's cwd is not safe: the CLI shows a one-time trust
+prompt per folder (project MCP trust), the typed `/usage` lands in that prompt
+instead of the input box, and the probe reports "No quota data found" on every
+run. Older CLIs ask **"Trust this folder?"**; Kimi Code 2.9.0 asks **"Trust
+this project?"** (#750). An auto-response for either wording presses Enter,
+the choice is remembered per folder, and it never appears again.
 
 The probe types `/usage` twice, on purpose:
 
