@@ -47,15 +47,15 @@ struct ShellTests {
     // MARK: - Command Generation Tests
 
     @Test
-    func `should ask a POSIX login shell where a CLI lives with which`() {
+    func `should ask a POSIX login shell for a path only, not a function body`() {
         let args = Shell.posix.whichArguments(for: "claude")
-        #expect(args == ["-l", "-c", "which claude"])
+        #expect(args == ["-l", "-c", #"if [ -n "${ZSH_VERSION-}" ]; then whence -p claude; elif [ -n "${BASH_VERSION-}" ]; then type -P claude; else command -v claude; fi"#])
     }
 
     @Test
-    func `should ask fish where a CLI lives with which`() {
+    func `should ask fish for a path only with command -v`() {
         let args = Shell.fish.whichArguments(for: "codex")
-        #expect(args == ["-l", "-c", "which codex"])
+        #expect(args == ["-l", "-c", "command -v codex"])
     }
 
     @Test
@@ -67,7 +67,7 @@ struct ShellTests {
     @Test
     func `should look up a CLI whose name has dots and hyphens`() {
         let args = Shell.posix.whichArguments(for: "my-tool.sh")
-        #expect(args == ["-l", "-c", "which my-tool.sh"])
+        #expect(args == ["-l", "-c", #"if [ -n "${ZSH_VERSION-}" ]; then whence -p my-tool.sh; elif [ -n "${BASH_VERSION-}" ]; then type -P my-tool.sh; else command -v my-tool.sh; fi"#])
     }
 
     @Test
@@ -170,6 +170,48 @@ struct ShellTests {
         #expect(Shell.nushell.parseWhichOutput("─┴─") == nil)
         #expect(Shell.nushell.parseWhichOutput("┌──┐") == nil)
         #expect(Shell.nushell.parseWhichOutput("└──┘") == nil)
+    }
+
+    @Test
+    func `should find no CLI when a POSIX shell prints a function body`() {
+        let output = """
+            codex () {
+            \tif [ "${OPENAI_BASE_URL-}" = http://127.0.0.1:6767/v1 ] && ! __headroom_up
+            \tthen
+            \t\tcommand env -u OPENAI_BASE_URL codex "$@"
+            \telse
+            \t\tcommand codex "$@"
+            \tfi
+            }
+            """
+        #expect(Shell.posix.parseWhichOutput(output) == nil)
+        #expect(Shell.fish.parseWhichOutput(output) == nil)
+        #expect(Shell.nushell.parseWhichOutput(output) == nil)
+    }
+
+    @Test
+    func `should find no CLI in a fragment of a function body`() {
+        // The #752 log: Process tried to launch this text as the executable.
+        let fragment = """
+            null)" ]
+            \tthen
+            \t\tlocal sid
+            \t\tsid=$(command cat "$m")
+            """
+        #expect(Shell.posix.parseWhichOutput(fragment) == nil)
+    }
+
+    @Test
+    func `should find no CLI when a POSIX shell prints more than one line`() {
+        #expect(Shell.posix.parseWhichOutput("/usr/local/bin/claude\n/opt/homebrew/bin/claude\n") == nil)
+    }
+
+    @Test
+    func `should find no CLI when the answer is not an absolute path`() {
+        #expect(Shell.posix.parseWhichOutput("claude") == nil)
+        #expect(Shell.posix.parseWhichOutput("claude is /usr/local/bin/claude") == nil)
+        #expect(Shell.fish.parseWhichOutput("claude") == nil)
+        #expect(Shell.nushell.parseWhichOutput("claude") == nil)
     }
 
     @Test

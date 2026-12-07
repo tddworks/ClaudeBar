@@ -43,8 +43,20 @@ public enum Shell: Sendable, Equatable {
         }
 
         switch self {
-        case .posix, .fish:
-            return ["-l", "-c", "which \(safeTool)"]
+        case .posix:
+            // Path-only: `which` prints a function body when the name is a
+            // shell function (Headroom wraps claude and codex this way, #752).
+            // The lookup may run under /bin/zsh even when the person's shell
+            // is bash (#251), so the command picks whence/type at runtime.
+            // Still a login shell (`-l`), never interactive (`-i`).
+            return [
+                "-l", "-c",
+                "if [ -n \"${ZSH_VERSION-}\" ]; then whence -p \(safeTool); "
+                    + "elif [ -n \"${BASH_VERSION-}\" ]; then type -P \(safeTool); "
+                    + "else command -v \(safeTool); fi"
+            ]
+        case .fish:
+            return ["-l", "-c", "command -v \(safeTool)"]
         case .nushell:
             // ^which calls the external binary, avoiding Nushell's table-outputting built-in
             return ["-l", "-c", "^which \(safeTool)"]
@@ -67,17 +79,24 @@ public enum Shell: Sendable, Equatable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return nil }
 
-        switch self {
-        case .posix, .fish:
-            return cleaned
-        case .nushell:
+        if self == .nushell {
             // Reject table output that may have leaked through (check for box-drawing chars)
             let tableChars = CharacterSet(charactersIn: "│╭╮╯╰─┼┤├┬┴┌┐└┘")
             if cleaned.rangeOfCharacter(from: tableChars) != nil {
                 return nil
             }
-            return cleaned
         }
+
+        return Self.pathOnlyAnswer(cleaned)
+    }
+
+    /// A lookup must be a single absolute path. Login-shell `which` prints a
+    /// function body when the name is a shell function (Headroom wraps
+    /// `claude` and `codex` this way, #752).
+    private static func pathOnlyAnswer(_ cleaned: String) -> String? {
+        guard !cleaned.contains(where: \.isNewline) else { return nil }
+        guard cleaned.hasPrefix("/") else { return nil }
+        return cleaned
     }
 
     /// Strips ANSI escape sequences and OSC (Operating System Command) sequences

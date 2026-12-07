@@ -4,9 +4,10 @@ import Foundation
 
 /// Finds where CLI tools are installed on the system.
 ///
-/// Uses the user's login shell to run `which`, ensuring access to the full PATH
-/// from their shell configuration (.zshrc, .bashrc, config.nu, etc.). This supports
-/// tools installed via nix-darwin, Homebrew, npm, and other package managers.
+/// Uses the user's login shell for a path-only lookup, ensuring access to the
+/// full PATH from their shell configuration (.zshrc, .bashrc, config.nu, etc.).
+/// This supports tools installed via nix-darwin, Homebrew, npm, and other
+/// package managers, and ignores a shell function of the same name (#752).
 ///
 /// As a fallback (for sandboxed apps or limited launchd contexts), also checks
 /// common installation paths directly.
@@ -14,7 +15,7 @@ import Foundation
 /// The lookup is architecture-aware (issue #251): an Intel-only binary runs
 /// under Rosetta, and macOS then names ClaudeBar — the app that spawned it —
 /// in its "apps for Intel processors" warning. So the login shell that runs
-/// the `which` spawns is swapped for the always-universal /bin/zsh when the
+/// the lookup spawns is swapped for the always-universal /bin/zsh when the
 /// user's own shell has no native slice, a native copy of a tool beats an
 /// Intel-only one whenever one exists, and settling on an Intel-only binary
 /// is logged, never silent.
@@ -98,7 +99,7 @@ public struct BinaryLocator: Sendable {
 
     /// Finds a tool by name using the user's login shell.
     ///
-    /// First tries to run `which` through a login shell to access the user's full PATH.
+    /// First tries a path-only lookup through a login shell to access the user's full PATH.
     /// If that fails (common in menu bar apps), falls back to checking common paths directly.
     ///
     /// Results are cached: this is called by every provider on every refresh, and
@@ -140,7 +141,7 @@ public struct BinaryLocator: Sendable {
             return tool
         }
 
-        // First, try using the login shell's `which`
+        // First, try a path-only lookup in the login shell
         if let path = whichViaShell(tool) {
             return settled(tool: tool, shellAnswer: path, fallbackCandidates: candidates(in: commonPaths, tool: tool))
         }
@@ -245,7 +246,10 @@ public struct BinaryLocator: Sendable {
         let elapsed = CFAbsoluteTimeGetCurrent() - startTime
         AppLog.probes.debug("BinaryLocator.whichViaShell('\(tool)') took \(String(format: "%.3f", elapsed))s")
         guard let answer, answer.status == 0, let output = String(data: answer.output, encoding: .utf8) else { return nil }
-        return shell.parseWhichOutput(output)
+        guard let path = shell.parseWhichOutput(output),
+              FileManager.default.isExecutableFile(atPath: path)
+        else { return nil }
+        return path
     }
 
     /// What a login shell printed, and how it exited.
