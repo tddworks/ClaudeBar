@@ -49,7 +49,7 @@ struct ShellTests {
     @Test
     func `should ask a POSIX login shell for a path only, not a function body`() {
         let args = Shell.posix.whichArguments(for: "claude")
-        #expect(args == ["-l", "-c", #"if [ -n "${ZSH_VERSION-}" ]; then whence -p claude; elif [ -n "${BASH_VERSION-}" ]; then type -P claude; else command -v claude; fi"#])
+        #expect(args == ["-l", "-c", #"if [ -n "${ZSH_VERSION-}" ]; then whence -p claude; elif [ -n "${BASH_VERSION-}" ]; then type -P claude; else oldIFS=$IFS; IFS=:; found=; for d in $PATH; do [ -n "$d" ] && [ -x "$d/claude" ] || continue; found=$d/claude; break; done; IFS=$oldIFS; [ -n "$found" ] && printf '%s\n' "$found"; fi"#])
     }
 
     @Test
@@ -67,7 +67,7 @@ struct ShellTests {
     @Test
     func `should look up a CLI whose name has dots and hyphens`() {
         let args = Shell.posix.whichArguments(for: "my-tool.sh")
-        #expect(args == ["-l", "-c", #"if [ -n "${ZSH_VERSION-}" ]; then whence -p my-tool.sh; elif [ -n "${BASH_VERSION-}" ]; then type -P my-tool.sh; else command -v my-tool.sh; fi"#])
+        #expect(args == ["-l", "-c", #"if [ -n "${ZSH_VERSION-}" ]; then whence -p my-tool.sh; elif [ -n "${BASH_VERSION-}" ]; then type -P my-tool.sh; else oldIFS=$IFS; IFS=:; found=; for d in $PATH; do [ -n "$d" ] && [ -x "$d/my-tool.sh" ] || continue; found=$d/my-tool.sh; break; done; IFS=$oldIFS; [ -n "$found" ] && printf '%s\n' "$found"; fi"#])
     }
 
     @Test

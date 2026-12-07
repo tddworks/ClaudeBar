@@ -141,8 +141,10 @@ public struct BinaryLocator: Sendable {
             return tool
         }
 
-        // First, try a path-only lookup in the login shell
-        if let path = whichViaShell(tool) {
+        // First, try a path-only lookup in the login shell. A parsed answer
+        // that is not executable (gone, or never a real path) falls through
+        // to the common-path folders, like a failed lookup.
+        if let path = whichViaShell(tool), FileManager.default.isExecutableFile(atPath: path) {
             return settled(tool: tool, shellAnswer: path, fallbackCandidates: candidates(in: commonPaths, tool: tool))
         }
 
@@ -246,10 +248,7 @@ public struct BinaryLocator: Sendable {
         let elapsed = CFAbsoluteTimeGetCurrent() - startTime
         AppLog.probes.debug("BinaryLocator.whichViaShell('\(tool)') took \(String(format: "%.3f", elapsed))s")
         guard let answer, answer.status == 0, let output = String(data: answer.output, encoding: .utf8) else { return nil }
-        guard let path = shell.parseWhichOutput(output),
-              FileManager.default.isExecutableFile(atPath: path)
-        else { return nil }
-        return path
+        return shell.parseWhichOutput(output)
     }
 
     /// What a login shell printed, and how it exited.

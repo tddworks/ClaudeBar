@@ -48,12 +48,17 @@ public enum Shell: Sendable, Equatable {
             // shell function (Headroom wraps claude and codex this way, #752).
             // The lookup may run under /bin/zsh even when the person's shell
             // is bash (#251), so the command picks whence/type at runtime.
-            // Still a login shell (`-l`), never interactive (`-i`).
+            // Other POSIX shells walk PATH for an executable, because
+            // `command -v` would print a bare function name. Still a login
+            // shell (`-l`), never interactive (`-i`).
             return [
                 "-l", "-c",
                 "if [ -n \"${ZSH_VERSION-}\" ]; then whence -p \(safeTool); "
                     + "elif [ -n \"${BASH_VERSION-}\" ]; then type -P \(safeTool); "
-                    + "else command -v \(safeTool); fi"
+                    + "else oldIFS=$IFS; IFS=:; found=; for d in $PATH; do "
+                    + "[ -n \"$d\" ] && [ -x \"$d/\(safeTool)\" ] || continue; "
+                    + "found=$d/\(safeTool); break; done; "
+                    + "IFS=$oldIFS; [ -n \"$found\" ] && printf '%s\\n' \"$found\"; fi"
             ]
         case .fish:
             return ["-l", "-c", "command -v \(safeTool)"]
