@@ -15,7 +15,7 @@
   "order": 90,
   "settings": [
     { "id": "token", "label": "kimi-auth Session Token", "kind": "secret", "scope": "account", "for": ["api"] },
-    { "id": "home", "default": "${KIMI_SHARE_DIR:-~/.kimi}", "label": "Signed-in Kimi Folder", "scope": "account", "for": ["cli"], "kind": { "path": { "mustExist": true } } },
+    { "id": "home", "default": "${KIMI_CODE_HOME:-~/.kimi-code}", "label": "Signed-in Kimi Folder", "scope": "account", "for": ["cli"], "kind": { "path": { "mustExist": true } } },
     { "id": "region", "label": "Region", "scope": "account", "default": "china",
       "kind": { "choice": [
         { "id": "china", "label": "China (kimi.com)", "site": "www.kimi.com", "domain": "kimi.com" },
@@ -38,7 +38,8 @@
           "autoResponses": {
             "💫": "/usage\r",
             "context:": "/usage\r",
-            "Trust this folder": "\r"
+            "Trust this folder": "\r",
+            "Trust this project": "\r"
           },
           "readyWhen": ["% used", "% left", "No token usage", "rate limit", "Error", "login"]
         }

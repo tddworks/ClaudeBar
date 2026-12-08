@@ -81,6 +81,14 @@ struct KimiExecutionTests {
         #expect(call.autoResponses["context:"] == "/usage\r")
     }
 
+    @Test func `should answer both the old and current trust prompts before asking for usage`() async throws {
+        let seen = Seen()
+        _ = try await make(seen: seen).refreshPlain()
+        let call = try #require(seen.calls.first)
+        #expect(call.autoResponses["Trust this folder"] == "\r")
+        #expect(call.autoResponses["Trust this project"] == "\r")
+    }
+
     @Test func `should read usage from the web when the old card chose the API`() async throws {
         let seen = Seen()
         _ = try await make(mode: "api", cookies: ["kimi.com": "browser"], seen: seen).refreshPlain()

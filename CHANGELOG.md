@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Claude and Codex limit checks work when Headroom is installed**: a lookup treated Headroom's shell function as the CLI path, so the check failed to start. It now uses the real executable and ignores a function body. ([#752](https://github.com/tddworks/ClaudeBar/issues/752))
+- **Kimi quotas work with current Kimi Code**: ClaudeBar now finds the current CLI's default sign-in and answers its project-trust prompt instead of showing no data. ([#750](https://github.com/tddworks/ClaudeBar/issues/750))
 - **Settings can be found again after switching apps**: a click on another app hid the Settings window behind it, and ClaudeBar was in neither ⌘Tab nor the Dock. While Settings is open ClaudeBar now shows in both; closing Settings puts it back in the menu bar only. ([#747](https://github.com/tddworks/ClaudeBar/pull/747))
 
 ### Added
