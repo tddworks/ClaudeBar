@@ -189,6 +189,7 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
       <td align="center" valign="top" width="16.66%"><a href="https://github.com/al-global-tech"><img src="https://avatars.githubusercontent.com/u/155616440?v=4?s=80" width="80px;" alt="AL Global"/><br /><sub><b>AL Global</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=al-global-tech" title="Code">💻</a></td>
       <td align="center" valign="top" width="16.66%"><a href="https://github.com/mvanhorn"><img src="https://avatars.githubusercontent.com/u/455140?v=4?s=80" width="80px;" alt="Matt Van Horn"/><br /><sub><b>Matt Van Horn</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=mvanhorn" title="Code">💻</a></td>
       <td align="center" valign="top" width="16.66%"><a href="https://github.com/regimen9u"><img src="https://avatars.githubusercontent.com/u/337808995?v=4?s=80" width="80px;" alt="regimen9u"/><br /><sub><b>regimen9u</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=regimen9u" title="Code">💻</a></td>
+      <td align="center" valign="top" width="16.66%"><a href="http://rsgoshen.us/"><img src="https://avatars.githubusercontent.com/u/53133657?v=4?s=80" width="80px;" alt="Richard Goshen"/><br /><sub><b>Richard Goshen</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=rgoshen" title="Code">💻</a></td>
     </tr>
   </tbody>
   <tfoot>
