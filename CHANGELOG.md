@@ -7,10 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
----
-
-## [0.5.4] - 2026-12-08
-
 ### Fixed
 - **Claude and Codex limit checks work when Headroom is installed**: a lookup treated Headroom's shell function as the CLI path, so the check failed to start. It now uses the real executable and ignores a function body. ([#752](https://github.com/tddworks/ClaudeBar/issues/752))
 - **Kimi quotas work with current Kimi Code**: ClaudeBar now finds the current CLI's default sign-in and answers its project-trust prompt instead of showing no data. ([#750](https://github.com/tddworks/ClaudeBar/issues/750))
@@ -518,8 +514,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [0.4](docs/changelog/0.4.md) · [0.3](docs/changelog/0.3.md) · [0.2](docs/changelog/0.2.md) · [0.1](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.4...HEAD
-[0.5.4]: https://github.com/tddworks/ClaudeBar/compare/v0.5.33...v0.5.4
+[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.33...HEAD
 [0.5.33]: https://github.com/tddworks/ClaudeBar/compare/v0.5.32...v0.5.33
 [0.5.32]: https://github.com/tddworks/ClaudeBar/compare/v0.5.31...v0.5.32
 [0.5.31]: https://github.com/tddworks/ClaudeBar/compare/v0.5.30...v0.5.31
