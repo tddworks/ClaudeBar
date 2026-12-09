@@ -53,7 +53,7 @@ struct RecapHTMLReportTests {
         #expect(html.contains("$20.00"))
         #expect(html.contains("+100%"))
         #expect(html.contains("This week"))
-        #expect(html.contains("vs last week"))
+        #expect(html.contains("vs same point last week"))
         #expect(html.contains("spent"))
     }
 
@@ -232,6 +232,16 @@ struct RecapHTMLReportTests {
         #expect(html.contains("2 of 2"))
         #expect(html.contains("$10.00"))
         #expect(html.contains("$5.00"))
+    }
+
+    /// Each highlight's figure says how it moved and what it was before.
+    @Test func `should tell each figure's change and what it was before`() {
+        let recap = read(this: ["a": priced(day(monday, cost: 12), day(tuesday, cost: 8))],
+                         before: ["a": priced(day(monday, cost: 5))])
+        let html = report(recap).html
+
+        #expect(html.contains(#"<div class="k">Sessions</div><div class="v">4</div><div class="c flat">+100% <span class="was">was 2</span></div>"#))
+        #expect(html.contains(#"<div class="k">Per active day</div><div class="v">$10.00</div><div class="c warn">+100% <span class="was">was $5.00</span></div>"#))
     }
 
     @Test func `should tell the tokens by kind when the logs keep them`() {
