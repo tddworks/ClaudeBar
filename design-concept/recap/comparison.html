@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recap Comparison — Mockup</title>
+<style>
+:root{--paper:#F6F3FB;--ink:#1E1B2E;--muted:#6B6580;--faint:#9A93AE;--hair:#E4DEEF;--healthy:#2E9E62;--up:#E07B00;--down:#2E9E62;--track:#ECE6F5;--tile:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:32px 16px 64px;display:flex;flex-direction:column;gap:28px}
+h1{margin:0;font-size:30px;letter-spacing:-.02em}
+h2{margin:0 0 10px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.sub{margin:6px 0 0;color:var(--muted);max-width:820px}
+.row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+figure{margin:0;display:flex;flex-direction:column;gap:8px;max-width:100%}
+figcaption{font-size:12px;color:var(--muted);max-width:400px}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-right:6px;background:#DFF3E7;color:var(--healthy)}
+.tag.old{background:#F3E3E3;color:#B03A3A}
+
+.pop{width:min(400px,100%);background:linear-gradient(180deg,#FBF8FF,#F3EEFA);border:1px solid var(--hair);border-radius:16px;padding:14px;box-shadow:0 18px 36px rgba(30,27,46,.12)}
+.card{background:rgba(255,255,255,.75);border:1px solid var(--hair);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.head{display:flex;align-items:center;gap:6px}
+.head .t{font-size:8px;font-weight:500;letter-spacing:.03em;color:var(--muted);text-transform:uppercase}
+.chips{display:flex;gap:4px}
+.chip{font-size:9px;font-weight:500;color:var(--faint);border:1px solid var(--hair);border-radius:999px;padding:2px 8px;background:none;font-family:inherit}
+.chip.on{font-weight:700;color:var(--ink);background:var(--track);border-color:transparent}
+.lead{display:flex;align-items:baseline;gap:8px}
+.lead b{font:700 26px/1 "SF Pro Rounded",-apple-system,system-ui}
+.lead .cap{display:flex;flex-direction:column;font-size:9px;font-weight:500;color:var(--faint);line-height:1.3;min-width:0}
+.lead .cap span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.change{margin-left:auto;text-align:right;line-height:1.2}
+.change b{display:block;font-size:11px}
+.change span{font-size:7px;color:var(--faint);white-space:nowrap}
+.up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--muted)}
+.split{display:flex;flex-direction:column;gap:4px}
+.split .r{display:grid;grid-template-columns:6px minmax(0,1fr) auto 28px 34px;gap:6px;align-items:center;font-size:9px;font-variant-numeric:tabular-nums}
+.split i{width:6px;height:6px;border-radius:50%}
+.split .n{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.split .v{color:var(--faint)}
+.split .p{font-weight:600;text-align:right}
+.split .c{font-size:8px;font-weight:600;text-align:right}
+.hl{display:flex;flex-direction:column;gap:3px}
+.hl .r{display:flex;justify-content:space-between;gap:6px;font-size:9px}
+.hl .r span:first-child{font-size:8px;color:var(--faint)}
+.hl .r span:last-child{font-weight:600;color:var(--muted)}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;border-top:1px solid var(--hair);padding-top:8px}
+.fig{display:flex;flex-direction:column;min-width:0;font-variant-numeric:tabular-nums}
+.fig .k{font-size:7.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}
+.fig .v{font-size:10px;font-weight:600;color:var(--muted)}
+.fig .c{font-size:8px;font-weight:600}
+
+/* Report tiles */
+.report{width:min(760px,100%);background:var(--tile);border:1px solid var(--hair);border-radius:14px;padding:20px}
+.report .top{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+.report .top b{font-size:34px}
+.report .top .chg{font-size:14px;font-weight:700}
+.report .top .vs{font-size:12px;color:var(--faint)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{border:1px solid var(--hair);border-radius:10px;padding:10px 12px;font-variant-numeric:tabular-nums}
+.tile .k{font-size:11px;color:var(--faint)}
+.tile .v{font-size:16px;font-weight:600}
+.tile .c{font-size:11px;font-weight:600}
+.tile .c .was{color:var(--faint);font-weight:500}
+.note{font-size:12px;color:var(--muted);max-width:820px}
+
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#16141F;--ink:#ECE9F5;--muted:#A49DB8;--faint:#7D7794;--hair:#34304A;--track:#2C2840;--tile:#211E2E;--up:#F59E3A;--down:#4CC38A}
+  :root:not([data-theme="light"]) .pop{background:linear-gradient(180deg,#221F30,#1B1828)}
+  :root:not([data-theme="light"]) .card{background:rgba(255,255,255,.04)}
+  :root:not([data-theme="light"]) .tag{background:#1F3A2B}
+  :root:not([data-theme="light"]) .tag.old{background:#3A1F22;color:#F08A8A}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Recap — against the same point, every figure</h1>
+    <p class="sub">Wednesday, mid-week. Today <i>This week</i> (3 days) is read against all of last week (7 days), so it shows a fall every Wednesday. Proposed: an open range is read against <b>the same point before</b> (last Mon–Wed), and every figure carries its own change. Mock numbers only.</p>
+  </header>
+
+  <section>
+    <h2>(a) The card on a Wednesday</h2>
+    <div class="row">
+      <figure>
+        <div class="pop"><div class="card" id="before"></div></div>
+        <figcaption><span class="tag old">today</span>Mon–Wed against all of last week: <b>−54%</b>, though the person spent more than at this point last week. Only the total has a change.</figcaption>
+      </figure>
+      <figure>
+        <div class="pop"><div class="card" id="after"></div></div>
+        <figcaption><span class="tag">proposed</span>Against last Mon–Wed: <b>+8%</b>, <i>vs same point last week</i>. Each provider row and each figure has its change. Spending more is orange, a higher cache hit rate is green, activity is neutral. The signed text is always there, so colour is never the only signal. The hit rate moves in <b>points</b>.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>(b) A closed range</h2>
+    <div class="row">
+      <figure>
+        <div class="pop"><div class="card" id="last"></div></div>
+        <figcaption><span class="tag">Last week</span>Whole against whole, as today: <i>vs the week before</i>. A provider that used nothing before has no change (—), not +∞.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>(c) The report's highlights</h2>
+    <div class="report" id="report"></div>
+    <p class="note">Each tile adds its change and what it was before. Top model and biggest day are a name and a date, so they have no change. The provider, model and project rows already show a change; with this proposal it is against the same point before too.</p>
+  </section>
+</div>
+
+<script>
+const hues = ['#8E5BD6', '#2E9E62', '#3B82F6'];
+const chips = (on) => '<div class="chips">' + ['This week', 'Last week', 'This month', 'Last month']
+  .map((n) => `<button class="chip${n === on ? ' on' : ''}" disabled>${n}</button>`).join('') + '</div>';
+const head = '<div class="head"><span class="t">&#128197; Recap</span></div>';
+// kind: 'spend' (up = warning), 'rate' (up = healthy), 'neutral'
+function cls(text, kind) {
+  if (!text || text === '—') return 'flat';
+  const up = text.startsWith('+');
+  if (kind === 'neutral') return 'flat';
+  if (kind === 'rate') return up ? 'down' : 'up';
+  return up ? 'up' : 'down';
+}
+function card(w, opts) {
+  const lead = `<div class="lead"><b>${w.total}</b><span class="cap"><span>spent</span><span>${opts.figs ? w.also.split(' · ')[0] : w.also}</span></span>
+    <span class="change"><b class="${cls(w.change, 'spend')}">${w.change}</b><span>${w.vs}</span></span></div>`;
+  const split = '<div class="split">' + w.parts.map((p, i) =>
+    `<div class="r"><i style="background:${hues[i]}"></i><span class="n">${p[0]}</span><span class="v">${p[1]}</span><span class="p">${p[2]}</span>` +
+    (opts.rowChange ? `<span class="c ${cls(p[3], 'spend')}">${p[3]}</span>` : '<span></span>') + '</div>').join('') + '</div>';
+  const hl = `<div class="hl"><div class="r"><span>Top model</span><span>opus-4-6</span></div><div class="r"><span>Biggest day</span><span>${w.day}</span></div>` +
+    (opts.figs ? '' : `<div class="r"><span>Cache saved</span><span>${w.figs[5][1]}</span></div>`) + '</div>';
+  const figs = opts.figs ? '<div class="figs">' + w.figs.map((f) =>
+    `<div class="fig"><span class="k">${f[0]}</span><span class="v">${f[1]}</span><span class="c ${cls(f[2], f[3])}">${f[2]}</span></div>`).join('') + '</div>' : '';
+  return head + chips(opts.chip) + lead + split + hl + figs;
+}
+const wed = {
+  total: '$58.40', also: '7.6M tokens · 8h 50m · 26 sessions', change: '+8%', vs: 'vs same point last week', day: 'Tuesday, Oct 20',
+  parts: [['Claude', '$39.10', '67%', '+14%'], ['Codex', '$15.80', '27%', '−6%'], ['Mistral', '$3.50', '6%', '—']],
+  figs: [['Sessions', '26', '+13%', 'neutral'], ['Worked', '8h 50m', '+6%', 'neutral'], ['Active days', '3 of 7', '±0', 'neutral'], ['Per active day', '$19.47', '+8%', 'spend'],
+         ['Per session', '$2.25', '−4%', 'spend'], ['Cache saved', '$17.20', '+11%', 'neutral'], ['Cache hit rate', '64%', '+4 pts', 'rate']],
+};
+const today = Object.assign({}, wed, { change: '−54%', vs: 'vs last week' });
+const last = {
+  total: '$127.30', also: '16.1M tokens · 19h 5m · 58 sessions', change: '−4%', vs: 'vs the week before', day: 'Thursday, Oct 15',
+  parts: [['Claude', '$88.00', '69%', '+2%'], ['Codex', '$39.30', '31%', '−15%']],
+  figs: [['Sessions', '58', '+7%', 'neutral'], ['Worked', '19h 5m', '+4%', 'neutral'], ['Active days', '6 of 7', '−14%', 'neutral'], ['Per active day', '$21.22', '+12%', 'spend'],
+         ['Per session', '$2.19', '−10%', 'spend'], ['Cache saved', '$37.20', '+3%', 'neutral'], ['Cache hit rate', '60%', '−2 pts', 'rate']],
+};
+document.getElementById('before').innerHTML = card(today, { chip: 'This week', rowChange: false, figs: false });
+document.getElementById('after').innerHTML = card(wed, { chip: 'This week', rowChange: true, figs: true });
+document.getElementById('last').innerHTML = card(last, { chip: 'Last week', rowChange: true, figs: true });
+
+const tiles = [['Top model', 'opus-4-6'], ['Biggest day', 'Tuesday, October 20'],
+  ['Active days', '3 of 7', '±0', 'was 3', 'neutral'], ['Per active day', '$19.47', '+8%', 'was $18.02', 'spend'],
+  ['Per session', '$2.25', '−4%', 'was $2.34', 'spend'], ['Sessions', '26', '+13%', 'was 23', 'neutral'],
+  ['Time worked', '8h 50m', '+6%', 'was 8h 20m', 'neutral'], ['Cache saved', '$17.20', '+11%', 'was $15.50', 'neutral'],
+  ['Cache hit rate', '64%', '+4 pts', 'was 60%', 'rate']];
+document.getElementById('report').innerHTML =
+  `<div class="top"><b>$58.40</b><span class="chg up">+8%</span><span class="vs">vs same point last week (Oct 12 – Oct 14)</span></div>` +
+  '<div class="tiles">' + tiles.map((t) => `<div class="tile"><div class="k">${t[0]}</div><div class="v">${t[1]}</div>` +
+    (t[2] ? `<div class="c ${cls(t[2], t[4])}">${t[2]} <span class="was">${t[3]}</span></div>` : '') + '</div>').join('') + '</div>';
+</script>
+</body>
+</html>
