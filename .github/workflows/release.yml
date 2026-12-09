@@ -23,6 +23,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
   pages: write
   id-token: write
 
@@ -500,6 +501,22 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: docs
+
+      # deploy-pages looks the artifact up by name, and GitHub can take a moment
+      # to list one just uploaded: v0.5.35's deploy found 0 of them 0.4 s after
+      # the upload finished, and its feed never went live (run 48258205117).
+      # To recover such a release, run deploy-pages.yml with appcast_from_run.
+      - name: Wait until the Pages artifact is listed
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_appcast) || github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for attempt in $(seq 1 12); do
+            n=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?name=github-pages" --jq '.total_count' || echo 0)
+            [ "$n" -gt 0 ] && { echo "github-pages artifact listed"; exit 0; }
+            echo "github-pages artifact not listed yet (attempt $attempt)"; sleep 5
+          done
+          echo "::warning::github-pages artifact still not listed after 60 s; deploying anyway"
 
       - name: Deploy to GitHub Pages
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_appcast) || github.event_name == 'push' }}

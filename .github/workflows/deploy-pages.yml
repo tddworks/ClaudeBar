@@ -12,6 +12,11 @@ name: Deploy Pages
 # reads 0.2.2). Publishing it would point every user's Sparkle updater at an old
 # version, so this workflow replaces it with whatever is currently live before
 # deploying, and refuses to deploy if that fetch fails.
+#
+# Recovering a release whose own Pages deploy failed: run this workflow with
+# `appcast_from_run` set to that release run's id. The appcast is then taken
+# from the run's `github-pages` artifact instead of the live site, and refused
+# if it is older than what is live.
 
 on:
   push:
@@ -20,9 +25,16 @@ on:
       - 'docs/**'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
+    inputs:
+      appcast_from_run:
+        description: 'Publish the appcast from this release run id (its github-pages artifact), instead of the live one'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -41,6 +53,9 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Preserve the live appcast
+        env:
+          FROM_RUN: ${{ inputs.appcast_from_run }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           LIVE="https://tddworks.github.io/ClaudeBar/appcast.xml"
 
@@ -59,6 +74,28 @@ jobs:
           LIVE_VERSION=$(grep -o '<sparkle:shortVersionString>[^<]*' /tmp/appcast.xml | head -1 | cut -d'>' -f2)
           echo "repo appcast: ${REPO_VERSION:-unknown} → publishing live appcast: ${LIVE_VERSION:-unknown}"
 
+          if [ -n "$FROM_RUN" ]; then
+            rm -rf /tmp/release-pages && mkdir -p /tmp/release-pages
+            if ! gh run download "$FROM_RUN" -R "$GITHUB_REPOSITORY" -n github-pages -D /tmp/release-pages; then
+              echo "::error::Could not download the github-pages artifact of run $FROM_RUN."
+              exit 1
+            fi
+            tar -xf /tmp/release-pages/artifact.tar -C /tmp/release-pages ./appcast.xml 2>/dev/null \
+              || tar -xf /tmp/release-pages/artifact.tar -C /tmp/release-pages appcast.xml
+            if ! grep -q '<rss' /tmp/release-pages/appcast.xml; then
+              echo "::error::Run $FROM_RUN's appcast is not valid RSS. Refusing to deploy."
+              exit 1
+            fi
+            RUN_VERSION=$(grep -o '<sparkle:shortVersionString>[^<]*' /tmp/release-pages/appcast.xml | head -1 | cut -d'>' -f2)
+            NEWEST=$(printf '%s\n%s\n' "$LIVE_VERSION" "$RUN_VERSION" | sort -V | tail -1)
+            if [ -z "$RUN_VERSION" ] || [ "$NEWEST" != "$RUN_VERSION" ]; then
+              echo "::error::Run $FROM_RUN's appcast (${RUN_VERSION:-unknown}) is older than the live one (${LIVE_VERSION:-unknown}). Refusing to roll back."
+              exit 1
+            fi
+            echo "publishing run $FROM_RUN's appcast: $RUN_VERSION (live was ${LIVE_VERSION:-unknown})"
+            cp /tmp/release-pages/appcast.xml /tmp/appcast.xml
+          fi
+
           cp /tmp/appcast.xml docs/appcast.xml
 
       - uses: actions/configure-pages@v6
@@ -66,6 +103,20 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
+
+      # deploy-pages looks the artifact up by name, and GitHub can take a moment
+      # to list one just uploaded (release run 48258205117 found 0 of them 0.4 s
+      # after the upload finished).
+      - name: Wait until the Pages artifact is listed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 12); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq '.total_count' || echo 0)
+            [ "$n" -gt 0 ] && { echo "github-pages artifact listed"; exit 0; }
+            echo "github-pages artifact not listed yet (attempt $attempt)"; sleep 5
+          done
+          echo "::warning::github-pages artifact still not listed after 60 s; deploying anyway"
 
       - id: deployment
         uses: actions/deploy-pages@v5
