@@ -40,6 +40,26 @@ struct RecapFigureWordsTests {
         #expect(Recap.Figure.shown.allSatisfy { $0.value(of: empty, in: .cost, days: 7) == nil })
     }
 
+    /// A fall to no cache reads at all is 0%, never left out — only a range
+    /// that asked for no input has no rate.
+    @Test func `should say a cache hit rate of nothing as 0%`() {
+        let date = Date(timeIntervalSince1970: 1_760_000_000)
+        let fresh = Days([DailyUsageStat(date: date, totalCost: 2, totalTokens: 10, workingTime: 0, sessionCount: 1,
+                                         inputTokens: 10)], knowsCost: true)
+
+        #expect(Recap.Figure.cacheHitRate.value(of: Recap.Figures(of: fresh, in: .cost), in: .cost, days: 7) == "0%")
+    }
+
+    /// The range before can run a different number of days — a cut week, a
+    /// shorter month — so its active days are a count alone.
+    @Test func `should say the active days alone when the range's length is not given`() {
+        let date = Date(timeIntervalSince1970: 1_760_000_000)
+        let days = Days([DailyUsageStat(date: date, totalCost: 2, totalTokens: 10, workingTime: 0, sessionCount: 1)],
+                        knowsCost: true)
+
+        #expect(Recap.Figure.activeDays.value(of: Recap.Figures(of: days, in: .cost), in: .cost, days: nil) == "1")
+    }
+
     @Test func `should say the active days out of the days the range runs`() {
         let date = Date(timeIntervalSince1970: 1_760_000_000)
         let days = Days([DailyUsageStat(date: date, totalCost: 2, totalTokens: 10, workingTime: 0, sessionCount: 1)],

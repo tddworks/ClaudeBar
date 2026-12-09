@@ -38,17 +38,19 @@ extension Recap.Figure {
 
     /// The figure of `figures` in words, in the recap's unit — nil when the
     /// range doesn't have it. `days` is how many days the range runs, for
-    /// *3 of 7*.
-    func value(of figures: Recap.Figures, in unit: Days.Unit, days: Int) -> String? {
+    /// *3 of 7*; without it the active days are a count alone, as the range
+    /// before is written.
+    func value(of figures: Recap.Figures, in unit: Days.Unit, days: Int?) -> String? {
         switch self {
         case .total: UsageFormat.value(figures.total, in: unit)
         case .sessions: figures.sessions > 0 ? "\(figures.sessions)" : nil
         case .workingTime: figures.workingTime > 0 ? UsageFormat.duration(figures.workingTime) : nil
-        case .activeDays: figures.activeDays > 0 ? "\(figures.activeDays) of \(days)" : nil
+        case .activeDays: figures.activeDays > 0 ? days.map { "\(figures.activeDays) of \($0)" } ?? "\(figures.activeDays)" : nil
         case .dailyAverage: figures.dailyAverage.map { UsageFormat.value($0, in: unit) }
         case .perSession: figures.perSession.map { UsageFormat.value($0, in: unit) }
         case .cacheSavings: figures.cacheSavings > 0 ? UsageFormat.money(figures.cacheSavings) : nil
-        case .cacheHitRate: figures.cacheHitRate.flatMap { $0 > 0 ? UsageFormat.share($0) : nil }
+        // A known 0% is said; only a range that asked for no input has no rate.
+        case .cacheHitRate: figures.cacheHitRate.map(UsageFormat.share)
         }
     }
 

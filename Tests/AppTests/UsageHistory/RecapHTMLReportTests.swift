@@ -242,6 +242,8 @@ struct RecapHTMLReportTests {
 
         #expect(html.contains(#"<div class="k">Sessions</div><div class="v">4</div><div class="c flat">+100% <span class="was">was 2</span></div>"#))
         #expect(html.contains(#"<div class="k">Per active day</div><div class="v">$10.00</div><div class="c warn">+100% <span class="was">was $5.00</span></div>"#))
+        // The range before may run fewer days: its active days are a count alone.
+        #expect(html.contains(#"<div class="k">Active days</div><div class="v">2 of 2</div><div class="c flat">+100% <span class="was">was 1</span></div>"#))
     }
 
     @Test func `should tell the tokens by kind when the logs keep them`() {

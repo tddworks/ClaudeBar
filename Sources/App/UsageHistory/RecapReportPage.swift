@@ -230,7 +230,7 @@ struct RecapReportPage: Encodable {
             let change = recap.change(of: figure)
             tiles.append(Fact(k: figure.title, v: value, c: change.map { Self.change($0, of: figure) },
                               was: change == nil ? nil
-                                  : figure.value(of: recap.figuresBefore, in: recap.unit, days: days).map { "was \($0)" }))
+                                  : figure.value(of: recap.figuresBefore, in: recap.unit, days: nil).map { "was \($0)" }))
         }
         return tiles
     }
