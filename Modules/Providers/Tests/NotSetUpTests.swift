@@ -48,7 +48,7 @@ struct NotSetUpTests {
         given(claude.cli).locate(.any).willReturn("/usr/local/bin/claude")
         given(claude.cli).execute(binary: .any, args: .any, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
             .willThrow(UsageError.executionFailed("claude is not running"))
-        let provider = try claude.provider()
+        let provider = try claude.provider(settings: InMemoryProviderSettings(dataSourceKinds: ["claude": "cli"]))
 
         _ = try? await provider.refreshPlain()
 

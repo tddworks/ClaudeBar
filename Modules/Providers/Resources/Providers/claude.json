@@ -26,7 +26,7 @@
   "enabledByDefault": true,
   "order": 10,
   "guestPasses": { "plans": ["claudeMax", "ULTRA"] },
-  "defaultDataSource": "cli",
+  "defaultDataSource": "api",
   "dataSources": [
     {
       "kind": "cli",
@@ -76,6 +76,9 @@
             ]
           }
         }
+      },
+      "cache": {
+        "ttl": 900
       },
       "mapping": {
         "script": {
@@ -137,6 +140,9 @@
             ]
           }
         }
+      },
+      "cache": {
+        "ttl": 900
       },
       "mapping": {
         "script": {
