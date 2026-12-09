@@ -29,8 +29,25 @@ public enum RecapRange: CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// The range it is read against: the period before the one it names.
+    /// Whether it holds today and is still running: this week, this month.
+    public var isOpen: Bool {
+        switch self {
+        case .this: true
+        case .last: false
+        }
+    }
+
+    /// The range it is read against. A closed range is read against the whole
+    /// period before it; an open one against **the same point before** — the
+    /// period before, cut to as many days as this one has run through `now`,
+    /// never past that period's own end — so a Monday is never read against
+    /// a whole week (recap design §1a).
     public func rangeBefore(containing now: Date, calendar: Calendar) -> DateRange {
-        period.before(range(containing: now, calendar: calendar), calendar: calendar)
+        let range = range(containing: now, calendar: calendar)
+        let whole = period.before(range, calendar: calendar)
+        guard isOpen else { return whole }
+        let run = calendar.dateComponents([.day], from: range.first, to: calendar.startOfDay(for: now)).day ?? 0
+        guard let last = calendar.date(byAdding: .day, value: max(run, 0), to: whole.first) else { return whole }
+        return DateRange(first: whole.first, last: min(last, whole.last), calendar: calendar)
     }
 }

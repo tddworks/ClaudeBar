@@ -27,6 +27,63 @@ public struct Recap: Sendable, Equatable {
         }
     }
 
+    /// One amount a recap says of a range — never a name or a date, which
+    /// have no change (recap design §1a).
+    public enum Figure: Sendable, CaseIterable {
+        case total, sessions, workingTime, activeDays, dailyAverage, perSession, cacheSavings, cacheHitRate
+    }
+
+    /// How a figure moved against its own value before: an amount as a
+    /// fraction of what it was (0.2 is 20% more), a rate in points of
+    /// itself (0.04 is four points up — never a percent of a percent).
+    public enum Change: Sendable, Equatable {
+        case relative(Double)
+        case points(Double)
+    }
+
+    /// The amounts a range says, read once from its days in one unit.
+    public struct Figures: Sendable, Equatable {
+        /// The range's total in the unit.
+        public let total: Double
+        public let sessions: Int
+        public let workingTime: TimeInterval
+        /// The days that held anything.
+        public let activeDays: Int
+        /// What caching saved, in dollars whatever the unit.
+        public let cacheSavings: Decimal
+        /// Cache reads over all the input asked — nil when none was asked.
+        public let cacheHitRate: Double?
+
+        public init(of days: Days, in unit: Days.Unit) {
+            total = days.total(in: unit)
+            sessions = days.sessions
+            workingTime = days.workingTime
+            activeDays = days.activeDays
+            cacheSavings = days.cacheSavings
+            cacheHitRate = days.cacheHitRate
+        }
+
+        /// The total over the days that held anything — nil when none did.
+        public var dailyAverage: Double? { activeDays > 0 ? total / Double(activeDays) : nil }
+
+        /// The total over the sessions — nil when the logs count none.
+        public var perSession: Double? { sessions > 0 ? total / Double(sessions) : nil }
+
+        /// A figure as a number — nil when the range doesn't have it.
+        public func value(of figure: Figure) -> Double? {
+            switch figure {
+            case .total: total
+            case .sessions: Double(sessions)
+            case .workingTime: workingTime
+            case .activeDays: Double(activeDays)
+            case .dailyAverage: dailyAverage
+            case .perSession: perSession
+            case .cacheSavings: NSDecimalNumber(decimal: cacheSavings).doubleValue
+            case .cacheHitRate: cacheHitRate
+            }
+        }
+    }
+
     /// The days the recap sums — the range it was read for, which its header
     /// writes and a sender checks it against.
     public let range: DateRange
@@ -80,6 +137,11 @@ public struct Recap: Sendable, Equatable {
     public let units: [Days.Unit]
     /// The days of the range that held anything.
     public let activeDays: Int
+    /// The range's amounts, in the recap's unit.
+    public let figures: Figures
+    /// The range before's amounts, in the same unit — what every figure's
+    /// change is against.
+    public let figuresBefore: Figures
 
     /// Each provider's days in the range and in the one before, as read.
     private let this: [String: Days]
@@ -131,6 +193,8 @@ public struct Recap: Sendable, Equatable {
         isEmpty = week.isEmpty
         activeDays = week.activeDays
         hours = HourActivity(of: week, in: unit)
+        figures = Figures(of: week, in: unit)
+        figuresBefore = Figures(of: wholeBefore, in: unit)
         units = [own] + Days.Unit.allCases.filter { $0 != own && $0 != .cost && week.total(in: $0) > 0 }
     }
 
@@ -173,10 +237,19 @@ public struct Recap: Sendable, Equatable {
     }
 
     /// The total over the days that held anything — nil when none did.
-    public var dailyAverage: Double? { activeDays > 0 ? total / Double(activeDays) : nil }
+    public var dailyAverage: Double? { figures.dailyAverage }
 
     /// The total over the sessions — nil when the logs count none.
-    public var perSession: Double? { sessions > 0 ? total / Double(sessions) : nil }
+    public var perSession: Double? { figures.perSession }
+
+    /// A figure's change against the range before: a rate in points, every
+    /// other figure as a fraction — nil when the range before didn't have it
+    /// or had nothing of it.
+    public func change(of figure: Figure) -> Change? {
+        guard let now = figures.value(of: figure), let earlier = figuresBefore.value(of: figure) else { return nil }
+        if figure == .cacheHitRate { return .points(now - earlier) }
+        return Self.change(from: earlier, to: now).map(Change.relative)
+    }
 
     /// A change against what came before, as a fraction — nil when nothing
     /// came before.

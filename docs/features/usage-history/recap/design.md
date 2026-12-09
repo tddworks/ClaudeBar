@@ -6,7 +6,9 @@
 > [daily-usage](../daily-usage/design.md). The values it reuses — `ModelMix`,
 > `DayActivity`: [insights](../insights/design.md).
 
-> **Status: BUILT.** Mockup: [design-concept/recap](../../../../design-concept/recap/index.html).
+> **Status: BUILT**, including **§1a — the same point before, and every figure's
+> change.** Mockups: [design-concept/recap](../../../../design-concept/recap/index.html),
+> [the comparison](../../../../design-concept/recap/comparison.html).
 
 ## 1 · What a person asks, and what is true
 
@@ -59,6 +61,46 @@ recap.units         // its own unit, then the others every provider offers — n
 recap.read(in: .tokens)   // the same range in another unit it offers: every figure follows
 ```
 
+## 1a · Against the same point before, every figure
+
+Two things a person reads wrong today:
+
+- **An open range against a closed one.** On a Wednesday, *This week* holds
+  three days and *last week* seven, so the change reads about −55% every
+  Wednesday, whatever was really spent. The honest question for a range still
+  running is *am I ahead of where I was at this point last week?* So an open
+  range — *This week*, *This month* — is read against **the same point
+  before**: the period before, cut to as many days as this one has run,
+  through today. Day 3 of the week against days 1–3 of last week; the 31st of
+  March against the whole of February, which has no 31st. A closed range —
+  *Last week*, *Last month* — is whole against whole, as it is now.
+- **One change for many figures.** The card and the report say the total's
+  change, and the report each provider's, model's and project's; the time
+  worked, the sessions, the active days, the average per active day and per
+  session, what caching saved and its hit rate have none. Each gets its own,
+  read from the same two ranges by the same rule — never counted by a view.
+
+```swift
+let range  = RecapRange.this(.week)
+range.rangeBefore(containing: wednesday, calendar: calendar)   // last Mon…Wed, not last Mon…Sun
+range.isOpen                                                    // true — the words say "vs same point last week"
+
+recap.figures                  // Recap.Figures of this range
+recap.figuresBefore            // Recap.Figures of the range before, in the same unit
+recap.change(of: .sessions)    // .relative(0.12)
+recap.change(of: .cacheHitRate) // .points(0.04) — a rate moves in points, never in percent of itself
+```
+
+A rate (the cache hit rate) changes in **percentage points**: *61% → 65%* is
+*+4 pts*, never *+7%*. Every other figure changes as a fraction of its value
+before, and has no change when it was nothing before. The top model and the
+biggest day are names and dates, not amounts: they have no change.
+
+Which way is *good* is the App's: spending more (the total, per active day,
+per session) is the warning colour, a higher hit rate the healthy one, and the
+rest (sessions, time worked, active days, cache saved) neutral — always beside
+the signed text, so colour is never the only signal.
+
 ## 2 · The words
 
 | Word | Means | Not |
@@ -68,6 +110,10 @@ recap.read(in: .tokens)   // the same range in another unit it offers: every fig
 | a **week** | the calendar's week holding a day, from the calendar's own first weekday, seven days (`RecapPeriod.week`, `DateRange.week`) | a fixed Monday; the last seven days |
 | a **month** | the calendar's month holding a day, however long it runs (`RecapPeriod.month`, `DateRange.month`) | a fixed 30 days; the last thirty days |
 | **the period before** | the period holding the day before this one starts — one rule for a week and a month, so a month steps a month, never a day-count back (`RecapPeriod.before`) | a stored history; a second recap; a day-count back |
+| an **open** range | one that holds today: *This week*, *This month* (`RecapRange.isOpen`) | a range with future days left empty |
+| **the same point before** | what an open range is read against: the period before, cut to as many days as this one has run through today, never past its own end (`RecapRange.rangeBefore`) | the whole period before; the last N days |
+| a **figure** | one amount the recap says of a range: the total, the sessions, the time worked, the active days, the average per active day and per session, what caching saved, the cache hit rate (`Recap.Figure`, `Recap.Figures`) | a name or a date (top model, biggest day) |
+| a figure's **change** | the figure against its own before: a fraction for an amount, percentage points for a rate (`Recap.Change`); none when there was nothing before | one rule for both; a rate's percent of itself |
 | a **range** (`RecapRange`) | *this* or *last* of a period: *This week*, *Last week*, *This month*, *Last month* | the dates themselves (a `DateRange`) |
 | the **unit** | what the whole recap is read in: cost or tokens, the one every provider offers | a unit per provider |
 | a **part** | one provider's total in the unit, and its share of the range | a login: two logins of one provider are one part |
@@ -94,7 +140,9 @@ RecapPeriod  .week | .month                                                     
 RecapRange   .this(RecapPeriod) | .last(RecapPeriod)                              Domain
  ├ period                                  the span it adds up — the report's words and chart rhythm
  ├ range(containing:calendar:)             this: period.range · last: period.before(period.range)
- └ rangeBefore(containing:calendar:)       period.before(range)
+ ├ isOpen                                  this: true · last: false
+ └ rangeBefore(containing:calendar:)       last: period.before(range) · this: the same point before —
+                                           period.before(range), cut to the days this one has run through now
 
 per provider id:  usageHistory.days(in: range), usageHistory.days(in: rangeBefore)
                   (two logins of one provider: Days.merged; each distinct range asked once)
@@ -119,6 +167,8 @@ Recap(range: DateRange, this: [String: Days], before: [String: Days])           
  ├ activeDays · dailyAverage · perSession    the days that held anything; the total over them, and over the sessions
  ├ cacheSavings · workingTime · sessions      plain sums of merged
  ├ tokens      the week in tokens beside a total in another unit; nil when the unit is tokens
+ ├ figures · figuresBefore   Figures(of: days, in: unit) — this range's and the range before's, one unit
+ ├ change(of: Figure) → Change?   .relative(fraction) for an amount · .points(Δ) for a rate; nil when none before
  └ isEmpty     no provider used anything
 
 DailyUsageStat.hours        DayHours: .notRead | .notKept | .known([HourUsageLine]) — a missing key reads as not read; an idle day is known, none
@@ -136,6 +186,7 @@ DailyUsageStat +            two days of one date as one: every count, cost, time
 | `HourUsageLine`, `DayHours`, `DailyUsageStat.hours` | when in the day it was spent: a line per hour, summed by the hour itself; and the three things a day can know of its hours, with their own Codable | `Modules/Quotas/Sources/` |
 | `HourActivity` | the range hour by hour in a unit: each hour against the busiest, the hours of the day added up, which days know theirs | `Modules/Quotas/Sources/HourActivity.swift` |
 | `Recap` | the range across providers, in one unit, against the range before; it carries its dates | `Modules/Quotas/Sources/Recap.swift` |
+| `Recap.Figure`, `Recap.Figures`, `Recap.Change` | the amounts a range says, read once from its days in the recap's unit, and how one moved | `Modules/Quotas/Sources/Recap.swift` |
 | `Days.merged`, `isEmpty`, `workingTime`, `sessions`, `activeDays`, `spend` | several ranges as one; whether it holds anything; plain sums; the days that held anything; the tokens by kind | `Modules/Quotas/Sources/Days.swift` |
 | `DailyUsageStat` `+` | two days of one date as one | `Modules/Quotas/Sources/DailyUsageStat.swift` |
 
@@ -168,12 +219,15 @@ word (*week*, *month*) are the App's words for them.
 | a recap carries the days it sums; a header, a report and a sender read them there, never a second answer | `Recap.range` |
 | a recap across providers reads in the unit every range offers: cost only when every provider that used anything, this week or the week before, offers cost; tokens otherwise | `Recap.unit` |
 | the change is the range against the period before it, in the same unit; no change when nothing was used before | `Recap.change` |
+| an open range is read against the same point before — the period before cut to as many days as it has run through today, never past that period's end; a closed range is whole against whole | `RecapRange` (`isOpen`, `rangeBefore`) |
+| every figure is read once from each range's merged days in the recap's unit; an amount changes as a fraction of its value before, a rate in percentage points; none when there was nothing before. A name or a date has no change | `Recap` (`figures`, `figuresBefore`, `change(of:)`) |
+| which way of a change is good is the App's, beside the signed text, never colour alone | `RecapCardView` · `RecapReportPage` (App) |
 | a recap sums across logins for the person's total and names the providers it spans; two logins of one provider are one part. A login's own chart stays its own | `Recap.providers` |
 | the top model is the mix's, the unnamed line never | `ModelMix` |
 | the biggest day is the busiest of the merged days | `DayActivity` |
 | two days of one date add up to one: every count, the cost, the time, the savings, one line per model | `DailyUsageStat` (`+`) |
 | a recap is a read, never stored; a range with nothing is said, never shown as zeros | `Recap.isEmpty` · the card |
-| the recap is read again only when a week or month turned, the lineup changed, or a login's days were read again since the last read that finished; otherwise the last read stands, and a cancelled read is read again next time | `Recaps` |
+| the recap is read again only when a range or the range it is read against moved (the same point before moves every day), the lineup changed, or a login's days were read again since the last read that finished; otherwise the last read stands, and a cancelled read is read again next time | `Recaps` |
 | a range that read nothing has no say in whether the merged range is priced | `Days.merged` |
 | a value is written once per unit | `UsageFormat` (App) |
 | a record counts in the hour of the day it was written in, in the log's own calendar, as it counts in the day; a day's hours add up to its tokens and cost | `DayAggregator` (DataSources) |
@@ -199,11 +253,11 @@ word (*week*, *month*) are the App's words for them.
 | Piece | Job | Where |
 |---|---|---|
 | `Recap`, `DateRange.week`, `DateRange.month`, `Days.merged`, `DailyUsageStat +` | the values | `Modules/Quotas/Sources/` |
-| `Recaps` | the lineup's recaps: asks each login for `usageHistory.days(in:)` for every distinct range — last week is this week's before, so six ranges, not eight — by provider (`Days.merged`), and builds a `Recap` per range, carrying its range. Owns when it is read again (`readIfStale`): the ranges it was read for against now, and each login's last read. It cuts no days and picks no unit. Built in `ClaudeBarApp.init()` over the `QuotaMonitor`'s lineup; tests hand it `RecapLogin`s, a clock and a calendar | `Modules/Monitoring/Sources/` |
+| `Recaps` | the lineup's recaps: asks each login for `usageHistory.days(in:)` for every distinct range — up to eight distinct ranges, each asked once — by provider (`Days.merged`), and builds a `Recap` per range, carrying its range. Owns when it is read again (`readIfStale`): the ranges it was read for against now, and each login's last read. It cuts no days and picks no unit. Built in `ClaudeBarApp.init()` over the `QuotaMonitor`'s lineup; tests hand it `RecapLogin`s, a clock and a calendar | `Modules/Monitoring/Sources/` |
 | `RecapPeriod` | *week* / *month*: the period holding a day, and the period before it | `Modules/Monitoring/Sources/` |
 | `RecapRange` | `.this(period)` / `.last(period)`: the range it names, the one it is read against, and its `period` | `Modules/Monitoring/Sources/` |
-| `RecapRange` words | the chip's name, what it is compared with, its empty note, the period's word | `Sources/App/UsageHistory/RecapRange+Words.swift` |
-| `RecapCardView` | renders a recap and tells: the range chips, the total in `recap.unit`, the change and what it is against, each provider's part, the highlights — and offers the report when the chosen recap holds something, telling `ReportSaver` to save it and showing a save that failed | `Sources/App/UsageHistory/` |
+| `RecapRange` words | the chip's name, what it is compared with (*vs same point last week* for an open range), its empty note, the period's word | `Sources/App/UsageHistory/RecapRange+Words.swift` |
+| `RecapCardView` | renders a recap and tells: the range chips, the total in `recap.unit`, the change and what it is against, each provider's part and its change, the highlights and each figure's change — and offers the report when the chosen recap holds something, telling `ReportSaver` to save it and showing a save that failed | `Sources/App/UsageHistory/` |
 | `ModelColors` | the App's one list of hues: a model's by its place among the range's models, a provider's by its place in the split, and each as hex for the report | `Sources/App/UsageHistory/` |
 | the All page (`MenuContentView`) | shows the card while the person shows the **Recap** section (`UsageSection.weeklyRecap`, a key kept from when it held weeks only; on by default, through `AppSettingsRepository.isShown`), and tells `Recaps` to read if stale when the card appears and after the logins' usage is read | `Sources/App/Views/` |
 | `UsageFormat` | a value in a unit, a share, a change, a duration | `Sources/App/UsageHistory/` |
@@ -227,7 +281,9 @@ word (*week*, *month*) are the App's words for them.
 ```
 
 Both ranges of a period are read together, so the chips are there whichever holds
-usage, and switching reads nothing. The change's label comes from the same
+usage, and switching reads nothing. Last week is no longer this week's
+before — this week's is the same point last week — so up to eight distinct
+ranges are asked, each once; closed days come from the ledger. The change's label comes from the same
 `RecapRange` the recap was read for, so it always names the range before the
 one on screen. The days come from the ledger for closed days and from the logs
 only for the open ones (daily-usage), so reading four ranges costs little.
@@ -271,6 +327,10 @@ which is offered from two providers.
 | hours for the sum of two days when only one knows its own | the row would shade half the day's spend and read as all of it |
 | a report with no script at all | it was the first build: a month's thirty bars could say one value, a second unit and a day's detail had nowhere to go, and each new figure made the page longer instead of deeper |
 | the script adding up raw days it is handed | a second count, in a second language, with its own rounding and its own idea of a unit; the page hands it figures already read and already in words |
+| an open range against the whole period before | a Wednesday's three days against last week's seven read as a fall every week; the change says when in the week it is, not what was spent |
+| the same point before cut by the hour too (today's hours against the same hours last week) | hours are not known for every day (`DayHours`), so the rule would hold only sometimes; a day is the unit every figure already counts in |
+| a rate's change as a fraction of itself (61% → 65% as +7%) | reads as if the rate rose seven points; points are what a person means |
+| a change for the top model or the biggest day | a name and a date have no amount; *it was Sonnet before* is an insight for later, not a change |
 | a charting library, from a CDN or inlined | the file travels alone and must open offline; a bar is a `div` with a height |
 | every choice written out as markup the script only reveals | one page per unit, stacking and day: megabytes for a month, and the same markup written twice |
 | the report rebuilding the day-by-day from `lastThirtyDays` | the shape is `DayActivity`'s and `ModelMix`'s read of the merged range; a second cut is a second truth |
@@ -293,4 +353,8 @@ which is offered from two providers.
   through the person's own save.
 - **A one-provider Mac** has no All page, so no recap. Whether it belongs under
   *TODAY'S USAGE* there is open.
-- **This week is partial.** Whether the card says *so far* is a wording question.
+- **This week is partial.** Its change is now against the same point before
+  (§1a); whether the card also says *so far* is a wording question.
+- **Insights beyond the changes** — movers, new and gone models or projects, a
+  pace for the open range, when in the day the work falls — are left for a
+  later change; each is a value read from `Days`, never a count in a view.

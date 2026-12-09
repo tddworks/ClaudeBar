@@ -45,6 +45,7 @@ struct RecapCardView: View {
                 lead(recap)
                 split(recap)
                 highlights(recap)
+                figures(recap)
             }
         }
         .padding(12)
@@ -134,26 +135,18 @@ struct RecapCardView: View {
                 Text(recap.unit.caption)
                     .popoverFont(9, weight: .medium)
                     .foregroundStyle(theme.textTertiary)
-                Text(subline(recap))
-                    .popoverFont(9, weight: .medium)
-                    .foregroundStyle(theme.textTertiary)
-                    .lineLimit(1)
+                if let tokens = recap.tokens {
+                    Text("\(UsageFormat.count(Int(tokens))) tokens")
+                        .popoverFont(9, weight: .medium)
+                        .foregroundStyle(theme.textTertiary)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
             if let change = recap.change {
                 changeBadge(UsageFormat.change(change), up: change > 0)
             }
         }
-    }
-
-    /// The tokens beside a total in another unit, the time worked and the
-    /// sessions — each when the week holds it.
-    private func subline(_ recap: Recap) -> String {
-        var parts: [String] = []
-        if let tokens = recap.tokens { parts.append("\(UsageFormat.count(Int(tokens))) tokens") }
-        if recap.workingTime > 0 { parts.append(UsageFormat.duration(recap.workingTime)) }
-        if recap.sessions > 0 { parts.append("\(recap.sessions) sessions") }
-        return parts.joined(separator: " · ")
     }
 
     /// The change against the range before, coloured by its direction, over
@@ -166,6 +159,8 @@ struct RecapCardView: View {
             Text(range.comparedWith)
                 .popoverFont(7, weight: .medium)
                 .foregroundStyle(theme.textTertiary)
+                .lineLimit(1)
+                .fixedSize()
         }
     }
 
@@ -190,13 +185,17 @@ struct RecapCardView: View {
                         .popoverFont(9, weight: .semibold)
                         .foregroundStyle(theme.textPrimary)
                         .frame(minWidth: 28, alignment: .trailing)
+                    // A fixed column, so rows with and without a change line up.
+                    changeText(part.change.map(Recap.Change.relative), of: .total)
+                        .popoverFont(8, weight: .semibold)
+                        .frame(width: 34, alignment: .trailing)
                 }
             }
         }
     }
 
-    /// The top model, the biggest day and the cache savings, when the week has
-    /// them. The day is written in the person's own locale.
+    /// The top model and the biggest day, when the week has them. The day is
+    /// written in the person's own locale.
     @ViewBuilder
     private func highlights(_ recap: Recap) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -206,10 +205,52 @@ struct RecapCardView: View {
             if let day = recap.biggestDay {
                 highlight("Biggest day", Text(day.date, format: .dateTime.weekday(.wide).month(.wide).day()))
             }
-            if recap.cacheSavings > 0 {
-                highlight("Cache saved", Text(UsageFormat.money(recap.cacheSavings)))
+        }
+    }
+
+    /// Every figure the range has, each with its change against the range
+    /// before — four to a row.
+    @ViewBuilder
+    private func figures(_ recap: Recap) -> some View {
+        let shown = Recap.Figure.shown.compactMap { figure in
+            figure.value(of: recap.figures, in: recap.unit, days: recap.days.count).map { (figure, $0) }
+        }
+        if !shown.isEmpty {
+            VStack(spacing: 8) {
+                Rectangle().fill(theme.glassBorder).frame(height: 1)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .leading), count: 4),
+                          alignment: .leading, spacing: 6) {
+                    ForEach(shown, id: \.0) { figure, value in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(figure.title.uppercased())
+                                .popoverFont(7, weight: .medium)
+                                .foregroundStyle(theme.textTertiary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                            Text(value)
+                                .popoverFont(10, weight: .semibold)
+                                .foregroundStyle(theme.textSecondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            changeText(recap.change(of: figure), of: figure)
+                                .popoverFont(8, weight: .semibold)
+                        }
+                    }
+                }
             }
         }
+    }
+
+    /// A change in words, coloured by whether it is one to warn about — the
+    /// signed text always beside the colour; *—* when there is none.
+    private func changeText(_ change: Recap.Change?, of figure: Recap.Figure) -> Text {
+        guard let change else { return Text("\u{2014}").foregroundColor(theme.textTertiary) }
+        let colour: Color = switch figure.warns(change) {
+        case true?: .orange
+        case false?: .green
+        case nil: theme.textTertiary
+        }
+        return Text(UsageFormat.change(change)).foregroundColor(colour)
     }
 
     /// One titled line of the highlights.

@@ -198,8 +198,12 @@ struct RecapHTMLReport {
 
     private func tilesMarkup(_ facts: [RecapReportPage.Fact]) -> String {
         guard !facts.isEmpty else { return "" }
-        return "<div class=\"tiles\">" + facts.map {
-            #"<div class="tile"><div class="k">\#($0.k)</div><div class="v">\#(Self.escape($0.v))</div></div>"#
+        return "<div class=\"tiles\">" + facts.map { fact in
+            let change = fact.c.map { change in
+                let was = fact.was.map { #"<span class="was">\#(Self.escape($0))</span>"# } ?? ""
+                return #"<div class="c \#(change.tone)">\#(change.text) \#(was)</div>"#
+            } ?? ""
+            return #"<div class="tile"><div class="k">\#(fact.k)</div><div class="v">\#(Self.escape(fact.v))</div>\#(change)</div>"#
         }.joined(separator: "\n") + "</div>"
     }
 
@@ -347,6 +351,11 @@ struct RecapHTMLReport {
         .tile{border:1px solid var(--hair);border-radius:12px;padding:12px 14px;background:var(--wash)}
         .tile .k{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
         .tile .v{margin-top:4px;font-size:15px;font-weight:700}
+        .tile .c{margin-top:2px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+        .tile .c.warn{color:var(--up)}
+        .tile .c.good{color:var(--down)}
+        .tile .c.flat{color:var(--muted)}
+        .tile .c .was{font-weight:500;color:var(--faint)}
         .facts{margin-top:14px}
         .tip{position:fixed;z-index:9;pointer-events:none;min-width:170px;max-width:280px;padding:10px 12px;border:1px solid var(--hair);border-radius:10px;background:var(--tip);box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:12px}
         .tip b{display:block;font-size:12.5px}

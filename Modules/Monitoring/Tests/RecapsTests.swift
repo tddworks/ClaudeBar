@@ -142,15 +142,39 @@ struct RecapsTests {
                              calendar: calendar))
     }
 
-    /// Last week is this week's *before*, and last month this month's: six
-    /// ranges, each asked once.
+    /// Last week is last month's neighbour, not this week's *before* any
+    /// more — this week is read against the same point last week: eight
+    /// distinct ranges, each asked once.
     @Test func `should ask a login for each range once, however many recaps read it`() async {
         let log = Log([day(21, cost: 12)])
         let recaps = recaps([login("a", log)]) { self.date(22) }
 
         await recaps.readIfStale()
 
-        #expect(log.asked == 6)
+        #expect(log.asked == 8)
+    }
+
+    /// Monday the 19th: this week is one day, against last Monday alone —
+    /// not against all of last week, which would read as a fall every Monday.
+    @Test func `should compare this week with last week up to the same day`() async {
+        let recaps = recaps([login("a", Log([day(19, cost: 11), day(12, cost: 10), day(16, cost: 40)]))]) { self.date(19) }
+
+        await recaps.readIfStale()
+
+        #expect(recaps.recap(for: .this(.week))?.change == 0.1)
+        #expect(recaps.recap(for: .last(.week))?.total == 50)
+    }
+
+    /// The same point last week moves a day each day, though this week doesn't.
+    @Test func `should read again when a day passes inside the week`() async {
+        var today = date(19)
+        let recaps = recaps([login("a", Log([day(19, cost: 10), day(12, cost: 10), day(13, cost: 10)]))]) { today }
+        await recaps.readIfStale()
+
+        today = date(20)
+        await recaps.readIfStale()
+
+        #expect(recaps.recap(for: .this(.week))?.change == -0.5)
     }
 
     @Test func `should read again when a login's usage was read again`() async {
