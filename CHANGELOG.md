@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Claude now reads your limits through the usage API by default, one small web request instead of starting Claude Code on every refresh; CLI mode stays a choice and the fallback, and now runs at most every 15 minutes. A mode you already picked is kept. [#754](https://github.com/tddworks/ClaudeBar/issues/754) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/claude/README.md#data-sources)
+- **Recap compares at the same point, for every figure**: This week and This month now compare with the same days of the period before, so a Monday no longer shows a big fall. Each provider, sessions, time worked, averages and cache hit rate show their own change. ([#755](https://github.com/tddworks/ClaudeBar/pull/755)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/features/usage-history/recap/README.md)
 
 ---
 
