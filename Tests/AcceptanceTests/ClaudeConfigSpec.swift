@@ -120,24 +120,24 @@ struct ClaudeConfigSpec {
     struct SwitchProbeMode {
 
         @Test
-        func `should show the API's quotas after the person switches Claude to API mode`() async throws {
-            // Given — the CLI says 80% left, the API 45% left
+        func `should read from the usage API until the person switches Claude to CLI mode`() async throws {
+            // Given — the CLI says 80% left, the API 45% left, and no mode chosen (#754)
             let world = try World()
             world.cliAnswers(ClaudeConfigSpec.usageScreen)
             world.apiAnswers(ClaudeConfigSpec.apiUsage)
             try world.loggedIn()
             let claudeProduct = try world.claude()
             let claude = claudeProduct.defaultAccount
-            #expect(claudeProduct.configuration.activeKind == "cli")
+            #expect(claudeProduct.configuration.activeKind == "api")
 
-            // When — the Claude card saves API mode
-            world.settings.setDataSourceKind("api", forProvider: "claude")
+            // When — the Claude card saves CLI mode
+            world.settings.setDataSourceKind("cli", forProvider: "claude")
             let monitor = QuotaMonitor(providers: kept([claudeProduct]), clock: ClaudeConfigSpec.TestClock())
             await monitor.refresh(providerId: "claude")
 
-            // Then — the API's answer is shown
-            #expect(claudeProduct.configuration.activeKind == "api")
-            #expect(claude.snapshot?.quotas.first?.percentRemaining == 45)
+            // Then — the CLI's answer is shown
+            #expect(claudeProduct.configuration.activeKind == "cli")
+            #expect(claude.snapshot?.quotas.first?.percentRemaining == 80)
         }
 
         @Test

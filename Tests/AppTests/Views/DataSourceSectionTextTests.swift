@@ -50,10 +50,12 @@ struct DataSourceSectionTextTests {
     }
 
     @Test
-    func `should say background refresh is capped at 15 min while Claude's cached API is in use`() throws {
+    func `should say background refresh is capped at 15 min while Claude reads from the API or the CLI`() throws {
         #expect(DataSourceSectionText(definition: try claude()).cacheNote(for: "api")
             == "Usage data is cached for 15 min, so background refresh is capped at 15 min while API is in use.")
-        #expect(DataSourceSectionText(definition: try claude()).cacheNote(for: "cli") == nil)
+        #expect(DataSourceSectionText(definition: try claude()).cacheNote(for: "cli")
+            == "Usage data is cached for 15 min, so background refresh is capped at 15 min while CLI is in use.")
+        #expect(DataSourceSectionText(definition: try codex()).cacheNote(for: "rpc") == nil)
     }
 
     @Test

@@ -25,6 +25,9 @@ struct ClaudeProviderTests {
 
     // MARK: - Helpers
 
+    /// A login whose person chose CLI mode; one that chose nothing reads from the API (#754).
+    private func cliMode() -> InMemoryProviderSettings { InMemoryProviderSettings(dataSourceKinds: ["claude": "cli"]) }
+
     private func answerCLI(_ claude: ClaudeHarness, _ screen: String) {
         given(claude.cli).locate(.any).willReturn("/usr/local/bin/claude")
         given(claude.cli).execute(binary: .any, args: .any, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
@@ -46,7 +49,7 @@ struct ClaudeProviderTests {
     // MARK: - Identity
 
     @Test
-    func `should be Claude, on by default, run from the CLI, with no usage or error yet`() throws {
+    func `should be Claude, on by default, read from the usage API, with no usage or error yet`() throws {
         let claude = try ClaudeHarness()
         defer { claude.cleanUp() }
         let provider = try claude.provider()
@@ -57,7 +60,7 @@ struct ClaudeProviderTests {
         #expect(provider.plainDashboardURL == URL(string: "https://claude.ai/new#settings/usage"))
         #expect(provider.defaultAccount.statusPageURL == URL(string: "https://status.anthropic.com"))
         #expect(provider.isEnabled)
-        #expect(provider.configuration.activeKind == "cli")
+        #expect(provider.configuration.activeKind == "api")
         #expect(provider.defaultAccount.snapshot == nil)
         #expect(provider.defaultAccount.lastError == nil)
     }
@@ -69,7 +72,7 @@ struct ClaudeProviderTests {
         let claude = try ClaudeHarness()
         defer { claude.cleanUp() }
         answerCLI(claude, Self.usageScreen)
-        let provider = try claude.provider()
+        let provider = try claude.provider(settings: cliMode())
 
         let usage = try await provider.refreshPlain()
 
@@ -84,7 +87,7 @@ struct ClaudeProviderTests {
         defer { claude.cleanUp() }
         failCLI(claude)
         try answerAPI(claude)
-        let provider = try claude.provider()
+        let provider = try claude.provider(settings: cliMode())
 
         let usage = try await provider.refreshPlain()
 
@@ -99,7 +102,7 @@ struct ClaudeProviderTests {
         defer { claude.cleanUp() }
         failCLI(claude, .executionFailed("claude is not running"))
         try answerAPI(claude, "", status: 500)
-        let provider = try claude.provider()
+        let provider = try claude.provider(settings: cliMode())
 
         await #expect(throws: UsageError.executionFailed("claude is not running")) { try await provider.refreshPlain() }
         #expect(provider.defaultAccount.lastError as? UsageError == .executionFailed("claude is not running"))
@@ -114,7 +117,7 @@ struct ClaudeProviderTests {
             .willReturn(CLIResult(output: "/usage is only available for subscription plans."))
         given(claude.cli).execute(binary: .any, args: .matching { @Sendable args in args.first == "/cost" }, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
             .willReturn(CLIResult(output: "Total cost:            $1.23\nTotal duration (API):  1m 30s"))
-        let provider = try claude.provider()
+        let provider = try claude.provider(settings: cliMode())
 
         let usage = try await provider.refreshPlain()
 
@@ -124,7 +127,40 @@ struct ClaudeProviderTests {
         #expect(usage.costUsage?.apiDuration == 90)
     }
 
+    @Test(.needsTerminal)
+    func `should not start Claude Code again within fifteen minutes of its last reading`() async throws {
+        let claude = try ClaudeHarness()
+        defer { claude.cleanUp() }
+        let runs = Runs()
+        given(claude.cli).locate(.any).willReturn("/usr/local/bin/claude")
+        given(claude.cli).execute(binary: .any, args: .any, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
+            .willProduce { _, _, _, _, _, _ in
+                guard runs.next() == 1 else { throw UsageError.executionFailed("Claude Code started a second time") }
+                return CLIResult(output: Self.usageScreen)
+            }
+        let provider = try claude.provider(settings: cliMode())
+
+        _ = try await provider.refreshPlain()
+        let again = try await provider.refreshPlain()
+
+        #expect(again.sessionQuota?.percentRemaining == 65)
+        #expect(runs.count == 1)
+    }
+
     // MARK: - API mode
+
+    @Test(.needsTerminal)
+    func `should read from the CLI when the person chose no mode and the API finds no Claude login`() async throws {
+        let claude = try ClaudeHarness()
+        defer { claude.cleanUp() }
+        answerCLI(claude, Self.usageScreen)
+        let provider = try claude.provider()
+
+        let usage = try await provider.refreshPlain()
+
+        #expect(usage.sessionQuota?.percentRemaining == 65)
+        #expect(provider.defaultAccount.answeredBy == "cli")
+    }
 
     @Test(.needsTerminal)
     func `should fall back from the API to the CLI unless the person turns the fallback off`() async throws {
@@ -173,12 +209,12 @@ struct ClaudeProviderTests {
     }
 
     @Test
-    func `should refresh in the background no more than every fifteen minutes on the API, with no floor on the CLI`() throws {
+    func `should refresh in the background no more than every fifteen minutes, from the API or the CLI`() throws {
         let claude = try ClaudeHarness()
         defer { claude.cleanUp() }
 
-        #expect(try claude.provider(settings: InMemoryProviderSettings(dataSourceKinds: ["claude": "api"])).backgroundRefreshFloor == .seconds(900))
-        #expect(try claude.provider().backgroundRefreshFloor == nil)
+        #expect(try claude.provider().backgroundRefreshFloor == .seconds(900))
+        #expect(try claude.provider(settings: cliMode()).backgroundRefreshFloor == .seconds(900))
     }
 
     // MARK: - Guest passes
@@ -233,4 +269,12 @@ struct ClaudeProviderTests {
         passes.clearError()
         #expect(passes.error == nil)
     }
+}
+
+/// How many times Claude Code was started.
+private final class Runs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var runs = 0
+    var count: Int { lock.withLock { runs } }
+    func next() -> Int { lock.withLock { runs += 1; return runs } }
 }

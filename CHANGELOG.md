@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Claude now reads your limits through the usage API by default, one small web request instead of starting Claude Code on every refresh; CLI mode stays a choice and the fallback, and now runs at most every 15 minutes. A mode you already picked is kept. [#754](https://github.com/tddworks/ClaudeBar/issues/754) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/claude/README.md#data-sources)
+
 ---
 
 ## [0.5.34] - 2026-12-08

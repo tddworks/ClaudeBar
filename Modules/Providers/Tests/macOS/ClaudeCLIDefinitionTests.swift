@@ -179,7 +179,7 @@ struct ClaudeCLIDefinitionTests {
         let claude = try ClaudeHarness()
         defer { claude.cleanUp() }
         given(claude.cli).locate(.any).willReturn("/usr/local/bin/claude")
-        let provider = try claude.provider()
+        let provider = try claude.provider(settings: InMemoryProviderSettings(dataSourceKinds: ["claude": "cli"]))
 
         #expect(await provider.isPlainAvailable() == true)
     }
@@ -189,7 +189,7 @@ struct ClaudeCLIDefinitionTests {
         let claude = try ClaudeHarness()
         defer { claude.cleanUp() }
         given(claude.cli).locate(.any).willReturn(nil)
-        let provider = try claude.provider()
+        let provider = try claude.provider(settings: InMemoryProviderSettings(dataSourceKinds: ["claude": "cli"]))
 
         #expect(await provider.isPlainAvailable() == false)
     }
@@ -315,7 +315,7 @@ struct ClaudeCLIDefinitionTests {
         Total duration (API):  6m 19.7s
         Total duration (wall): 1h 2m
         """)
-        let provider = try claude.provider()
+        let provider = try claude.provider(settings: InMemoryProviderSettings(dataSourceKinds: ["claude": "cli"]))
 
         let snapshot = try await provider.refreshPlain()
 
@@ -334,7 +334,7 @@ struct ClaudeCLIDefinitionTests {
         defer { claude.cleanUp() }
         try claude.writeClaudeConfig(email: "user@example.com", billingType: "apple_subscription")
         answerScreens(claude, usage: Self.apiBillingPanel)
-        let provider = try claude.provider()
+        let provider = try claude.provider(settings: InMemoryProviderSettings(dataSourceKinds: ["claude": "cli"]))
 
         await #expect(throws: UsageError.executionFailed(Self.subscriptionMisread)) {
             try await provider.refreshPlain()
@@ -350,7 +350,7 @@ struct ClaudeCLIDefinitionTests {
         answerScreens(claude, usage: Self.apiBillingPanel)
         try claude.writeCredentials(subscriptionType: "claude_max")
         given(claude.network).request(.any).willReturn((Data(Self.apiUsage.utf8), ClaudeHarness.response(200)))
-        let provider = try claude.provider()
+        let provider = try claude.provider(settings: InMemoryProviderSettings(dataSourceKinds: ["claude": "cli"]))
 
         let snapshot = try await provider.refreshPlain()
 
