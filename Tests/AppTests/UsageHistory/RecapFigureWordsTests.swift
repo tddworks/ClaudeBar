@@ -28,6 +28,12 @@ struct RecapFigureWordsTests {
         #expect(Recap.Figure.total.warns(.relative(0)) == nil)
     }
 
+    /// "+0 pts" in green would praise a change too small to write.
+    @Test func `should neither warn nor praise a change that rounds to nothing`() {
+        #expect(Recap.Figure.cacheHitRate.warns(.points(0.0004)) == nil)
+        #expect(Recap.Figure.perSession.warns(.relative(-0.004)) == nil)
+    }
+
     @Test func `should say a figure the range doesn't have as nothing, never as zero`() {
         let empty = Recap.Figures(of: Days([], knowsCost: true), in: .cost)
 

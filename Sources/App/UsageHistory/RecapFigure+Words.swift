@@ -58,7 +58,8 @@ extension Recap.Figure {
         let amount = switch change {
         case .relative(let value), .points(let value): value
         }
-        guard amount != 0 else { return nil }
+        // A change that writes as +0% or +0 pts says nothing either way.
+        guard (abs(amount) * 100).rounded() > 0 else { return nil }
         switch tone {
         case .spend: return amount > 0
         case .health: return amount < 0
