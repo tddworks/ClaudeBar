@@ -132,11 +132,14 @@ struct ClaudeProviderTests {
         let claude = try ClaudeHarness()
         defer { claude.cleanUp() }
         let runs = Runs()
+        let screen = Self.usageScreen
         given(claude.cli).locate(.any).willReturn("/usr/local/bin/claude")
+        // The CLI runs off the main actor: a closure that inherited this
+        // suite's @MainActor isolation traps there, so it is @Sendable.
         given(claude.cli).execute(binary: .any, args: .any, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
-            .willProduce { _, _, _, _, _, _ in
+            .willProduce { @Sendable _, _, _, _, _, _ in
                 guard runs.next() == 1 else { throw UsageError.executionFailed("Claude Code started a second time") }
-                return CLIResult(output: Self.usageScreen)
+                return CLIResult(output: screen)
             }
         let provider = try claude.provider(settings: cliMode())
 
