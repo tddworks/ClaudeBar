@@ -10,12 +10,21 @@ the same local logs as the daily usage cards, but as a whole range:
 
 | Line | Shows |
 |---|---|
-| **The total** | The week or month across every provider — estimated cost, or tokens when a provider's logs can't be priced — with the tokens, working time and sessions beside it |
-| **The split** | Each provider's total and share, largest first — *Claude 62% · Codex 38%* |
+| **The total** | The week or month across every provider — estimated cost, or tokens when a provider's logs can't be priced — with the tokens beside it |
+| **The split** | Each provider's total, share and change, largest first — *Claude 62% +14% · Codex 38% −6%* |
 | **Top model** | The model that did the most in the range, across every provider |
 | **Biggest day** | The day that added up to the most, written in your own language |
-| **Cache savings** | What prompt caching saved over the range, in dollars |
-| **Vs the range before** | How the range compares with the one before it — *vs last week*, *vs the month before*, and so on for the range chosen |
+| **The figures** | Sessions, time worked, active days, the average per active day and per session, what caching saved and the cache hit rate — each with its change against the range before. The hit rate moves in points (*+4 pts*), the rest in percent; a figure with nothing before shows *—* |
+| **Vs the range before** | How the range compares with the one before it — *vs same point last week*, *vs the month before*, and so on for the range chosen |
+
+**This week and this month are compared at the same point.** A range that is
+still running is read against the same number of days of the one before: on a
+Wednesday, this week (Monday to today) against last Monday to Wednesday — not
+all of last week, which would read as a big fall every Monday. On March 31st,
+this month is against the whole of February. *Last week* and *Last month* are
+whole against whole. Spending more shows in orange, a better cache hit rate in
+green, and how much you worked in grey — always with the signed number beside
+it.
 
 A range choice at the top switches between **This week**, **Last week**,
 **This month** and **Last month**. *This week* runs from your week's first day
@@ -41,7 +50,7 @@ It carries the card's numbers and then the detail the card only summarises:
 | **Hour by hour** | a row for every day and a cell for every hour, shaded by what that hour spent — when in the day you work; the **All** row adds the days up. Point at a cell for that hour in every unit, click a row to pick its day |
 | **Where it went · Models · Projects** | a row for every provider, every named model and every named project, each with its value, its share and its change against the period before |
 | **Tokens by kind** | input, output, cache writes and cache reads |
-| **Highlights** | top model, biggest day, active days, the average per active day and per session, what the cache saved and its hit rate |
+| **Highlights** | top model, biggest day, active days, the average per active day and per session, sessions, time worked, what the cache saved and its hit rate — each figure with its change and what it was before |
 
 And you can ask it things:
 

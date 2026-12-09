@@ -269,6 +269,53 @@ struct RecapTests {
         #expect(recap.perSession == 3)
     }
 
+    // MARK: - Every figure's change
+
+    /// Sessions, time worked, the active days, the averages and the cache
+    /// each move against their own value before, as the total does.
+    @Test func `should tell every figure's change against the range before`() {
+        let recap = Recap(range: week,
+                          this: ["a": priced(day(monday, cost: 6, workingTime: 3_600, sessions: 3, savings: 3),
+                                             day(tuesday, cost: 6, workingTime: 3_600, sessions: 3, savings: 3))],
+                          before: ["a": priced(day(monday, cost: 10, workingTime: 4_800, sessions: 4, savings: 4))])
+
+        #expect(recap.change(of: .total) == .relative(0.2))
+        #expect(recap.change(of: .sessions) == .relative(0.5))
+        #expect(recap.change(of: .workingTime) == .relative(0.5))
+        #expect(recap.change(of: .activeDays) == .relative(1))
+        #expect(recap.change(of: .dailyAverage) == .relative(-0.4))
+        #expect(recap.change(of: .perSession) == .relative(-0.2))
+        #expect(recap.change(of: .cacheSavings) == .relative(0.5))
+    }
+
+    /// A rate moves in points: 50% to 75% is +25 points, never +50%.
+    @Test func `should tell the cache hit rate's change in points`() {
+        let cached = { (date: Date, read: Int, fresh: Int) in
+            DailyUsageStat(date: date, totalCost: 1, totalTokens: 10, workingTime: 0, sessionCount: 1,
+                           inputTokens: fresh, cacheReadTokens: read)
+        }
+        let recap = Recap(range: week, this: ["a": priced(cached(tuesday, 75, 25))],
+                          before: ["a": priced(cached(monday, 50, 50))])
+
+        #expect(recap.change(of: .cacheHitRate) == .points(0.25))
+    }
+
+    @Test func `should have no figure's change when nothing was used before`() {
+        let recap = Recap(range: week, this: ["a": priced(day(tuesday, cost: 12, sessions: 2))], before: [:])
+
+        #expect(Recap.Figure.allCases.allSatisfy { recap.change(of: $0) == nil })
+    }
+
+    /// The figures before are read in the recap's one unit, and follow it to another.
+    @Test func `should read the figures before in the recap's unit`() {
+        let recap = Recap(range: week, this: ["a": priced(day(tuesday, cost: 12, tokens: 300))],
+                          before: ["a": priced(day(monday, cost: 10, tokens: 100))])
+
+        #expect(recap.figuresBefore.total == 10)
+        #expect(recap.read(in: .tokens).figuresBefore.total == 100)
+        #expect(recap.read(in: .tokens).change(of: .total) == .relative(2))
+    }
+
     // MARK: - Nothing
 
     @Test func `should hold nothing when no provider used anything in the week`() {

@@ -48,7 +48,9 @@ enum RecapReportScript {
       function facts(list, cls) {
         var box = el('div', cls);
         list.forEach(function (fact) {
-          add(box, add(el('div', 'tile'), el('div', 'k', fact.k), el('div', 'v', fact.v)));
+          var tile = add(el('div', 'tile'), el('div', 'k', fact.k), el('div', 'v', fact.v));
+          if (fact.c) add(tile, add(el('div', 'c ' + fact.c.tone, fact.c.text + ' '), fact.was ? el('span', 'was', fact.was) : null));
+          add(box, tile);
         });
         return box;
       }

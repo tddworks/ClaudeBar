@@ -6,8 +6,8 @@
 > [daily-usage](../daily-usage/design.md). The values it reuses — `ModelMix`,
 > `DayActivity`: [insights](../insights/design.md).
 
-> **Status: BUILT**, except **§1a — the same point before, and every figure's
-> change: DESIGNED, not built.** Mockups: [design-concept/recap](../../../../design-concept/recap/index.html),
+> **Status: BUILT**, including **§1a — the same point before, and every figure's
+> change.** Mockups: [design-concept/recap](../../../../design-concept/recap/index.html),
 > [the comparison](../../../../design-concept/recap/comparison.html).
 
 ## 1 · What a person asks, and what is true
@@ -253,7 +253,7 @@ word (*week*, *month*) are the App's words for them.
 | Piece | Job | Where |
 |---|---|---|
 | `Recap`, `DateRange.week`, `DateRange.month`, `Days.merged`, `DailyUsageStat +` | the values | `Modules/Quotas/Sources/` |
-| `Recaps` | the lineup's recaps: asks each login for `usageHistory.days(in:)` for every distinct range — last week is this week's before, so six ranges, not eight — by provider (`Days.merged`), and builds a `Recap` per range, carrying its range. Owns when it is read again (`readIfStale`): the ranges it was read for against now, and each login's last read. It cuts no days and picks no unit. Built in `ClaudeBarApp.init()` over the `QuotaMonitor`'s lineup; tests hand it `RecapLogin`s, a clock and a calendar | `Modules/Monitoring/Sources/` |
+| `Recaps` | the lineup's recaps: asks each login for `usageHistory.days(in:)` for every distinct range — up to eight distinct ranges, each asked once — by provider (`Days.merged`), and builds a `Recap` per range, carrying its range. Owns when it is read again (`readIfStale`): the ranges it was read for against now, and each login's last read. It cuts no days and picks no unit. Built in `ClaudeBarApp.init()` over the `QuotaMonitor`'s lineup; tests hand it `RecapLogin`s, a clock and a calendar | `Modules/Monitoring/Sources/` |
 | `RecapPeriod` | *week* / *month*: the period holding a day, and the period before it | `Modules/Monitoring/Sources/` |
 | `RecapRange` | `.this(period)` / `.last(period)`: the range it names, the one it is read against, and its `period` | `Modules/Monitoring/Sources/` |
 | `RecapRange` words | the chip's name, what it is compared with (*vs same point last week* for an open range), its empty note, the period's word | `Sources/App/UsageHistory/RecapRange+Words.swift` |

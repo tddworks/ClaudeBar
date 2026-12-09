@@ -15,10 +15,11 @@ extension RecapRange: Identifiable {
         }
     }
 
-    /// What its change is against — the period before the one it names.
+    /// What its change is against — the same point of the period before for
+    /// an open range, the whole period before for a closed one.
     var comparedWith: String {
         switch self {
-        case .this(let period): "vs last \(period.word)"
+        case .this(let period): "vs same point last \(period.word)"
         case .last(let period): "vs the \(period.word) before"
         }
     }

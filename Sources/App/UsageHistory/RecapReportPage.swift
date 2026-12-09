@@ -17,11 +17,13 @@ struct RecapReportPage: Encodable {
         let name: String
     }
 
-    /// A change against the range before: its words, and which way it went.
+    /// A change against the range before: its words, which way it went, and
+    /// how it reads — `warn`, `good` or `flat` — beside its signed text.
     struct Change: Encodable {
         let text: String
         let up: Bool
         let amount: Double
+        let tone: String
     }
 
     /// One line of a split over the range — a provider, a model, a project.
@@ -44,10 +46,13 @@ struct RecapReportPage: Encodable {
         let rows: [Row]
     }
 
-    /// A named figure — a highlight, or one of a day's own.
+    /// A named figure — a highlight, or one of a day's own — with its change
+    /// and what it was before, when it has one.
     struct Fact: Encodable {
         let k: String
         let v: String
+        var c: Change? = nil
+        var was: String? = nil
     }
 
     /// A split's row on one day: which of the split's rows it is, its value
@@ -219,16 +224,14 @@ struct RecapReportPage: Encodable {
         if let day = recap.biggestDay {
             tiles.append(Fact(k: "Biggest day", v: day.date.formatted(.dateTime.weekday(.wide).month(.wide).day())))
         }
-        if recap.activeDays > 0 { tiles.append(Fact(k: "Active days", v: "\(recap.activeDays) of \(recap.days.count)")) }
-        if let average = recap.dailyAverage {
-            tiles.append(Fact(k: "Per active day", v: UsageFormat.value(average, in: recap.unit)))
+        let days = recap.days.count
+        for figure in Recap.Figure.shown {
+            guard let value = figure.value(of: recap.figures, in: recap.unit, days: days) else { continue }
+            let change = recap.change(of: figure)
+            tiles.append(Fact(k: figure.title, v: value, c: change.map { Self.change($0, of: figure) },
+                              was: change == nil ? nil
+                                  : figure.value(of: recap.figuresBefore, in: recap.unit, days: days).map { "was \($0)" }))
         }
-        if let each = recap.perSession {
-            tiles.append(Fact(k: "Per session", v: UsageFormat.value(each, in: recap.unit)))
-        }
-        if recap.cacheSavings > 0 { tiles.append(Fact(k: "Cache saved", v: UsageFormat.money(recap.cacheSavings))) }
-        let hit = recap.whole.spend.cacheHitRate
-        if hit > 0 { tiles.append(Fact(k: "Cache hit rate", v: UsageFormat.share(hit))) }
         return tiles
     }
 
@@ -277,7 +280,20 @@ struct RecapReportPage: Encodable {
     }
 
     private static func change(_ change: Double) -> Change {
-        Change(text: UsageFormat.change(change), up: change > 0, amount: change)
+        Self.change(.relative(change), of: .total)
+    }
+
+    /// A figure's change, toned by whether it is one to warn about.
+    private static func change(_ change: Recap.Change, of figure: Recap.Figure) -> Change {
+        let amount = switch change {
+        case .relative(let value), .points(let value): value
+        }
+        let tone = switch figure.warns(change) {
+        case true?: "warn"
+        case false?: "good"
+        case nil: "flat"
+        }
+        return Change(text: UsageFormat.change(change), up: amount > 0, amount: amount, tone: tone)
     }
 
     /// A unit's name in the page's data.

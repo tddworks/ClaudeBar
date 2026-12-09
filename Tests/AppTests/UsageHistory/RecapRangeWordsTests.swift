@@ -7,13 +7,13 @@ import Monitoring
 /// compared with, and an empty range said, never shown as zeros.
 @Suite
 struct RecapRangeWordsTests {
-    @Test func `should say which week each range is compared with`() {
-        #expect(RecapRange.this(.week).comparedWith == "vs last week")
+    @Test func `should compare this week with the same point last week, and last week with the whole week before`() {
+        #expect(RecapRange.this(.week).comparedWith == "vs same point last week")
         #expect(RecapRange.last(.week).comparedWith == "vs the week before")
     }
 
-    @Test func `should say which month each range is compared with`() {
-        #expect(RecapRange.this(.month).comparedWith == "vs last month")
+    @Test func `should compare this month with the same point last month, and last month with the whole month before`() {
+        #expect(RecapRange.this(.month).comparedWith == "vs same point last month")
         #expect(RecapRange.last(.month).comparedWith == "vs the month before")
     }
 

@@ -86,14 +86,17 @@ public final class Recaps {
     public func readIfStale() async {
         let logins = logins()
         let date = now()
-        let current = Reading(ranges: RecapRange.allCases.map { $0.range(containing: date, calendar: calendar) },
+        // The same point before moves a day each day, though this week doesn't.
+        let current = Reading(ranges: RecapRange.allCases.flatMap {
+                                  [$0.range(containing: date, calendar: calendar),
+                                   $0.rangeBefore(containing: date, calendar: calendar)]
+                              },
                               providers: logins.map(\.providerId),
                               usage: logins.map { $0.lastRead() })
         guard current != shown, current != underWay else { return }
         underWay = current
 
-        // Last week is this week's before, and last month this month's: each
-        // distinct range is asked once.
+        // Each distinct range is asked once.
         var asked: [DateRange: [String: Days]] = [:]
         var read: [RecapRange: Recap] = [:]
         for range in RecapRange.allCases {
