@@ -34,6 +34,14 @@ In this order:
 
 **Accounts → Add Account** adds another Z.ai login with its own key and platform. An added account never reads the settings file or the environment.
 
+## Usage history
+
+Z.ai's *Token Usage* card reads your account's own usage monitor — the numbers Z.ai's own client charts for the Coding Plan — rather than local session logs, so it shows what the account used everywhere: another Mac, the web chat, a phone. It works on the **Zhipu** platform (`open.bigmodel.cn`), read with the same key the quota uses; the other platforms' monitor isn't probed yet, and shows no usage cards.
+
+It counts the **account**, not this Mac: a login other tools share shows its whole account's usage, and it never adds up with other logins' in the weekly recap or the leaderboard. Today and yesterday are read fresh — at most one small request a minute — and closed days are kept in `~/.claudebar/usage-history/` like every other provider's (see [Daily usage](../../features/usage-history/daily-usage/README.md)).
+
+When the read fails, the cards keep their last numbers and a line under the section title says what went wrong.
+
 ## Gotchas
 
 - **A key exported only in `~/.zshrc` is found only under a name you set.** With the field left at `ZAI_API_KEY`, ClaudeBar reads its own environment only, which misses shell exports when it starts from Finder or Login Items. Type the variable's name to have your login shell asked too.
