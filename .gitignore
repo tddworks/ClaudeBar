@@ -19,5 +19,9 @@ build/
 # Personal Claude Code settings (per-project, never commit)
 .claude/settings.local.json
 
+# This repo's Logs folders hold source and its tests, not runtime logs — a
+# developer's global ignore for log folders must not hide them from git.
+!Logs/
+
 # Local drafts that are never committed
 drafts/

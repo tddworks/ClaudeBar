@@ -57,7 +57,7 @@ struct CommandLogTests {
     @Test func `should read one record a row of the command's JSON answer`() async throws {
         let epoch = Int(now.timeIntervalSince1970)
         let output = "[\(row(id: "a", at: epoch, input: 1000, output: 500, cost: 0.01))]"
-        let days = await log(Self.definition, cli(output: output)).days(last: 1)
+        let days = try await log(Self.definition, cli(output: output)).days(last: 1)
         #expect(days[0].totalTokens == 1500)
         #expect(days[0].totalCost == Decimal(string: "0.01"))
     }
@@ -73,7 +73,7 @@ struct CommandLogTests {
         """
         // The command answers everything it holds; the range asked for is cut
         // here, so a wider answer never widens the answer's days.
-        let days = await log(Self.definition, cli(output: output)).days(last: 2)
+        let days = try await log(Self.definition, cli(output: output)).days(last: 2)
         #expect(days.count == 2)
         #expect(days[1].totalTokens == 1500)
         #expect(days[0].totalTokens == 3000)
@@ -81,7 +81,7 @@ struct CommandLogTests {
 
     @Test func `should show every day empty when the CLI is missing, fails, or prints nothing readable`() async throws {
         for output in [cli(output: ""), cli(output: "not json", installed: false), cli(output: "{}"), cli(output: "[{}]", exit: 1)] {
-            #expect(await log(Self.definition, output).days(last: 1)[0].isEmpty)
+            #expect(try await log(Self.definition, output).days(last: 1)[0].isEmpty)
         }
     }
 
@@ -90,11 +90,11 @@ struct CommandLogTests {
         given(cli).locate(.any).willReturn("/test/acme")
         given(cli).execute(binary: .any, args: .any, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
             .willThrow(UsageError.cliNotFound("acme"))
-        #expect(await log(Self.definition, cli).days(last: 1)[0].isEmpty)
+        #expect(try await log(Self.definition, cli).days(last: 1)[0].isEmpty)
     }
 
     @Test func `should show every day empty on a platform that runs no commands`() async throws {
-        #expect(await log(Self.definition, nil).days(last: 1)[0].isEmpty)
+        #expect(try await log(Self.definition, nil).days(last: 1)[0].isEmpty)
     }
 
     @Test func `should run a command that asks for ClaudeBar's own folder in that folder`() async throws {
@@ -111,7 +111,7 @@ struct CommandLogTests {
                 command: CommandCall(cli: "acme", args: ["db", "SELECT tokens FROM message", "--format", "json"],
                                      timeout: 15, workingDirectory: .dedicated),
                 shapes: Self.definition.records.shapes))
-        _ = await log(definition, cli).days(last: 1)
+        _ = try await log(definition, cli).days(last: 1)
         #expect(ran.directory == DataSources.cliWorkingDirectory(platform: .current, homeDirectory: home,
                                                                 environment: { _ in nil }))
     }
@@ -119,7 +119,7 @@ struct CommandLogTests {
     @Test func `should count rows whose shape answers and skip the rest`() async throws {
         let epoch = Int(now.timeIntervalSince1970)
         let output = #"[{"id":"a","at":\#(epoch),"in":1000,"out":500}, {"kind":"user","at":\#(epoch)}, {"id":"c"}]"#
-        #expect(await log(Self.definition, cli(output: output)).days(last: 1)[0].totalTokens == 1500)
+        #expect(try await log(Self.definition, cli(output: output)).days(last: 1)[0].totalTokens == 1500)
     }
 
     // MARK: - The definition

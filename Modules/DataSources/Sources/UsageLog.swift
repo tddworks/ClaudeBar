@@ -39,16 +39,18 @@ public struct UsageLog: Sendable {
 
     /// Whether these logs can say what a day cost: a price list, or a cost
     /// every shape of the log writes itself. Without either every cost reads zero.
-    public var knowsCost: Bool { prices != nil || definition.records.shapes.allSatisfy { $0.cost != nil } }
+    public var knowsCost: Bool { prices != nil || (!definition.records.shapes.isEmpty && definition.records.shapes.allSatisfy { $0.cost != nil }) }
 
     /// One stat per day of `range`, every date present; a day with nothing
     /// is an empty day. Unreadable files are skipped; a command that fails,
-    /// or answers something its shapes cannot read, is an empty read.
+    /// or answers something its shapes cannot read, is an empty read. A log
+    /// a vendor's API answers throws instead: a read that failed is not an
+    /// empty day (daily-usage design §9).
     ///
     /// The reader is told from when to read and answers every record it has;
     /// `range` is cut here, never by the log.
-    public func days(in range: DateRange) async -> [DailyUsageStat] {
-        let raw = await reader.records(since: range.first)
+    public func days(in range: DateRange) async throws -> [DailyUsageStat] {
+        let raw = try await reader.records(since: range.first)
         if let scan = await reader.scan {
             AppLog.probes.info("Usage history: scanned the log's recent files (\(scan.reused) unchanged, \(scan.extended) appended, \(scan.reparsed) read in full)")
         }
@@ -64,12 +66,30 @@ public struct UsageLog: Sendable {
             AppLog.probes.debug("Usage history: routed at a local endpoint — unpriced models cost nothing today")
         }
         return DayAggregator.days(records, in: range, calendar: calendar, sessionGap: definition.sessionGap,
-                                  prices: prices, freeOn: freeDay)
+                                  prices: prices, freeOn: freeDay, vendorZone: vendorZone)
+    }
+
+    /// The clock a vendor buckets its series in, read from the definition's
+    /// `zone` — the value the login's settings filled. `nil` when this log is
+    /// not a vendor's, or names no known clock: a day total then falls on the
+    /// local day its instant is in.
+    var vendorZone: TimeZone? {
+        guard case .http(let call) = definition.records.source else { return nil }
+        return call.zone.flatMap { TimeZone(identifier: $0) }
+    }
+
+    /// Whether this log counts an account — a series a vendor's API answers —
+    /// instead of a tool's requests on this Mac (daily-usage design §9).
+    /// Shown, never summed across logins: whoever adds days across logins
+    /// reads this.
+    public var countsAnAccount: Bool {
+        if case .http = definition.records.source { return true }
+        return false
     }
 
     /// The `count` days ending today.
-    public func days(last count: Int) async -> [DailyUsageStat] {
-        await days(in: .last(count, endingOn: now(), calendar: calendar))
+    public func days(last count: Int) async throws -> [DailyUsageStat] {
+        try await days(in: .last(count, endingOn: now(), calendar: calendar))
     }
 }
 
@@ -116,18 +136,24 @@ extension UsageLog {
         public var definition: Definition { Definition(records: records, prices: prices) }
     }
 
-    /// The log: where its records are — files on this Mac, or the answer of
-    /// one fixed command or database query — and the shape a usage record is
-    /// written in, or its `shapes`, when the log writes one more than one
-    /// way. Paths are in the mapping's path language.
+    /// The log: where its records are — files on this Mac, the answer of one
+    /// fixed command or database query, or the series a vendor's API answers
+    /// — and the shape a usage record is written in, or its `shapes`, when
+    /// the log writes one more than one way. A vendor's log reads its answer
+    /// with a `script` instead (daily-usage design §9). Paths are in the
+    /// mapping's path language.
     public struct Records: Sendable, Equatable, Codable {
-        /// Where the records are. The three cases are the whole of it, so a
+        /// Where the records are. The four cases are the whole of it, so a
         /// log that holds more than one, or none, cannot be written at all.
         public let source: Source
         /// The ways the log writes a record, in order: a line is read by the
         /// first whose `where` holds, and by it alone. One, unless the
-        /// definition lists `shapes`.
+        /// definition lists `shapes` — and none for a log whose script reads
+        /// its answer.
         public let shapes: [Shape]
+        /// The script a whole answer is read with — a vendor's series, whose
+        /// answer is columns no path can line up (`UsageLog.HTTPCall`).
+        public let script: String?
 
         /// What a log is read from. A `command`'s answer needs no `format`: it
         /// is one JSON array whatever it holds, and how it is laid out is the
@@ -142,6 +168,9 @@ extension UsageLog {
             /// of the answer a record — the app's records without its CLI in
             /// between, so a subcommand's coming and going changes nothing.
             case sqlite(SQLiteCall)
+            /// The usage series a vendor's API answers, read with the key of
+            /// the data source `with` names (daily-usage design §9).
+            case http(HTTPCall)
         }
 
         /// A log that writes a record one way, its fields given inline.
@@ -168,17 +197,44 @@ extension UsageLog {
             self.init(source: .sqlite(sqlite), shapes: shapes)
         }
 
-        init(source: Source, shapes: [Shape]) {
+        /// A log a vendor's API answers, its whole answer read by `script`.
+        public init(http: HTTPCall, script: String) {
+            self.init(source: .http(http), shapes: [], script: script)
+        }
+
+        init(source: Source, shapes: [Shape], script: String? = nil) {
             self.source = source
             self.shapes = shapes
+            self.script = script
         }
 
         /// A record's fields sit inline or in `shapes`, never both; in a list
         /// every shape has a `where`, so none silently takes another's lines;
-        /// the log itself is files, a command or a database call — one of them.
+        /// the log itself is files, a command, a database call or a vendor's
+        /// series — one of them. A vendor's log reads its answer with a
+        /// script and names no record fields; every other log with a script
+        /// cannot be read yet.
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             let source = try Source(from: container)
+            let script = try container.decodeIfPresent(String.self, forKey: .script)
+            if case .http = source {
+                guard let script else {
+                    throw DecodingError.dataCorruptedError(forKey: .script, in: container,
+                        debugDescription: "An http log reads its answer with a script — no vendor answers rows yet.")
+                }
+                guard !container.contains(.shapes),
+                      ![CodingKeys.where, .at, .id, .model, .project, .tokens, .cost].contains(where: container.contains) else {
+                    throw DecodingError.dataCorruptedError(forKey: .script, in: container,
+                        debugDescription: "A log read from a script names no record fields.")
+                }
+                self.init(source: source, shapes: [], script: script)
+                return
+            }
+            guard script == nil else {
+                throw DecodingError.dataCorruptedError(forKey: .script, in: container,
+                    debugDescription: "Only an http log reads its answer with a script.")
+            }
             guard container.contains(.shapes) else {
                 self.init(source: source, shapes: [try Shape(from: decoder)])
                 return
@@ -197,24 +253,62 @@ extension UsageLog {
 
         /// A log read from files is written as before, so its fingerprint —
         /// and the days kept under it — stay put; a command's answer is named
-        /// by its command, a database's by its call.
+        /// by its command, a database's by its call, a vendor's by its call
+        /// and its script.
         public func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             switch source {
             case .command(let call): try container.encode(call, forKey: .command)
             case .sqlite(let call): try container.encode(call, forKey: .sqlite)
+            case .http(let call): try container.encode(call, forKey: .http)
             case .files(let glob, let format):
                 try container.encode(glob, forKey: .files)
                 try container.encode(format, forKey: .format)
             }
+            try container.encodeIfPresent(script, forKey: .script)
             if shapes.count == 1 {
                 try shapes[0].encode(to: encoder)
-            } else {
+            } else if shapes.count > 1 {
                 try container.encode(shapes, forKey: .shapes)
             }
         }
 
-        enum CodingKeys: String, CodingKey { case files, command, sqlite, format, shapes, `where`, at, id, model, project, tokens, cost }
+        enum CodingKeys: String, CodingKey { case files, command, sqlite, http, script, format, shapes, `where`, at, id, model, project, tokens, cost }
+    }
+
+    /// One call a vendor's usage API answers (daily-usage design §9): the
+    /// request — its url, headers and query, `{{token}}` and
+    /// `{{baseURL#host}}` filled from the credential at fetch time,
+    /// `{{since}}` and `{{until}}` by the reader — the clock its buckets are
+    /// cut in, and how long a window it takes. The key is the data source
+    /// `with` names, by its `kind`.
+    public struct HTTPCall: Sendable, Equatable, Codable {
+        /// The data source whose credential this reads with.
+        public let with: String
+        public let url: String
+        public let headers: [String: String]
+        public let query: [String: String]
+        /// The vendor's clock — the zone its buckets are cut in, as the
+        /// login's settings filled it. A platform without a probed clock has
+        /// no remote log.
+        public let zone: String?
+        /// A window this long, in days, still answers hours.
+        public let hours: Int?
+        /// The longest window, in days, one request may ask.
+        public let days: Int?
+
+        public init(with: String, url: String, headers: [String: String] = [:], query: [String: String] = [:],
+                    zone: String? = nil, hours: Int? = nil, days: Int? = nil) {
+            self.with = with
+            self.url = url
+            self.headers = headers
+            self.query = query
+            self.zone = zone
+            self.hours = hours
+            self.days = days
+        }
+
+        private enum CodingKeys: String, CodingKey { case with, url, headers, query, zone, hours, days }
     }
 
     /// One way a log writes a usage record, read whole: its own filter and
@@ -431,49 +525,68 @@ extension UsageLog {
 }
 
 extension UsageLog.Records.Source {
-    /// The JSON stays flat — `files` with `format`, `command`, or `sqlite` — so a
-    /// definition written before the sum was one keeps its fingerprint and
-    /// its kept days.
+    /// The JSON stays flat — `files` with `format`, `command`, `sqlite`, or
+    /// `http` — so a definition written before the sum was one keeps its
+    /// fingerprint and its kept days.
     init(from container: KeyedDecodingContainer<UsageLog.Records.CodingKeys>) throws {
         let command = try container.decodeIfPresent(CommandCall.self, forKey: .command)
         let sqlite = try container.decodeIfPresent(SQLiteCall.self, forKey: .sqlite)
         let files = try container.decodeIfPresent(String.self, forKey: .files)
-        switch (command, sqlite, files) {
-        case (.some(let call), .none, .none):
+        let http = try container.decodeIfPresent(UsageLog.HTTPCall.self, forKey: .http)
+        switch (command, sqlite, files, http) {
+        case (.some(let call), .none, .none, .none):
             self = .command(call)
-        case (.none, .some(let call), .none):
+        case (.none, .some(let call), .none, .none):
             self = .sqlite(call)
-        case (.none, .none, .some(let glob)):
+        case (.none, .none, .some(let glob), .none):
             self = .files(glob: glob, format: try container.decodeIfPresent(UsageLog.Format.self, forKey: .format) ?? .jsonLines)
+        case (.none, .none, .none, .some(let call)):
+            self = .http(call)
         default:
             throw DecodingError.dataCorruptedError(forKey: .files, in: container,
-                debugDescription: "A log is read from files, a command's answer or a database call — one of them, never more and never none.")
+                debugDescription: "A log is read from files, a command's answer, a database call or a vendor's series — one of them, never more and never none.")
         }
     }
 }
 
 extension DataSources {
-    /// A login's usage log, reading this platform's files or running this
-    /// platform's commands. `scripts` finds the price file shipped beside
+    /// A login's usage log, reading this platform's files, running this
+    /// platform's commands, or asking a vendor's API with the login's own
+    /// key. `scripts` finds the price file and the log script shipped beside
     /// the definition. Its days are the person's, in their OS's zone (#565).
     /// With `scans`, a log read from `jsonLines` files keeps what it read in
     /// that folder, so the next process reads only what was appended since.
+    /// A vendor's log (`records.source == .http`) reads with `credential` —
+    /// the lookup of the data source its call names, resolved as this login
+    /// resolves it for its quota — `secrets` scoped to the login, and the
+    /// real network unless one is handed in.
     public static func makeUsageLog(
         _ definition: UsageLog.Definition,
+        providerId: String = "",
         scripts: @escaping ScriptSource = { _ in nil },
+        credential: CredentialLookup? = nil,
+        secrets: (any SecretStore)? = nil,
+        loginShell: (@Sendable (String) -> String?)? = nil,
+        network: (any NetworkClient)? = nil,
         environment: @escaping @Sendable (String) -> String? = { ProcessInfo.processInfo.environment[$0] },
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
         scans: URL? = nil,
         now: @escaping @Sendable () -> Date = { Date() }
     ) -> UsageLog {
-        makeUsageLog(definition, platform: .current, scripts: scripts, environment: environment,
+        makeUsageLog(definition, platform: .current, providerId: providerId, scripts: scripts, credential: credential,
+                     secrets: secrets, loginShell: loginShell, network: network, environment: environment,
                      homeDirectory: homeDirectory, scans: scans, now: now)
     }
 
     static func makeUsageLog(
         _ definition: UsageLog.Definition,
         platform: Platform,
+        providerId: String = "",
         scripts: @escaping ScriptSource = { _ in nil },
+        credential: CredentialLookup? = nil,
+        secrets: (any SecretStore)? = nil,
+        loginShell: (@Sendable (String) -> String?)? = nil,
+        network: (any NetworkClient)? = nil,
         environment: @escaping @Sendable (String) -> String? = { ProcessInfo.processInfo.environment[$0] },
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
         scans: URL? = nil,
@@ -485,7 +598,9 @@ extension DataSources {
         encoder.outputFormatting = .sortedKeys
         var hash = SHA256()
         // Other apps are read on their own, so they never change how these days were summed.
-        // A command's answer is named by its command; a log's records by their path, a database's by its call.
+        // A command's answer is named by its command; a log's records by their path, a database's by its call,
+        // a vendor's series by its call — its zone is filled before it comes here, so a platform
+        // changed reads as another log.
         let source: UsageLog.Records.Source
         switch definition.records.source {
         case .command(let call):
@@ -496,8 +611,10 @@ extension DataSources {
         case .sqlite(let call):
             source = .sqlite(SQLiteCall(path: PathPattern(Paths.fingerprintPath(call.path.description, homeDirectory: homeDirectory, environment: pathsEnvironment)),
                                         queries: call.queries))
+        case .http(let call):
+            source = .http(call)
         }
-        let records = UsageLog.Records(source: source, shapes: definition.records.shapes)
+        let records = UsageLog.Records(source: source, shapes: definition.records.shapes, script: definition.records.script)
         let own = UsageLog.Definition(records: records, prices: definition.prices,
                                       freeWhen: definition.freeWhen, sessionGap: definition.sessionGap)
         hash.update(data: (try? encoder.encode(own)) ?? Data())
@@ -505,15 +622,23 @@ extension DataSources {
             hash.update(data: Data(expand(files).utf8))
         }
         hash.update(data: Data((definition.prices.flatMap { scripts($0.file) } ?? "").utf8))
+        // The log script is the reading, as a price file is the pricing.
+        hash.update(data: Data((definition.records.script.flatMap { scripts($0) } ?? "").utf8))
         hash.update(data: Data("\(DayAggregator.summingVersion)\n".utf8))
         let fingerprint = hash.finalize().map { String(format: "%02x", $0) }.joined()
         // What a scan keeps is records, already timed in the person's zone: kept apart per zone.
         let scanName = SHA256.hash(data: Data("\(fingerprint)\n\(platform.calendar.timeZone.identifier)".utf8))
             .map { String(format: "%02x", $0) }.joined()
+        let credentials = credential.map {
+            DataSources.makeCredential($0, providerId: providerId, platform: platform, secrets: secrets,
+                                       loginShell: loginShell, environment: environment, homeDirectory: homeDirectory)
+        }
         return UsageLog(
             definition: definition,
             reader: LogReader(definition.records, expand: expand, platform: platform,
                               homeDirectory: homeDirectory, environment: pathsEnvironment,
+                              scripts: scripts, network: network ?? SameOriginRedirectClient.shared,
+                              credentials: credentials, now: now,
                               kept: scans?.appendingPathComponent(scanName + ".json")),
             prices: definition.prices.flatMap { PriceList.load($0.file, from: scripts) },
             localEndpoint: definition.freeWhen?.localEndpoint.map { LocalEndpoint(file: Paths.resolve($0.file, homeDirectory: homeDirectory, environment: pathsEnvironment), url: $0.url) },
