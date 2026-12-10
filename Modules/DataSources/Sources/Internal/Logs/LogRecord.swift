@@ -3,6 +3,16 @@ import Foundation
 /// One usage record, whatever log it came from — the shape every reader
 /// yields, so nothing after the reader knows which tool wrote it.
 struct LogRecord: Sendable, Equatable, Codable {
+    /// What one record stands for: a request — every record every reader
+    /// yields today — or one bucket a vendor's log answers, an hour's or a
+    /// day's total (daily-usage design §9). Only a request makes sessions
+    /// and working time.
+    enum Grain: Sendable, Equatable, Codable {
+        case request
+        case hour
+        case day
+    }
+
     let at: Date
     /// The record's identity, when every `id` path answered; `nil` is never
     /// merged with another record.
@@ -21,9 +31,13 @@ struct LogRecord: Sendable, Equatable, Codable {
     let total: Int?
     /// The log's own cost, which wins over any price.
     let cost: Decimal?
+    /// What the record stands for; `.request` unless a vendor's script says
+    /// otherwise.
+    let grain: Grain
 
     init(at: Date, id: String? = nil, model: String? = nil, project: String? = nil, input: Int = 0, output: Int = 0,
-         cacheWrite: Int = 0, cacheWrite1h: Int = 0, cacheRead: Int = 0, total: Int? = nil, cost: Decimal? = nil) {
+         cacheWrite: Int = 0, cacheWrite1h: Int = 0, cacheRead: Int = 0, total: Int? = nil, cost: Decimal? = nil,
+         grain: Grain = .request) {
         self.at = at
         self.id = id
         self.model = model
@@ -35,6 +49,45 @@ struct LogRecord: Sendable, Equatable, Codable {
         self.cacheRead = cacheRead
         self.total = total
         self.cost = cost
+        self.grain = grain
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        at = try container.decode(Date.self, forKey: .at)
+        id = try container.decodeIfPresent(String.self, forKey: .id)
+        model = try container.decodeIfPresent(String.self, forKey: .model)
+        project = try container.decodeIfPresent(String.self, forKey: .project)
+        input = try container.decodeIfPresent(Int.self, forKey: .input) ?? 0
+        output = try container.decodeIfPresent(Int.self, forKey: .output) ?? 0
+        cacheWrite = try container.decodeIfPresent(Int.self, forKey: .cacheWrite) ?? 0
+        cacheWrite1h = min(try container.decodeIfPresent(Int.self, forKey: .cacheWrite1h) ?? 0, cacheWrite)
+        cacheRead = try container.decodeIfPresent(Int.self, forKey: .cacheRead) ?? 0
+        total = try container.decodeIfPresent(Int.self, forKey: .total)
+        cost = try container.decodeIfPresent(Decimal.self, forKey: .cost)
+        grain = try container.decodeIfPresent(Grain.self, forKey: .grain) ?? .request
+    }
+
+    /// Written as it is read; a request writes no grain, so what a scan and
+    /// a ledger kept before grain existed reads back byte for byte.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(at, forKey: .at)
+        try container.encodeIfPresent(id, forKey: .id)
+        try container.encodeIfPresent(model, forKey: .model)
+        try container.encodeIfPresent(project, forKey: .project)
+        try container.encode(input, forKey: .input)
+        try container.encode(output, forKey: .output)
+        try container.encode(cacheWrite, forKey: .cacheWrite)
+        try container.encode(cacheWrite1h, forKey: .cacheWrite1h)
+        try container.encode(cacheRead, forKey: .cacheRead)
+        try container.encodeIfPresent(total, forKey: .total)
+        try container.encodeIfPresent(cost, forKey: .cost)
+        if grain != .request { try container.encode(grain, forKey: .grain) }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case at, id, model, project, input, output, cacheWrite, cacheWrite1h, cacheRead, total, cost, grain
     }
 
     /// Input and output — what *TODAY'S USAGE* counts as tokens.

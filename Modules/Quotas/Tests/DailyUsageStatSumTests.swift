@@ -25,6 +25,34 @@ struct DailyUsageStatSumTests {
                                                   cachedSavings: Decimal(string: "1.5")!))
     }
 
+    /// A day a vendor's log counts knows no sessions — a count of its rows
+    /// would be a count of its models — and two days added up know their
+    /// sessions only when both do (daily-usage design §9).
+    @Test func `should not know sessions when one day of the sum does not`() {
+        let counted = DailyUsageStat(date: date, totalCost: 4, totalTokens: 100, workingTime: 600, sessionCount: 1)
+        let total = DailyUsageStat(date: date, totalCost: 2, totalTokens: 50, workingTime: 0, sessionCount: nil)
+
+        let sum = counted + total
+
+        #expect(sum.sessionCount == nil)
+        #expect((total + total).sessionCount == nil)
+        #expect((counted + counted).sessionCount == 2)
+    }
+
+    /// A day kept before sessions could be unknown decodes as known.
+    @Test func `should decode a day kept without a session key as one that knows its sessions`() throws {
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        let known = DailyUsageStat(date: date, totalCost: 1, totalTokens: 10, workingTime: 60, sessionCount: 2)
+        let unknown = DailyUsageStat(date: date, totalCost: 1, totalTokens: 10, workingTime: 0, sessionCount: nil)
+
+        let decodedKnown = try decoder.decode(DailyUsageStat.self, from: encoder.encode(known))
+        let decodedUnknown = try decoder.decode(DailyUsageStat.self, from: encoder.encode(unknown))
+
+        #expect(decodedKnown.sessionCount == 2)
+        #expect(decodedUnknown.sessionCount == nil)
+    }
+
     /// A day keeps one line per model, in name order: a model both days name
     /// is one line.
     @Test func `should keep one line per model when two days of one date add up`() {

@@ -45,7 +45,9 @@ public struct Recap: Sendable, Equatable {
     public struct Figures: Sendable, Equatable {
         /// The range's total in the unit.
         public let total: Double
-        public let sessions: Int
+        /// The sessions over the range — `nil` when a day of it knows none
+        /// (daily-usage design §9).
+        public let sessions: Int?
         public let workingTime: TimeInterval
         /// The days that held anything.
         public let activeDays: Int
@@ -67,13 +69,13 @@ public struct Recap: Sendable, Equatable {
         public var dailyAverage: Double? { activeDays > 0 ? total / Double(activeDays) : nil }
 
         /// The total over the sessions — nil when the logs count none.
-        public var perSession: Double? { sessions > 0 ? total / Double(sessions) : nil }
+        public var perSession: Double? { sessions.flatMap { $0 > 0 ? total / Double($0) : nil } }
 
         /// A figure as a number — nil when the range doesn't have it.
         public func value(of figure: Figure) -> Double? {
             switch figure {
             case .total: total
-            case .sessions: Double(sessions)
+            case .sessions: sessions.map(Double.init)
             case .workingTime: workingTime
             case .activeDays: Double(activeDays)
             case .dailyAverage: dailyAverage
@@ -114,8 +116,8 @@ public struct Recap: Sendable, Equatable {
     public let cacheSavings: Decimal
     /// The time worked over the range.
     public let workingTime: TimeInterval
-    /// The sessions over the range.
-    public let sessions: Int
+    /// The sessions over the range — nil when a day of it knows none.
+    public let sessions: Int??
     /// The tokens beside a total read in another unit — nil when the total is
     /// already tokens, so the page never says one number twice.
     public let tokens: Double?

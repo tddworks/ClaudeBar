@@ -10,18 +10,29 @@ enum DayAggregator {
     /// Bumped when how days are summed changes. The log's fingerprint
     /// carries it, so kept days are summed again — a ledger is a cache, not
     /// a record.
-    static let summingVersion = 2
+    static let summingVersion = 3
 
-    /// One stat per day of `range`, every date present.
+    /// One stat per day of `range`, every date present. A day total a
+    /// vendor's log answered names its date on the vendor's clock
+    /// (`vendorZone`, daily-usage design §9): placed on that date in the
+    /// reader's calendar, wherever the Mac sits. Every other record falls on
+    /// the local day its own time does.
     /// - Parameter freeOn: the day an unpriced model costs nothing — the day
     ///   that holds now, when the route is local.
     static func days(_ records: [LogRecord], in range: DateRange, calendar: Calendar, sessionGap: Double?,
-                     prices: PriceList?, freeOn: Date?) -> [DailyUsageStat] {
-        let byDay = Dictionary(grouping: records.filter { range.contains($0.at, calendar: calendar) }) {
-            calendar.startOfDay(for: $0.at)
+                     prices: PriceList?, freeOn: Date?, vendorZone: TimeZone? = nil) -> [DailyUsageStat] {
+        let placed = records.map { record -> (day: Date, record: LogRecord) in
+            guard record.grain == .day, let vendorZone else { return (record.at, record) }
+            var vendor = Calendar(identifier: .gregorian)
+            vendor.timeZone = vendorZone
+            let named = vendor.dateComponents([.year, .month, .day], from: record.at)
+            return (calendar.date(from: named) ?? record.at, record)
+        }
+        let byDay = Dictionary(grouping: placed.filter { range.contains($0.day, calendar: calendar) }) {
+            calendar.startOfDay(for: $0.day)
         }
         return range.days(in: calendar).map { day in
-            stat(byDay[day] ?? [], on: day, calendar: calendar, sessionGap: sessionGap, prices: prices,
+            stat(byDay[day]?.map { $0.record } ?? [], on: day, calendar: calendar, sessionGap: sessionGap, prices: prices,
                  servedLocally: day == freeOn)
         }
     }
@@ -29,6 +40,12 @@ enum DayAggregator {
     static func stat(_ records: [LogRecord], on day: Date, calendar: Calendar, sessionGap: Double?,
                      prices: PriceList?, servedLocally: Bool) -> DailyUsageStat {
         guard !records.isEmpty else { return .empty(for: day) }
+        // A day total is the whole of the day (daily-usage design §9): no
+        // hour lines beside it, or its tokens would be read twice. Sessions
+        // and working time come from requests alone — a count of a vendor's
+        // rows would be a count of its models.
+        let hasDayTotal = records.contains { $0.grain == .day }
+        let allRequests = records.allSatisfy { $0.grain == .request }
         var cost: Decimal = 0
         var savings: Decimal = 0
         var models: [String: Spend] = [:]
@@ -58,9 +75,12 @@ enum DayAggregator {
             // happens, so a day is never kept with a path. What no project
             // names is the day's remainder, the day's own to work out.
             // …and to the hour of the day it was written in, in the log's
-            // own calendar, as the day itself is.
-            let hour = calendar.component(.hour, from: record.at)
-            hours[hour, default: .none] = hours[hour, default: .none] + spend
+            // own calendar, as the day itself is — a request's or a vendor's
+            // hour bucket's, never a day total's.
+            if !hasDayTotal {
+                let hour = calendar.component(.hour, from: record.at)
+                hours[hour, default: .none] = hours[hour, default: .none] + spend
+            }
             let project = record.project.map { ProjectUsageLine.name(of: $0) } ?? ""
             if !project.isEmpty {
                 projects[project, default: .none] = projects[project, default: .none] + spend
@@ -75,7 +95,10 @@ enum DayAggregator {
         if let unnamed = models[""] {
             lines.append(ModelUsageLine(model: "", spend: unnamed))
         }
-        let (workingTime, sessions) = sessionsAndTime(records, gap: sessionGap)
+        let (workingTime, sessions): (TimeInterval, Int?) = allRequests ? {
+            let (time, count) = sessionsAndTime(records, gap: sessionGap)
+            return (time, count)
+        }() : (0, nil)
         return DailyUsageStat(
             date: day,
             totalCost: cost,
@@ -90,7 +113,7 @@ enum DayAggregator {
             lines: lines,
             // The named projects, in name order; the remainder is the day's.
             projects: projects.sorted { $0.key < $1.key }.map { ProjectUsageLine(project: $0.key, spend: $0.value) },
-            hours: .known(hours.sorted { $0.key < $1.key }.map { HourUsageLine(hour: $0.key, spend: $0.value) })
+            hours: hasDayTotal ? .notKept : .known(hours.sorted { $0.key < $1.key }.map { HourUsageLine(hour: $0.key, spend: $0.value) })
         )
     }
 

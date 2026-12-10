@@ -41,9 +41,12 @@ public struct Days: Sendable, Equatable {
         knowsCost && stats.contains { $0.totalCost > 0 }
     }
 
-    /// The units this range offers, in order — no cost when no day holds one.
+    /// The units this range offers, in order — no cost when no day holds one,
+    /// no cache when no day read or wrote the cache (daily-usage design §9).
     public var units: [Unit] {
-        hasCost ? Unit.allCases : Unit.allCases.filter { $0 != .cost }
+        var offered = hasCost ? Unit.allCases : Unit.allCases.filter { $0 != .cost }
+        if !stats.contains(where: { $0.totalCacheTokens > 0 }) { offered.removeAll { $0 == .cache } }
+        return offered
     }
 
     /// The unit a view opens on: cost when the range offers it, tokens when not.
@@ -112,8 +115,17 @@ public struct Days: Sendable, Equatable {
     /// The time worked over the range.
     public var workingTime: TimeInterval { stats.reduce(0) { $0 + $1.workingTime } }
 
-    /// The sessions over the range.
-    public var sessions: Int { stats.reduce(0) { $0 + $1.sessionCount } }
+    /// The sessions over the range — nil when a day of it knows none
+    /// (daily-usage design §9): two days added up know their sessions only
+    /// when both do.
+    public var sessions: Int? {
+        var total = 0
+        for day in stats {
+            guard let count = day.sessionCount else { return nil }
+            total += count
+        }
+        return total
+    }
 
     /// The days of the range that held anything.
     public var activeDays: Int { stats.count { !$0.isEmpty } }
