@@ -2,6 +2,9 @@ import Foundation
 import Quotas
 import Testing
 @testable import DataSources
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// A vendor's series, read window by window: whole days oldest first and the
 /// open hours in one request, on the vendor's clock, with the data source's
