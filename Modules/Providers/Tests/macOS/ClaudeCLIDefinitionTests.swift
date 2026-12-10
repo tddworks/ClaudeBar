@@ -251,7 +251,7 @@ struct ClaudeCLIDefinitionTests {
         // new tabbed CLI output (no account info in the /usage tab)
         let claude = try ClaudeHarness()
         defer { claude.cleanUp() }
-        try claude.writeClaudeConfig(email: "user@example.com", displayName: "testuser")
+        try claude.writeClaudeConfig(email: "user@example.com", organization: "Acme")
 
         let snapshot = try claude.readRawUsageScreen("""
           Status   Config   Usage
@@ -272,7 +272,7 @@ struct ClaudeCLIDefinitionTests {
 
         // account info from config, tier from CLI output
         #expect(snapshot.accountEmail == "user@example.com")
-        #expect(snapshot.accountOrganization == "testuser")
+        #expect(snapshot.accountOrganization == "Acme")
         #expect(snapshot.quotas.count >= 1)
         #expect(snapshot.sessionQuota?.percentRemaining == 99)
     }

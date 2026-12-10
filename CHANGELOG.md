@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **One Claude email in two organizations can be two accounts**: a Team seat and a personal Max plan are no longer refused as "already listed". Each shows its own limits, and the new one is named after its organization. ([#722](https://github.com/tddworks/ClaudeBar/issues/722))
+
 ---
 
 ## [0.5.36] - 2026-12-10

@@ -39,6 +39,18 @@ struct AccountNamesTests {
         #expect(codex.accounts[1].displayName == "a@example.com")
     }
 
+    @Test
+    func `should start a name field with the login's label, else its email, never the product's name`() throws {
+        let codex = try codex(InMemoryProviderSettings(), [
+            login("a", email: "a@example.com", label: "Work"),
+            login("b", email: "b@example.com"),
+        ])
+
+        #expect(codex.accounts[1].ownName == "Work")
+        #expect(codex.accounts[2].ownName == "b@example.com")
+        #expect(codex.defaultAccount.ownName == nil)
+    }
+
     // MARK: - The pill's name
 
     @Test

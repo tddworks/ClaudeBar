@@ -36,7 +36,7 @@ struct ProviderAccountsCard: View {
 
             ForEach(Array(provider.accounts.enumerated()), id: \.element.id) { index, account in
                 AccountRow(account: account, inUse: provider.inUse, index: index, text: text, monitor: monitor,
-                           onRename: { newName = account.label.isEmpty ? (account.accountEmail ?? "") : account.label; renaming = account },
+                           onRename: { newName = account.ownName ?? ""; renaming = account },
                            onRemove: { removing = account },
                            onReauth: { reauth(account) })
                     .draggable(account.id)

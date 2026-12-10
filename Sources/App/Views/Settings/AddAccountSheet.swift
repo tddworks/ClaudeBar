@@ -115,11 +115,11 @@ struct AddAccountSheet: View {
                     Button("Retry") { verify(account) }
                     // Only a login ClaudeBar knows the owner of may stay unchecked.
                     if account.madeBy != .form {
-                        Button("Add anyway") { name = account.accountEmail ?? ""; step = .name(account) }
+                        Button("Add anyway") { name = account.ownName ?? ""; step = .name(account) }
                     }
                 } else {
                     Spacer()
-                    Button("Next") { name = account.accountEmail ?? ""; step = .name(account) }
+                    Button("Next") { name = account.ownName ?? ""; step = .name(account) }
                         .keyboardShortcut(.defaultAction)
                         .disabled({ if case .running = fetch { return true }; return false }())
                 }

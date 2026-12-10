@@ -17,12 +17,13 @@ struct DetectionTests {
     }
 
     /// A custom definition file, as *Add Provider* saves it.
-    private func write(custom id: String, name: String, order: Int? = nil) throws {
+    private func write(custom id: String, name: String, order: Int? = nil, identity: String? = nil) throws {
         try FileManager.default.createDirectory(at: custom, withIntermediateDirectories: true)
         let order = order.map { #","order":\#($0)"# } ?? ""
+        let identity = identity.map { #","identity":\#($0)"# } ?? ""
         let json = #"""
         {"profile":{"id":"\#(id)","name":"\#(name)"}\#(order),"defaultDataSource":"api",
-         "dataSources":[{"kind":"api","fetch":{"file":{"path":"~/x.json"}},"mapping":{"json":{"quotas":[]}}}]}
+         "dataSources":[{"kind":"api","fetch":{"file":{"path":"~/x.json"}},"mapping":{"json":{"quotas":[]}}\#(identity)}]}
         """#
         try Data(json.utf8).write(to: custom.appendingPathComponent("\(id).json"))
     }
@@ -76,6 +77,15 @@ struct DetectionTests {
         try write(custom: "custom-fine", name: "Fine")
 
         #expect(detect().contains { $0.id == "custom-fine" })
+    }
+
+    @Test
+    func `should leave out a provider whose login check is written the old way, never run it unchecked`() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write(custom: "custom-old", name: "Old", identity: #"{"field":"account","equals":"acct-1"}"#)
+        try write(custom: "custom-now", name: "Now", identity: #"{"person":"acct-1"}"#)
+
+        #expect(detect().filter { $0.profile.origin == .custom }.map(\.id) == ["custom-now"])
     }
 
     @Test

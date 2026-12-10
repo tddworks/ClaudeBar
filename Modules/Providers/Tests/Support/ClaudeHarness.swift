@@ -130,10 +130,10 @@ struct ClaudeHarness {
     // MARK: - Files
 
     /// `~/.claude.json` with the account fields the CLI data source reads.
-    func writeClaudeConfig(email: String? = nil, displayName: String? = nil, billingType: String? = nil, extra: [String: Any] = [:]) throws {
+    func writeClaudeConfig(email: String? = nil, organization: String? = nil, billingType: String? = nil, extra: [String: Any] = [:]) throws {
         var account: [String: Any] = [:]
         if let email { account["emailAddress"] = email }
-        if let displayName { account["displayName"] = displayName }
+        if let organization { account.merge(Self.organization(organization)) { _, new in new } }
         if let billingType { account["billingType"] = billingType }
         var config = extra
         if !account.isEmpty { config["oauthAccount"] = account }
@@ -172,10 +172,12 @@ struct ClaudeHarness {
     /// A separate Claude config folder (`CLAUDE_CONFIG_DIR`) signed in as
     /// `email`: its `.claude.json` and `.credentials.json`.
     @discardableResult
-    func writeLogin(in name: String, email: String?, token: String = "token") throws -> URL {
+    func writeLogin(in name: String, email: String?, organization: String? = nil, token: String = "token") throws -> URL {
         let folder = home.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let config: [String: Any] = email.map { ["oauthAccount": ["emailAddress": $0]] } ?? [:]
+        var account: [String: Any] = email.map { ["emailAddress": $0] } ?? [:]
+        if let organization { account.merge(Self.organization(organization)) { _, new in new } }
+        let config: [String: Any] = account.isEmpty ? [:] : ["oauthAccount": account]
         try JSONSerialization.data(withJSONObject: config).write(to: folder.appendingPathComponent(".claude.json"))
         let oauth: [String: Any] = [
             "accessToken": token, "subscriptionType": "pro",
@@ -184,6 +186,11 @@ struct ClaudeHarness {
         try JSONSerialization.data(withJSONObject: ["claudeAiOauth": oauth])
             .write(to: folder.appendingPathComponent(".credentials.json"))
         return folder
+    }
+
+    /// An organization as `.claude.json` names it: "Acme" has the id `org-Acme`.
+    private static func organization(_ name: String) -> [String: Any] {
+        ["organizationUuid": "org-\(name)", "organizationName": name]
     }
 
     static func response(_ status: Int, _ headers: [String: String] = [:]) -> HTTPURLResponse {

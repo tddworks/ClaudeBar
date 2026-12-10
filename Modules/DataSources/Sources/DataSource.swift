@@ -70,21 +70,14 @@ public struct DataSource: Sendable {
     /// needed), belongs to the expected account, and the CLI exists.
     public func isReady() async -> Bool {
         guard requiredFiles.allSatisfy({ FileManager.default.fileExists(atPath: $0) }) else { return false }
-        var credential: Credential?
-        if let credentials {
-            guard let found = try? credentials.find() else { return false }
-            credential = found.credential
-        }
-        guard isExpectedLogin(credential) else { return false }
+        guard hasKey, isExpectedLogin else { return false }
         return fetcher.isReady()
     }
 
-    /// What an identity field holds — the account id, the email — read from
-    /// the credential or a context file. Never a token; `nil` when nothing
-    /// answers.
-    public func value(of field: IdentityField) -> String? {
-        let credential = (try? credentials?.find())?.credential
-        return read(field, credential: credential.map { Credential(Self.withoutSecrets($0.values)) })
+    /// *Signed in as …* — read from the vendor's file, without asking the
+    /// vendor. `nil` when the definition names no file, or it names no one.
+    public var signedInAs: SignedInAs.Who? {
+        contextFiles[SignedInAs.name].flatMap { SignedInAs.Who($0.fields()) }
     }
 
     /// Looks up the key and fetches. Nothing is mapped and nothing is saved.
@@ -173,23 +166,15 @@ public struct DataSource: Sendable {
         return credential
     }
 
-    private func read(_ field: IdentityField, credential: Credential?) -> String? {
-        switch field {
-        case .credential(let name): credential?[name]
-        case .context(let file, let field): contextFiles[file]?.fields()[field]
-        }
-    }
-
-    private func isExpectedLogin(_ credential: Credential?) -> Bool {
+    private var isExpectedLogin: Bool {
         guard let identity = definition.identity else { return true }
-        return read(identity.field, credential: credential) == identity.equals
+        return signedInAs?.identity.isSame(as: identity) == true
     }
 
-    /// Fails closed when the login now belongs to another account.
-    private func checkIdentity(_ credential: Credential?) throws {
-        guard let identity = definition.identity else { return }
-        guard isExpectedLogin(credential) else {
-            throw DataSourceError(.lookup, .sessionExpired(hint: identity.hint))
+    /// Fails closed when the folder is now signed in to another login.
+    private func checkSignedIn() throws {
+        guard isExpectedLogin else {
+            throw DataSourceError(.lookup, .sessionExpired(hint: DataSourceDefinition.differentAccount))
         }
     }
 
@@ -200,11 +185,9 @@ public struct DataSource: Sendable {
             throw DataSourceError(.lookup, .authenticationRequired)
         }
         var found = try lookUp()
-        try checkIdentity(found?.credential)
+        try checkSignedIn()
         let result = try await fetchWith(&found)
-        if definition.identity != nil {
-            try checkIdentity((try? credentials?.find())?.credential)
-        }
+        try checkSignedIn()
         return result
     }
 

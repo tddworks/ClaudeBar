@@ -288,19 +288,21 @@ public final class Accounts {
         guard home != defaultHome else {
             throw UsageError.executionFailed("This is the default \(name) login, which is already listed.")
         }
-        let values = [ProviderDefinition.Accounts.folderValue: home]
-        guard let login = signedIn(to: home, rule: rule), let accountId = login.accountId, let email = login.email else {
+        guard let who = signedIn(to: home), let email = who.email else {
             throw UsageError.executionFailed(rule.notSignedIn ?? "No \(name) login found in this folder.")
         }
-        let listed = logins.contains {
-            $0.values[ProviderDefinition.Accounts.accountIdValue] == accountId || $0.folder?.url.resolvingSymlinksInPath().path == home
-        }
-        guard accountId != plainAccountId(rule: rule), !listed else {
+        let plain = plainSignedInAs
+        let listed = [plain?.identity].compactMap { $0 } + logins.compactMap(identity(of:))
+        guard !listed.contains(where: who.identity.isSame), !logins.contains(where: { $0.folder?.url.resolvingSymlinksInPath().path == home }) else {
             throw UsageError.executionFailed("This \(name) account is already listed.")
         }
+        // Two logins with one email are told apart by their organization, and
+        // a name that repeats the email wouldn't (#722).
+        let organization = who.isInOwnOrganization ? "Personal" : who.organization ?? ""
+        let emailIsTaken = plain?.email == email || logins.contains { $0.email == email }
         let config = ProviderAccountConfig(
-            accountId: UUID().uuidString.lowercased(), label: "", email: email,
-            probeConfig: values.merging([ProviderDefinition.Accounts.accountIdValue: accountId]) { _, id in id },
+            accountId: UUID().uuidString.lowercased(), label: emailIsTaken ? organization : "", email: email,
+            probeConfig: who.identity.savedValues.merging([ProviderDefinition.Accounts.folderValue: home]) { _, folder in folder },
             madeBy: folder.madeBy
         )
         guard let account = add(config) else {
@@ -309,21 +311,29 @@ public final class Accounts {
         return account
     }
 
-    /// Who the plain login is, read the way an added folder's login is.
-    private func plainAccountId(rule: ProviderDefinition.Accounts.Folder) -> String? {
+    /// Who the plain login is right now: it is bound to no one.
+    private var plainSignedInAs: SignedInAs.Who? {
         let sources = (try? configuration.sources(for: [:], isDefault: true)) ?? []
-        return sources.lazy.map { self.makeDataSource($0, self.id) }.compactMap { $0.value(of: rule.signedInAs.id) }.first
+        return sources.lazy.compactMap { self.makeDataSource($0, self.id).signedInAs }.first
     }
 
-    /// Who is signed in with these values — *Signed in as …*, read through
-    /// the first data source that looks up a key. A folder whose key does not
+    /// Who an added login is. One saved before its organization was kept
+    /// takes the organization its folder holds, while the same person is
+    /// still signed in there.
+    private func identity(of account: Account) -> Identity? {
+        guard let saved = account.identity, saved.organization == nil, let folder = account.folder,
+              let now = signedIn(to: folder.url.path)?.identity, now.isSame(as: saved) else { return account.identity }
+        return now
+    }
+
+    /// Who is signed in to a folder — *Signed in as …*, read through the
+    /// first data source that looks up a key. A folder whose key does not
     /// answer holds no login, whatever else it holds.
-    private func signedIn(to folder: String, rule: ProviderDefinition.Accounts.Folder) -> (accountId: String?, email: String?)? {
+    private func signedIn(to folder: String) -> SignedInAs.Who? {
         guard let source = try? configuration.running.dataSources(findingWhoIsSignedInTo: folder)
             .first(where: { $0.credential != nil }) else { return nil }
         let live = makeDataSource(source, "\(id).new")
-        guard live.hasKey else { return nil }
-        return (live.value(of: rule.signedInAs.id).flatMap { $0.isEmpty ? nil : $0 }, live.value(of: rule.signedInAs.email))
+        return live.hasKey ? live.signedInAs : nil
     }
 }
 

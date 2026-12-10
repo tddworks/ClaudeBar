@@ -34,7 +34,8 @@ public struct DataSourceDefinition: Sendable, Equatable, Codable {
     /// Files that must exist before anything runs — a CLI that finds no
     /// login may open a browser login on its own (#216). Missing: *Key needed*.
     public let requiresFiles: [String]
-    /// The credential must belong to this account, before and after the fetch.
+    /// Whose usage it may read: who must be signed in, before and after the
+    /// fetch — an added login's.
     public let identity: Identity?
     /// A background or popover-open refresh must not run this data source
     /// until one explicit refresh has succeeded (#216).
@@ -310,20 +311,5 @@ public enum Recovery: Sendable, Equatable, Codable {
             try patch.encode(keys, forKey: .keys)
             try patch.encode(value, forKey: .value)
         }
-    }
-}
-
-/// Whose login this must be: the value `field` points at equals `equals`, or the
-/// session is treated as expired with `hint` — a folder signed in to another
-/// account never reports that account's usage as this one's.
-public struct Identity: Sendable, Equatable, Codable {
-    public let field: IdentityField
-    public let equals: String
-    public let hint: String?
-
-    public init(field: IdentityField, equals: String, hint: String? = nil) {
-        self.field = field
-        self.equals = equals
-        self.hint = hint
     }
 }

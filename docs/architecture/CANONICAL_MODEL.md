@@ -146,9 +146,16 @@ Monitor  ◆                                  THE ROOT — what the menu bar is 
 │       │   └── Account  ◆                  A LOGIN YOU PAY FOR — who, and what we last saw. No behaviour
 │       │       ├── id: Account.ID          `<provider>` for the default, `<provider>.<acct>` for an added one
 │       │       ├── providerId          its product, by id — a value, never a reference
-│       │       ├── label · email           what you gave, or the login file holds — names the pill
-│       │       ├── values                  its account-scope settings — the Codex folder, the login's
-│       │       │                           account id; a secret as a reference. The default login's
+│       │       ├── identity: Identity?  ◇  WHO IT IS — fixed when a signed-in folder is added. nil for the
+│       │       │   │                       default login (whoever is signed in on this Mac) and for one
+│       │       │   │                       added by its key, where no file says who
+│       │       │   ├── person              the vendor's id for them: an email, an account id
+│       │       │   ├── organization?       the vendor's id for it, where one person can be in several
+│       │       │   └── isSame(as:)         "already listed" · "a different account". ← THE RULE, one owner
+│       │       ├── label · email           what you gave, or the login file holds — names the pill;
+│       │       │                           what it is CALLED, never who it is
+│       │       ├── values                  its account-scope settings — the Codex folder; a secret
+│       │       │                           as a reference. The default login's
 │       │       │                           folder is the definition's `folder.default`
 │       │       ├── isPaused                PAUSE without forgetting — no refresh, no pill, no judgement.
 │       │       │                           Its last numbers stay, printed as *last seen*. "Remove" forgets
@@ -450,6 +457,8 @@ definition.missingSettings           → [Setting]    Import: "Key needed"
 | a provider is the PRODUCT and an account a LOGIN: how to fetch, the data source choice, the look and the provider-scope settings are the provider's, once; who, its values, what we saw and whether the last fetch worked are the account's | `Provider` · `Account` |
 | a login knows only itself: it names its product by id and never refers to it; anything product-level about a login is asked of its provider, found through `Providers.provider(of:)` — a stale login never crashes, nothing leaks | `Account` · `Providers` |
 | accounts are SIMULTANEOUS — every enabled login is fetched and shown side by side under its provider; the popover shows the selected provider's. (A vendor that allows one live login at a time would add an `active` account; none does today) | `Monitor.selection` |
+| **a login's identity is a person in an organization**: a vendor gives one person a separate plan, with its own limits, in each. Two identities are the same when both match; where either doesn't name its organization, the person alone decides. *Already listed* and the check around every fetch ask this one question. An email or an organization's name is what a login is CALLED, never who it is (#722) | `Identity` |
+| an added login keeps the identity it was added with, and a fetch that finds another one signed in shows no usage. The default login is bound to none: it is whoever is signed in on this Mac | `Account.identity` · `DataSource` |
 | one definition serves every account: the account's values fill `{{account.x}}` when the fetch runs; a data source is never copied per login | `DataSource` |
 | **an account shows only what its own sign-in reaches** ([USER_JOURNEYS F13](USER_JOURNEYS.md)): a definition is written once, for any account. The default account is signed in on this Mac — its folder is `folder.default`, and every read is reached. An added account is signed in through its folder or key: a read that names nothing of it — an environment variable, a fixed path or Keychain name, browser cookies, a local database or log — is not reached, whatever its definition forgets ([multi-account design](../features/providers/multi-account/design.md#what-an-accounts-sign-in-reaches)) | `ProviderDefinition.dataSources(for:)` — the definition read for one account |
 | status is QUOTA health, derived from usage; a failed fetch is FETCH health, in `sync` — a key that expired never turns the menu bar red | `Account.status` · `Account.sync` |
