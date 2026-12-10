@@ -63,3 +63,58 @@ History:
 
 - Before #181 (0.4.61) every `TOKENS_LIMIT` became the session quota, so the weekly entry, the cap GLM users care about most, overwrote or was overwritten by the 5-hour one.
 - Credit-based tiers report `CREDIT_LIMIT` with the same `unit` meanings. Before #240 (0.4.75) every entry fell through to "skip", and the probe failed on a valid HTTP 200.
+
+## Usage history: the monitor's usage series (research)
+
+Probed on 2026-12-10, read-only, on `open.bigmodel.cn` with the key of a credit-based `pro` plan (values redacted). It is the same key and host as the quota, and both `Authorization: Bearer <key>` and the bare key are accepted. Not probed: `api.z.ai`, `dev.bigmodel.cn`, a Team plan (`type=2`) and token-based plans. None of this is in Z.ai's API reference; ZCode, Z.ai's own client, reads it for its *Coding Plan* usage page.
+
+`GET <host>/api/monitor/usage/model-usage?startTime=…&endTime=…` answers what the account used, per model, as a series.
+
+| | Observed |
+|---|---|
+| `startTime`, `endTime` | `yyyy-MM-dd HH:mm:ss` on the vendor's clock. A date alone, ISO 8601 or a missing bound is refused |
+| The largest range | 32 days; 33 is refused |
+| Grain | hourly up to 8 days, daily from 9; the answer names it in `granularity` |
+| The clock | Asia/Shanghai on this host: at 17:50 CST the last bucket of the day was `17:00`. A day's hourly buckets add up to its daily one |
+| The end of a range | the whole of its last day: a range ending at `01:59:59` is answered through the current hour |
+| Empty buckets | present. An idle day is `0`, never missing |
+| Several logins | two accounts' keys answer two different series |
+| How far back | a window of up to 32 days, as far back as the account has usage. The account probed has none before late August 2026; whether that is the plan's first day or the vendor's retention was not told apart |
+| A bad range | HTTP 200 with `code: 500` and `success: false`, never an HTTP error |
+| Rate | none of about fifty calls in five minutes was refused, which says nothing about the limit |
+
+The daily answer, on an invented account:
+
+```json
+{
+  "code": 200, "msg": "Operation successful", "success": true,
+  "data": {
+    "x_time": ["2026-12-08", "2026-12-09", "2026-12-10"],
+    "modelCallCount": [0, 400, 120],
+    "tokensUsage": [0, 12000000, 3000000],
+    "totalUsage": {
+      "totalModelCallCount": 520, "totalTokensUsage": 15000000,
+      "modelSummaryList": [
+        { "modelName": "GLM-5.4", "totalTokens": 5000000, "sortOrder": 1 },
+        { "modelName": "GLM-5.3-Flash", "totalTokens": 10000000, "sortOrder": 2 }
+      ]
+    },
+    "modelDataList": [
+      { "modelName": "GLM-5.4", "sortOrder": 1, "totalTokens": 5000000, "tokensUsage": [0, 4000000, 1000000] },
+      { "modelName": "GLM-5.3-Flash", "sortOrder": 2, "totalTokens": 10000000, "tokensUsage": [0, 8000000, 2000000] }
+    ],
+    "modelSummaryList": [
+      { "modelName": "GLM-5.4", "totalTokens": 5000000, "sortOrder": 1 },
+      { "modelName": "GLM-5.3-Flash", "totalTokens": 10000000, "sortOrder": 2 }
+    ],
+    "granularity": "daily"
+  }
+}
+```
+
+- `x_time` lines up with every series: `tokensUsage`, `modelCallCount` and each `modelDataList[].tokensUsage`. The per-model series add up to the day's total — every one of thirty days checked.
+- Hourly, `x_time` reads `2026-12-10 17:00`, with all 24 hours of a past day.
+- `GET /api/monitor/usage/tool-usage` takes the same parameters and answers MCP calls the same way (`networkSearchCount[]`, `webReadMcpCount[]`, `zreadMcpCount[]`).
+- `credit-usage/activity` and `credit-usage/usage-detail`, which ZCode reads as well, answer 404 on this host, so nothing splits a bucket's tokens into cached, uncached and output.
+
+Where the field names come from, ZCode's own reading: its [mapper](https://github.com/zai-org/ZCode/blob/main/packages/services/src/usage-stats/providers/bigmodelUsageMonitorMapper.ts) and its [ranges](https://github.com/zai-org/ZCode/blob/main/packages/services/src/usage-stats/providers/bigmodelUsageMonitorRange.ts).
