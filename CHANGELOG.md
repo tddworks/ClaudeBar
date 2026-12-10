@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Grok usage works after `grok` updates to 2.x**: its sign-in now goes through Cursor, which xAI's billing refused. ClaudeBar asks `grok usage` instead and shows your plan and its limit; Test Connection works too. ([#748](https://github.com/tddworks/ClaudeBar/issues/748))
+
 ---
 
 ## [0.5.35] - 2026-12-09

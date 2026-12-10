@@ -79,8 +79,11 @@ struct OAuth2Refresher: CredentialRefreshing {
             throw UsageError.executionFailed("Token refresh failed: HTTP \(http.statusCode)")
         }
 
-        guard let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let token = body["access_token"] as? String, !token.isEmpty else {
+        // A web page, say: the address isn't a token endpoint (#748).
+        guard let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            throw UsageError.executionFailed("The sign-in server's answer to the token refresh isn't JSON")
+        }
+        guard let token = body["access_token"] as? String, !token.isEmpty else {
             throw UsageError.executionFailed("No access token in refresh response")
         }
 

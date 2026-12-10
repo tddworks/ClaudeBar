@@ -75,6 +75,16 @@ struct OAuth2RefresherTests {
     // MARK: - refresh
 
     @Test
+    func `should say the sign-in server didn't answer with JSON when a renewal gets a web page`() async throws {
+        let network = MockNetworkClient()
+        given(network).request(.any).willReturn((Data("<!DOCTYPE html><html></html>".utf8), Self.response(200)))
+
+        await #expect(throws: UsageError.executionFailed("The sign-in server's answer to the token refresh isn't JSON")) {
+            try await refresher(network: network).refresh(credential(expiresIn: -60))
+        }
+    }
+
+    @Test
     func `should renew a login by posting its refresh token, client and scope as JSON`() async throws {
         let sent = SentRequest()
         let network = MockNetworkClient()

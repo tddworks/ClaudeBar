@@ -21,7 +21,7 @@
     {
       "kind": "api",
       "label": "API",
-      "summary": "Reads your Grok credits and plan with the `grok` CLI's login",
+      "summary": "Reads your Grok credits and plan with the `grok` CLI's login; asks `grok` itself when it signed in through Cursor",
       "credential": {
         "jsonFile": {
           "path": "{{account.directory}}/auth.json",
@@ -34,6 +34,7 @@
           "record": { "prefer": "refreshToken", "latest": "expiresAt" },
           "defaults": { "issuer": "https://auth.x.ai" }
         },
+        "match": { "issuer": "^(?!https://([^/]+\\.)?cursor\\.com(/|$))" },
         "refresh": {
           "oauth2": {
             "tokenURL": "{{issuer}}/oauth2/token",
@@ -70,10 +71,42 @@
         }
       },
       "mapping": { "script": { "file": "grok-billing.js", "credential": ["email"] } },
+      "fallbackOn": { "authenticationRequired": "cli" },
       "errors": {
         "http.401": { "sessionExpired": "Run `grok login` in terminal to log in again." },
         "http.403": { "sessionExpired": "Run `grok login` in terminal to log in again." }
       }
+    },
+    {
+      "kind": "cli",
+      "label": "CLI",
+      "hidden": true,
+      "summary": "Runs `grok usage --json` for a login `grok` made through Cursor",
+      "credential": {
+        "jsonFile": {
+          "path": "{{account.directory}}/auth.json",
+          "token": "$.key",
+          "refreshToken": "$.refresh_token",
+          "expiresAt": "$.expires_at",
+          "issuer": "$.oidc_issuer",
+          "record": { "prefer": "refreshToken", "latest": "expiresAt" }
+        },
+        "match": { "issuer": "^https://([^/]+\\.)?cursor\\.com(/|$)" }
+      },
+      "fetch": { "command": { "cli": "grok", "args": ["usage", "--json"], "timeout": 30, "workingDirectory": "dedicated" } },
+      "mapping": { "script": { "file": "grok-cli-usage.js" } },
+      "errors": {
+        "cli.missing": { "cliNotFound": "grok" },
+        "cli.nonzero": { "executionFailed": "`grok usage` failed. Run it in terminal to see why." }
+      }
     }
-  ]
+  ],
+  "accounts": {
+    "cli": {
+      "environment": {
+        "set": { "GROK_HOME": "{{account.directory}}" },
+        "unset": ["XAI_API_KEY"]
+      }
+    }
+  }
 }
