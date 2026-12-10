@@ -176,11 +176,17 @@ Monitor  ◆                                  THE ROOT — what the menu bar is 
 │       │       │                           (account scope), since one login's API spend is not another's
 │       │       ├── usageHistory: UsageHistory?  ◆   CAPABILITY (§2.1) — "TODAY'S USAGE" · "DAILY USAGE —
 │       │       │   │                       LAST 30 DAYS": WHAT THIS LOGIN USED, DAY BY DAY, from its
-│       │       │   │                       tool's own logs on this Mac. Not a meter: nothing is left,
-│       │       │   │                       refills or is judged, and the monitor never refreshes it.
-│       │       │   │                       `nil` when the definition declares no `usageHistory`
+│       │       │   │                       tool's logs on this Mac or from what its vendor keeps. Not
+│       │       │   │                       a meter: nothing is left, refills or is judged, and the
+│       │       │   │                       monitor never refreshes it. `nil` when the definition
+│       │       │   │                       declares no `usageHistory`
 │       │       │   ├── days(in: DateRange) → [Day]   THE ONE READ — every view is a range of it:
 │       │       │   │                       TODAY'S USAGE is the last two, the chart the last thirty
+│       │       │   ├── lastError           WHY THE LAST READ FAILED — a vendor's log can fail to
+│       │       │   │                       answer; what was read before stays, nothing of it is kept
+│       │       │   ├── countsAnAccount   TRUE OF A VENDOR'S LOG: it counts what the account used,
+│       │       │   │                       whatever tool drove it — shown on its card, out of every
+│       │       │   │                       sum across logins (a recap, the leaderboard)
 │       │       │   ├── ledger: DayLedger  ◇   PAST DAYS, KEPT — a closed day is summed once and kept
 │       │       │   │                       on this Mac; only the open days are read from the log
 │       │       │   ├── log: UsageLog  ◆    HOW TO EXTRACT IT — the only part that differs per
@@ -188,14 +194,15 @@ Monitor  ◆                                  THE ROOT — what the menu bar is 
 │       │       │   │   │                   `usageHistory` (a UsageLog.Definition) filled with this
 │       │       │   │   │                   login's values (its folder); days(from:to:) reads them:
 │       │       │   │   ├── records         WHERE AND HOW — files (a glob), one fixed read-only
-│       │       │   │   │   │               command whose JSON answer holds the rows, or one
-│       │       │   │   │   │               read-only query of the app's own database · format (a
-│       │       │   │   │   │               JSON object per line, or per file) · the record's shape
-│       │       │   │   │   │               in the mapping's path language (when, which model,
-│       │       │   │   │   │               tokens by kind, its own cost, its identity, its
-│       │       │   │   │   │               project — the field of the working directory), or its
-│       │       │   │   │   │               `shapes` when the log writes it more than one way,
-│       │       │   │   │   │               each read whole
+│       │       │   │   │   │               command whose JSON answer holds the rows, one read-only
+│       │       │   │   │   │               query of the app's own database, or one request a
+│       │       │   │   │   │               vendor's API answers, with a data source's own key ·
+│       │       │   │   │   │               format (a JSON object per line, or per file) · the
+│       │       │   │   │   │               record's shape in the mapping's path language (when,
+│       │       │   │   │   │               which model, tokens by kind, its own cost, its identity,
+│       │       │   │   │   │               its project — the field of the working directory), its
+│       │       │   │   │   │               `shapes` when the log writes it more than one way, each
+│       │       │   │   │   │               read whole, or a script that reads a vendor's answer
 │       │       │   │   ├── prices: PriceList   WHAT A TOKEN COSTS — a price file beside the
 │       │       │   │   │                   definition, or a cloud's list through Bedrock's PriceCatalog
 │       │       │   │   └── sessionGap: seconds?   a pause longer than this starts a working session
@@ -209,8 +216,8 @@ Monitor  ◆                                  THE ROOT — what the menu bar is 
 │       │       │                           input · output · cache write · cache read · cost
 │       │       │                           (ESTIMATED unless the log states it); records with no
 │       │       │                           model form one unnamed line · one line per project
-│       │       │                           when the log names the working directory · sessions ·
-│       │       │                           time · cache savings
+│       │       │                           when the log names the working directory · sessions,
+│       │       │                           known or not · time · cache savings
 │       │       ├── guestPasses: GuestPasses?   CAPABILITY — "share a trial": declared `"guestPasses": { "plans": [...] }`,
 │       │       │                           run by the engine; offered to those plans only; `nil` when not declared
 │       │       └── status                  DERIVED — QUOTA HEALTH: the worst quota in its usage.
@@ -531,20 +538,27 @@ definition.missingSettings           → [Setting]    Import: "Key needed"
 | a tool's usage history is DATA: where its logs are, how to read a record and what a token costs live in its definition; a new tool's logs, or a price change, never edit Swift | `UsageLog.Definition` |
 | usage history is a SERIES OF DAYS; every view — today against yesterday, the last thirty days, a chart — is a range of it, chosen by the page | `UsageHistory.days(in:)` |
 | a day is the local calendar day; a record counts on the day its own timestamp falls in — a timestamp written in UTC (a file name) is converted, never read as local | `Day` |
+| a day a vendor NAMES is that date, whatever zone the Mac is in — the vendor cut it and it cannot be cut again, as Claude Desktop's daily total is; an hour a vendor names is a moment on the vendor's clock, and falls on the local day and in the local hour any other record does | `RecordShape` (`date(_:format:timeZone:)`) · `HTTPLogReader` |
 | a record written twice counts once — the last copy wins (a streamed message is logged as it grows) | `UsageLog.records` |
 | a record is read by the first shape whose `where` holds; one shape's paths never answer for another's record | `UsageLog.Records` |
-| a log's records come from FILES or from ONE COMMAND — the two cases of one sum, so "both" and "neither" cannot be written; a command's records carry no `format`, because the answer's layout is the reader's business | `UsageLog.Records.source` |
-| a reader is TOLD what to read, never asked what it holds: `records(since:)` is one method every reader answers, a file reader finding its own files and the command reader running its command, so no caller branches on which kind of log it has | `LogReader` |
+| a log's records come from FILES, from ONE COMMAND, from ONE QUERY of an app's database or from ONE REQUEST a vendor's API answers — the four cases of one sum, so "both" and "neither" cannot be written; a command's, a query's and a request's records carry no `format`, because the answer's layout is the reader's business | `UsageLog.Records.source` |
+| a reader is TOLD what to read, never asked what it holds: `records(since:)` is one method every reader answers, a file reader finding its own files, the command reader running its command and a vendor's reader asking in the windows the vendor takes, so no caller branches on which kind of log it has | `LogReader` |
 | the range asked for is cut by `days(in:)`, NEVER by the log: a log answers from `since` on, and a query that bounds itself below the range asked would have its older days read as empty and kept that way for good | `UsageLog.days(in:)` |
 | a day closes a fixed while after it ends; a closed day is summed once, kept, and never read from the logs again. Today, and the day before until it closes, are read every time | `DayLedger` |
+| a vendor's log is ASKED IN THE WINDOWS THE VENDOR TAKES: hours while a day is open and whole days once it has closed, never more days per request than the definition says, answering from `since` on whatever was asked. The open days are asked once a minute, however many ranges want them | `HTTPLogReader` |
+| a read that FAILED is not an empty day: nothing of it is kept, what was read before stays, and the history says why it failed. A log on this Mac can hardly fail; a vendor's API can — offline, a key refused, an answer that changed | `UsageHistory.lastError` · `UsageHistory.days(in:)` |
 | a day is THE SUM OF ITS LINES: one line per model, a line holding what the day holds — the model's tokens by kind and its cost. The log's own cost wins; otherwise cost is ESTIMATED from the price catalog, and says so. A model served on this Mac costs nothing; an unknown model gets the catalog's fallback price, never zero by omission. Records with no model form one unnamed line, so the lines always add up to the day | `Day.lines` · `PriceList` |
-| a range of days answers the page's questions — which models, in order; a day's lines, largest first; each model's part of the range, largest first, and of one day in those same rows (nothing for a model the day didn't use), so a list that switches between them never moves; its total in a unit; which units it offers — so a view renders and tells. The unit is the view's choice (cost, tokens, cache), and COST is offered only when the log prices its records and a day holds a cost: a log that writes zero everywhere has nothing to say in dollars ; what caching saved over the range; the cache hit rate of a day and of the range — the range's from its summed tokens, never an average, nil when nothing was asked, offered only when a day read from the cache ([daily-usage design §8](../features/usage-history/daily-usage/design.md#8--the-cache-hit-rate)) | `Days` |
+| a record is ONE REQUEST, an HOUR'S TOTAL or a DAY'S TOTAL — its grain. Only a request makes a session and working time; a request or an hour's total says when in the day it was spent, so a day summed from day totals keeps no hours and knows no sessions, and no bucket is ever counted as a session | `LogRecord.grain` · `DayAggregator` |
+| a day KNOWS ITS SESSIONS OR THAT IT DOESN'T: two days added up know their sessions only when both do, so a range's sessions are never part of its days read as the whole, and a recap leaves the figures out rather than show them | `DailyUsageStat.sessionCount` (`+`) · `Days.sessions` · `Recap.Figures` |
+| a range of days answers the page's questions — which models, in order; a day's lines, largest first; each model's part of the range, largest first, and of one day in those same rows (nothing for a model the day didn't use), so a list that switches between them never moves; its total in a unit; which units it offers — so a view renders and tells. The unit is the view's choice (cost, tokens, cache), and COST is offered only when the log prices its records and a day holds a cost: a log that writes zero everywhere has nothing to say in dollars; CACHE only when a day of the range read or wrote the cache: a log that counts totals has nothing to say in cache ; what caching saved over the range; the cache hit rate of a day and of the range — the range's from its summed tokens, never an average, nil when nothing was asked, offered only when a day read from the cache ([daily-usage design §8](../features/usage-history/daily-usage/design.md#8--the-cache-hit-rate)) | `Days` |
 | what a part of a day spent — tokens by kind and their cost — adds up field by field, so a sum over days never drops a field, and reads itself in a unit. Its parts in a unit (cost; input and output; cache write and read) always add up to its value in that unit: tokens a log counts only as a total, never split into input and output, are one unsplit part, never an empty bar. Its cache hit rate is cache reads over all the input asked (cache reads, cache writes and fresh input; a cache write is a miss), nil when none was counted | `Spend` (`value(in:)`, `parts(in:)`, `cacheHitRateIfAsked`) |
 | a line of a day's split is its key and its spend — a model (`ModelUsageLine`) or a project (`ProjectUsageLine`); two lines of one key add up to one | `UsageLine` |
 | a range's mix is each line summed over it, largest first, the unnamed part included so the parts add up; each part carries its share — a page that needs a top model or project reads it here, and the unnamed part is never the top. `ModelMix` and `ByProject` are this one mix, each with its own key | `UsageMix` |
 | a day keeps its named project lines only, each named by its working directory's last path component; its project split is those and the remainder — the day less them, when that is anything — so the parts add up to the day, and a day that names no project is all remainder; a path is never kept or shown, only its last component ([quota-by-project](../features/usage-history/quota-by-project/design.md)) | `DailyUsageStat` (`projects`, `projectSplit`) · `ProjectUsageLine` |
 | a day's share is its value against the range's busiest; a range with nothing used has no busiest day, and every share is 0. The shading band a heatmap draws is the App's | `DayActivity` |
 | usage history is per login: an added login reads its own folder's logs; two logins' days are never summed | `Account.usageHistory` |
+| a usage log reads with a data source's OWN credential, as the same login's data source reads it: an added login asks about its own account, a key goes only to a host it already went to, and an import lists that host among the key's destinations | `ProviderDefinition` (`usageHistory(forAccount:)`, `keyDestinations`) |
+| a vendor's series is SHOWN, NEVER SUMMED: it counts everything an account used, and a tool's log on this Mac may already hold part of it, so it stays on its own card and a recap and the leaderboard's upload leave it out — as Claude Desktop's count is never added to a login's days — until a rule can say whose a model's tokens are | `UsageHistory.countsAnAccount` · `Recaps` · `TokenLogs` |
 | a week is the calendar's week holding a day, from the calendar's own first weekday; the range before a range is the same length, one run earlier | `DateRange` (`week`, `before`) |
 | two days of one date add up to one day: every count, the cost, the time, the savings, one line per model, one per named project — so several ranges read as one (`Days.merged`) never drop a field, and a day with a split added to one without keeps the other's spend in its remainder | `DailyUsageStat` (`+`) |
 | a day is split by the hour of the day too, and knows one of three things of its hours: not read, not kept, known — an idle day knows them, none; an hour's share is its value against the range's busiest hour, and a day that doesn't know its hours is said, never drawn empty; a re-read of the logs never replaces a kept day with less ([design](../features/usage-history/recap/design.md)) | `DayHours` · `HourActivity` · `UsageHistory` |

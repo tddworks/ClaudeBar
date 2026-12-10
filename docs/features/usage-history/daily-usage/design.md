@@ -4,7 +4,7 @@
 > the words and laws are the model's ([CANONICAL §1, §5](../../../architecture/CANONICAL_MODEL.md#5--the-laws-on-the-node-that-owns-them));
 > this says how it runs. Users: [README.md](README.md). How duplicates are
 > found: [dedup.md](dedup.md). Claude Desktop beside a login:
-> [other-apps-design.md](other-apps-design.md).
+> [other-apps-design.md](other-apps-design.md). A vendor's own usage series: §9.
 
 ## 1 · What a person asks, and what is true
 
@@ -35,7 +35,9 @@ day's value and each model's value in that one unit, so a chart's chosen
 count drives everything it shows. Cost is offered only when the log prices
 its records **and a day holds a cost** — a log that writes a cost of zero
 everywhere (free models, OpenCode's `cost: 0`) has nothing to say in
-dollars, so the page counts tokens instead. The *Cost* card asks the same
+dollars, so the page counts tokens instead. Cache, by the same rule, is offered
+only when a day of the range read or wrote the cache (§9) — a log that counts
+only totals has nothing to say in cache. The *Cost* card asks the same
 question of the same days — `UsageHistory.hasCost` is the last thirty days'
 `hasCost` — so an idle day or two never hides a priced login's Cost card,
 and the card and the chart never disagree.
@@ -162,7 +164,7 @@ generated both, so they are added into `output`.
 | where the files are, what a field is called (Claude's `message.usage.input_tokens`, Vibe's `stats.session_total_llm_tokens`) | `files` and the field paths | no |
 | the same idea, said another way: the time in a folder's name, the log's own cost, a session per file, a running total, reasoning counted apart from output | an option: `at.fromPath`, `cost`, no `sessionGap`, `"cumulative": true`, `tokens.reasoningOutput` | no |
 | one log that writes a record more than one way (Oh My Pi's turns under `message.usage`, the side calls it logs under `usage`) | `records.shapes`: one entry per shape, each read whole — its own `where`, `at`, `id` and paths | no |
-| a record no path can say (a field to compute, a list to add up) | `"script": "x-log.js"` — `read(record, context)` returns one `LogRecord`, the escape hatch a mapping already has (built when a tool first needs it) | no |
+| a record no path can say (a field to compute, a list to add up) | `"script": "x-log.js"` — the escape hatch a mapping already has, built where a log first needs it: a vendor's answer, in columns (§9) | no |
 | a file of another kind (SQLite, binary) | a new `format` case and its reader, named for the format, with a test that names no tool | once |
 
 **A script, by example.** Say a tool logs one line per turn, in an
@@ -224,10 +226,11 @@ exact; and it turns one record into records, nothing else. A script is
 slower than paths, so `where` filters first, and a tool whose fields paths
 *can* reach never needs one.
 
-**Neither Claude nor Mistral uses a script**, and the script tier is not
-built with them. Claude's logs are paths plus options (`where`, a composite
-`id`, `sessionGap`, `freeWhen`), and they run to gigabytes: a script engine
-call per line would undo the incremental reader and the byte prefilter.
+**Neither Claude nor Mistral uses a script**, and a file's lines are still
+read by paths alone. Claude's logs are paths plus options (`where`, a
+composite `id`, `sessionGap`, `freeWhen`), and they run to gigabytes: a script
+engine call per line would undo the incremental reader and the byte prefilter.
+The script tier is built once, for a vendor's answer (§9).
 Mistral's one tool-shaped fact — the time in the folder's name — is a
 common one (logs rotated by date), so it is an option, `at.fromPath`, that
 any tool can use. The rule for choosing: **an idea several tools share is
@@ -248,7 +251,8 @@ data. The reading rules every format shares:
 - **`id`**'s paths together are a record's identity; a record missing any of
   them is never merged with another.
 - **`records` is the log**: its **source** — files (`files` glob and `format`),
-  one `command`, or one `sqlite` call on an app's own database; exactly one of
+  one `command`, one `sqlite` call on an app's own database, or one `http`
+  request a vendor's API answers (§9); exactly one of
   them — then the record's shape —
   `where`, `at`, `id`, `model`, `tokens`, `cost` — and, to attribute the
   record to a project, its `project`: the field of the working directory
@@ -445,6 +449,7 @@ something to show.
 | `JSONLogReader` (`DataSources/Internal`) | one record per file, by the same first-matching-shape rule; `at.fromPath` reads the time from the path; finds its own files | `VibeSessionLogAnalyzer.loadSessions` |
 | `CommandLogReader` (`DataSources/Internal`) | one command's JSON array, by the same first-matching-shape rule; the answer arrives through `CommandFetcher` | — (new) |
 | `SQLiteLogReader` (`DataSources/Internal`) | one `sqlite` call's rows, every row, through `ReadOnlyQuery`, by the same first-matching-shape rule; a store none of its queries fits reads empty | — (new, #566) |
+| `HTTPLogReader` (`DataSources/Internal`) | a vendor's usage series (§9): asked in the windows the vendor takes, read with a data source's own credential through the `HTTPFetcher` and `NetworkClient` a quota fetch uses, each answer handed to the log's script; throws where the vendor fails it | — (new) |
 | `LogFileFinder` (`DataSources/Internal`) | `files`' glob, changed since a date — behind the file readers | `findRecentJSONLFiles` |
 | `DayAggregator` (`DataSources/Internal`) | dedupe by `id` (last wins), split by local day, sessions by `sessionGap` (a record is a session without one), working time, cache savings, a cost line per model | both analyzers' `aggregate` |
 | `DayLedger` (`Providers/Internal`) | closed days kept per login; open days asked of the `UsageLog` | — (new) |
@@ -477,6 +482,7 @@ the units `Days` offers (no cost when no day holds one).
 | a *Last 30 days* chart, a week view, a month total | the page only: another range of `days` |
 | a new model's price, a price cut, or a model priced by prompt length | `claude-prices.json` (`above` for a longer prompt's prices) |
 | *TODAY'S USAGE* for another tool that logs JSON | that tool's definition: a `usageHistory` block |
+| *TODAY'S USAGE* for a login whose vendor answers its usage to the key | that provider's definition: an `http` source and a script in `usageHistory` (§9) — no Swift |
 | Codex's usage history (`~/.codex/sessions/**/rollout-*.jsonl`, whose `token_count` events carry a session's **running total**) | `codex.json`'s `usageHistory`, plus one reader option, `"cumulative": true` (the last record per session counts), with a neutral test |
 | Oh My Pi's usage history (turns, subagents and side calls in `~/.omp/agent/sessions/**/*.jsonl`, copied whole into forked sessions) | `omp.json`'s `usageHistory`: one log, two `shapes`, and `id: [$.id, $.timestamp]` — the identity omp's own stats use for fork copies |
 | a binary log format | one new reader, named for the format |
@@ -621,4 +627,284 @@ Not done, and why:
 | bars on an axis from 90% | a bar's length then no longer says the rate: a 95% day draws half as tall as a 100% day |
 | miss-rate bars (100% − rate) on an axis from 0 | the lengths are honest, but a tall bar is a bad day under a chip that says *Hit rate*: the reading is inverted |
 | a hit rate per model | a model's rate is real, but the bars can't stack rates; the day's rate is the question asked |
+
+## 9 · A vendor keeps the series: a log its API answers
+
+> Proposed 2026-12-10, not built. The facts it rests on were probed:
+> [Z.ai's monitor](../../../providers/zai/design.md#usage-history-the-monitors-usage-series-research).
+
+Claude Code, Vibe and OpenCode write every request to this Mac, and §2 reads
+them. A login that other tools use too — a phone, a web chat, another
+computer — leaves no such log here: what the account used exists in one place,
+the vendor's own usage page, and some vendors answer it to the account's key.
+So the same question, *how much did I use, day by day?*, gets a fourth source,
+**a log a vendor's API answers**. The first is Z.ai's monitor; another
+vendor's series is data on the same reader.
+
+Such a log differs from a tool's in kind, and every rule below follows from
+the first difference:
+
+- **Totals, not requests.** The vendor keeps so many tokens in an hour, in a
+  day, per model. There is no request, so there is no session, no working
+  time, no project and no cache split.
+- **Days the vendor cut.** A day arrives as a date. It cannot be cut again, so
+  **a day a vendor names is that date**, as Claude Desktop's daily total is
+  (§2: a field read as a date, in the person's own zone). An hour arrives as a
+  moment on the vendor's clock, and falls on the local day and in the local
+  hour any other record does.
+- **It can fail.** A file that isn't there is an empty day. A vendor's API can
+  be unreachable, refuse the key or change its answer, and none of that says
+  the account used nothing.
+- **It keeps a window.** Asked for more days than it takes, a vendor refuses;
+  asked for a day it has let go, it answers nothing.
+
+### What one record stands for
+
+```text
+NOW                                        PROPOSED
+LogRecord                                  LogRecord
+  at · id · model · project                  at · id · model · project
+  input · output · cacheWrite                input · output · cacheWrite
+  cacheRead · total · cost                   cacheRead · total · cost
+                                             grain: .request | .hour | .day
+```
+
+A record is one request — every record every reader yields today — an hour's
+total or a day's total. `DayAggregator`, which never learns which tool wrote a
+log, asks each record its grain instead:
+
+| A record… | counts toward its day | says when in the day | makes sessions and working time |
+|---|---|---|---|
+| `.request` | yes | yes | yes, split by `sessionGap`, as today |
+| `.hour` | yes | yes | no |
+| `.day` | yes | no | no |
+
+So a day summed from day totals keeps no hours (`DayHours.notKept`: asked, and
+the log holds none) and **knows no sessions**: `sessionCount` is `nil`, never
+`0`, since a count of its rows would be a count of its models. Two days added
+up know their sessions only when both do (`+`), `Days.sessions` follows, and a
+recap leaves *Sessions* and *Per session* out rather than show part of them
+read as the whole — as it leaves cost out when a provider cannot price its
+records. Every log whose records are requests reads exactly as before.
+
+A unit follows the same rule (§1): **cache is offered only when a day of the
+range read or wrote the cache**, so a chart of totals has a *Tokens* reading
+and a *Models* split, never an empty *Cache* one.
+
+### The definition
+
+```jsonc
+// zai.json — beside dataSources
+"usageHistory": {
+  "records": {
+    "http": {
+      "with": "api",                          // the data source whose key and host this reads with
+      "url": "https://{{baseURL#host}}/api/monitor/usage/model-usage",
+      "headers": { "Authorization": "Bearer {{token}}", "Accept-Language": "en-US,en" },
+      "query": { "startTime": "{{since}}", "endTime": "{{until}}" },
+      "zone": "{{setting.platform.zone}}",    // the clock the vendor buckets in
+      "hours": 8,                             // a window this long, in days, still answers hours
+      "days": 32                              // the longest window, in days, one request may ask
+    },
+    "script": "zai-usage-log.js"               // the answer's columns → records
+  }
+}
+```
+
+- **The key is the data source's own.** `with` names a data source by its
+  `kind`, and the log reads with that source's credential, resolved as the same
+  login resolves it for the quota (`ProviderDefinition.usageHistory(forAccount:)`).
+  An added login, whose Z.ai source keeps only its own saved key, asks about
+  its own account with it; the settings file and the environment stay the
+  default login's. The key goes to the host it already went to, and
+  `keyDestinations` counts that host, so an import says so before it asks for
+  a key (CANONICAL §5).
+- **`zone` is the vendor's clock**, filled from a setting like any value: the
+  `platform` choice gains `zone` on the platforms that were probed. A platform
+  without one has no remote log — the login's card shows its quota alone, as
+  before. Today that is `open.bigmodel.cn` (Asia/Shanghai); `api.z.ai` and
+  `dev.bigmodel.cn` wait for a probe.
+- **`{{since}}` and `{{until}}`** are the reader's: `yyyy-MM-dd HH:mm:ss` on
+  that clock.
+- No `prices` and no `sessionGap`: a subscription states no cost, and there is
+  no request to space.
+
+An answer in rows would be read as a `command`'s is — each element of a JSON
+array one record, by `shapes` — with no script; that form is built with the
+first vendor that answers rows.
+
+### The script
+
+A vendor's answer is columns: `x_time` beside `tokensUsage`, and a row a
+model. No path can line them up, so the log's script tier (§2) reads it —
+with the one difference its input asks for: a file's script turns one record
+into records, this one takes the whole answer and returns its records:
+
+```js
+// zai-usage-log.js — read(answer) → one record per bucket and model
+function read(answer) {
+    const data = answer && answer.data;
+    if (!data || answer.success === false || !Array.isArray(data.x_time)) throw new Error("Invalid usage answer");
+    const records = [];
+    for (const row of data.modelDataList || []) {
+        (row.tokensUsage || []).forEach(function (tokens, i) {
+            const label = data.x_time[i];
+            if (!label || !tokens) return;                 // an empty bucket is no record
+            const hourly = label.indexOf(":") > 0;
+            const record = { id: label + "#" + row.modelName, model: row.modelName, tokens: { total: tokens } };
+            if (hourly) { record.at = label; record.grain = "hour"; } else { record.day = label; record.grain = "day"; }
+            records.push(record);
+        });
+    }
+    return records;
+}
+```
+
+- `at` is the vendor's own text, read `yyyy-MM-dd HH:mm` in the call's `zone`;
+  `day` is that date. The grain comes from what the vendor wrote, not from
+  what was asked for.
+- A refused answer is **thrown**, never returned as an empty list: *a read
+  that failed is not an empty day*. A bucket with no tokens is no record, so
+  idle hours and days add nothing, and the series still has every date
+  (`UsageHistory.days(in:)`).
+- A mapping script's rules are its rules: QuickJS, no file, network or
+  process, and it never sees the key.
+
+### How it is read
+
+```text
+                   zai.json
+      ┌───────────────────────────────────────────────┐
+      │ dataSources[api]             usageHistory     │
+      │  credential · fetch           records.http    │
+      │  mapping: zai-usage.js         · script       │
+      └──────────────┬──────────────────────┬─────────┘
+                     │ the key and its host │ the request, clock, windows
+                     ▼                      ▼
+          ┌──────────────────┐   ┌───────────────────────┐
+          │ ProviderFactory  │──▶│ HTTPLogReader (actor) │ hours while a day is open,
+          │ fills the log    │   │  credential → fetch   │ whole days once it has closed,
+          │ for the login    │   │  → zai-usage-log.js   │ once a minute for the open days
+          └──────────────────┘   └───────────┬───────────┘ throws where the vendor fails
+                                             │ LogRecord, grain .hour | .day
+                                             ▼
+                              ┌──────────────────────────┐
+                              │ DayAggregator → DayLedger│ as for any log; no hours from
+                              └───────────┬──────────────┘ a day total, no sessions from either
+                                          ▼
+                            account.usageHistory → the login's cards, chart and year
+```
+
+`records(since:)` — the one method — plans its requests from `since` to now:
+which days are open in the Mac's calendar, the text it sends on the vendor's
+clock.
+
+```text
+since ─────────────────────────────────────────┬───────────────────────────────► now
+       whole days: one request per window of   │ hours: one request, from the later
+       at most `days`, oldest first             │ of `since` and the start of yesterday
+```
+
+- **Hours while a day is open.** The last twenty-four hours (§7) need
+  yesterday's and today's, and an open day is read again anyway: one request of
+  a day or two serves both, where a thirty-day one would ask for the month
+  again.
+- **Days once it has closed.** A closed day needs no hour — yesterday's are
+  kept with it when it closes. Windows of whole days, never more than `days`
+  each, cover `since` up to the hour window: about one request for the thirty
+  days and twelve for the year, once. After that the ledger holds every closed
+  day, and a read is one request.
+- **Once a minute.** `read()` asks for two days and for thirty, a recap for the
+  week and the month, and each open range wants the same hours: the reader
+  answers them from one request, made again when a minute has passed. Reads
+  that overlap queue on the actor, as a file reader's do.
+- **As far back as the vendor keeps.** A window answered with nothing is a
+  range before the account's first day, summed as empty days and kept so. The
+  ledger is still a cache, not a record: deleted, it reads the vendor again —
+  as far back as the vendor still holds, and no further.
+
+### A read that fails
+
+`records(since:)` **throws** for an `http` log, with the `DataSourceError` the
+quota fetch raises for the same trouble — lookup, fetch or mapping, the words
+the popover already has (*Couldn't read your key · Couldn't connect · Couldn't
+find the numbers*). No other reader throws, and nothing changes for them.
+
+`UsageHistory.days(in:)` catches it, keeps nothing of that read and sets
+`lastError`. `read()` and `readYear()` publish nothing from a read that failed
+anywhere: the cards, the chart and the year stay as they were last read. On
+the page the usage section says so under its title — *Usage not updated ·
+Couldn't connect*, and the detail — and what it last read is drawn dimmed, as
+a login's last-seen quota is (`RefreshReport`). With nothing read yet there is
+nothing to dim, and the line stands alone.
+
+The local API, which answers for one login, reads its days as ever: those the
+ledger holds, and an empty one for the rest. A recap and the leaderboard never
+ask a vendor's log (next). Mockup (mock data):
+[design-concept/vendor-usage](../../../../design-concept/vendor-usage/index.html).
+
+### Shown, never summed
+
+A tool's log counts what the tool drove, whatever vendor served it; a vendor's
+log counts what the account used, whatever tool drove it. Where they meet —
+Claude Code pointed at Z.ai — the same tokens are on two cards. Each card is
+right: it answers its own question. A sum of the two is not. So **a vendor's
+series is shown and never summed across logins**: `Recaps` and the
+leaderboard's `TokenLogs` read only logins whose history counts a tool's
+requests, as Claude Desktop's count is shown under its own name and never
+added to a login's days. A recap names the providers it spans, so a Z.ai login
+left out of it is seen, not guessed — and it is left out whether or not a tool
+is pointed at Z.ai, since nothing can tell. The login's own card, chart and
+year, and the local API's answer for that login, are untouched.
+
+### The pieces
+
+| Piece | Job | From today's |
+|---|---|---|
+| `UsageLog.Records.Source.http(HTTPCall)` (`DataSources`) | the fourth case: `with`, `url`, `headers`, `query`, `zone`, `hours`, `days` | — (new) |
+| `UsageLog.Records.script` (`DataSources`) | the log's script tier: an answer's JSON handed to a QuickJS script, each record read with its `at` or `day` and its grain | — (new; §2) |
+| `HTTPLogReader` (`DataSources/Internal/Logs`) | the windows, the clock, the minute; the credential and the `HTTPFetcher` a quota fetch uses; throws where the vendor fails | — (new) |
+| `LogReader.records(since:)` (`DataSources/Internal`) | one method every reader answers, now `throws`; a file, a command and a database never do | `throws` |
+| `LogRecord.grain` (`DataSources/Internal`) | what one record stands for; `.request` unless a script says else | — (new) |
+| `DayAggregator` (`DataSources/Internal`) | hours from `.request` and `.hour`; sessions and time from `.request` alone | two questions to a record |
+| `DailyUsageStat.sessionCount` (`Quotas`) | `Int?` — known, or not; `+` and `Days.sessions` follow; a day kept before decodes as known | `Int` → `Int?` |
+| `Recap.Figures` (`Quotas`) | `sessions` and `perSession` are `nil` when a day of the range knows no sessions | follow `Days.sessions` |
+| `Days.units` (`Quotas`) | cache offered only when a day of the range read or wrote the cache | one more question |
+| `UsageHistory.lastError` (`Providers`) | why the last read failed; a failed read keeps and publishes nothing | — (new) |
+| `UsageHistory.countsAnAccount` (`Providers`) | true of a history whose log is a vendor's; read by whoever sums across logins | — (new) |
+| `ProviderDefinition.usageHistory(forAccount:)` · `keyDestinations` (`Providers`) | the log's request filled with the login's data source credential; its host among the key's destinations | both read `usageHistory` too |
+| `ProviderFactory.history` (`Providers`) | hands the log the login's scoped secrets, the network and both clocks | one more set of dependencies |
+| `zai.json` `usageHistory` + `zai-usage-log.js` | the data | — (new) |
+| `todaySection` (`App`) | the failure line, and what was last read dimmed | a line |
+| `Recaps` (`Monitoring`) · the leaderboard's `MonitorTokenLogs` (`App`) | leave out a login whose history counts an account | one filter |
+
+The build-truth rows — `ENGINE_DESIGN` §1, `MODULAR_DESIGN`'s `Logs/` line —
+and the users' pages ([README](README.md), [Z.ai](../../../providers/zai/README.md))
+ship with the code.
+
+### What a person sees, and does not
+
+For a Z.ai login: the **Token Usage** card against yesterday, **Daily usage —
+last 30 days** with **Tokens** and **Models**, the bars stacked by `GLM-*`,
+**Hourly usage — last 24 hours** with the running five-hour window on it, and
+— from the days the ledger keeps — the year's heatmap and model mix. Not
+shown, because the log cannot say them: Cost, Working Time, the *Cache* and
+*Hit rate* readings, projects. No card or chip is new: `Days.units`, `hasModels`
+and `report.hasWorkingTime` already offer what a log knows. Its tokens are not
+added to a recap or uploaded to the leaderboard — shown, never summed.
+
+### Not done, and why
+
+| Instead | Why not |
+|---|---|
+| tokens split into cached, uncached and output, or what it cost | the monitor answers neither on this host, and a subscription states no cost |
+| sessions or working time from the buckets | `modelCallCount` is calls and a day's rows are its models; neither is a session |
+| time worked known or not, as sessions are | the same question for every log without a `sessionGap`, which reads `0` today; its own change |
+| DeepSeek's usage, which its Platform answers per API key and model | it takes the web sign-in's token, a credential no definition can look up ([DeepSeek](../../../providers/deepseek/design.md#usage-history-an-api-key-reads-none-research)) — its own change |
+| Z.ai on `api.z.ai` or `dev.bigmodel.cn`, and a Team plan's series | not probed: a platform without a known clock has no log |
+| MCP calls (`tool-usage`) | they are the `TIME_LIMIT` quota's own count, not tokens; a log of their own when a view asks |
+| every day cut in the Mac's zone, from hourly buckets | four requests for thirty days and about forty-six for the year, for Macs outside the vendor's clock. A day the vendor names is that date; only the open days are cut here |
+| a range that says which of its days it could not read | a new state of `Days`, and nothing on screen asks yet: the login's section says the read failed |
+| adding a vendor's series to a recap and to the leaderboard | it would count a tool's tokens twice wherever the tool is pointed at that vendor. It takes a rule for whose a model's tokens are — the account's figure for a model being the whole of it — and model names that match between a tool's log and the vendor's, which no probe has checked |
+| narrowing a tool's log by model name, so the two never meet | a name alone cannot say who served a model: `glm-4` is a paid gateway's and an open-weight one a local runner serves ([dedup §11](dedup.md#11-locally-served-models-cost-nothing-190)) — and it would drop local models, and every vendor without a series, from the only card they have |
 | changing the Token card's *N% from cache* | it answers a different question (how much of the day's tokens were cache) and has its own readers |
