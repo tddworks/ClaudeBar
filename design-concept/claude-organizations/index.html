@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClaudeBar: one email, two organizations (#722)</title>
+<link rel="stylesheet" href="../multi-account/components/theme.css">
+<style>
+  body { display: block; padding: 32px; font-family: -apple-system, 'DM Sans', sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .lede { color: var(--text-secondary); font-size: 13px; margin-bottom: 26px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 24px; align-items: start; }
+  .wide { grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); margin-top: 26px; }
+  h2 { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  .panel { padding: 18px; }
+  .sheet-title { font-size: 15px; font-weight: 700; margin-bottom: 14px; }
+  .line { display: flex; gap: 8px; font-size: 13px; margin-bottom: 9px; line-height: 1.4; }
+  .ok { color: var(--status-healthy); } .bad { color: var(--status-critical); }
+  .hint { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .field { border: 1px solid var(--card-border-highlight); background: var(--glass-bg); border-radius: 6px; padding: 7px 9px; font-size: 13px; }
+  .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .btn { font-size: 12px; padding: 5px 13px; border-radius: 6px; background: var(--card-bg); border: 1px solid var(--card-border); }
+  .btn.main { background: var(--accent-purple); border-color: transparent; }
+  .head { display: flex; justify-content: space-between; align-items: start; margin-bottom: 12px; }
+  .head b { font-size: 14px; display: block; } .sub { font-size: 11px; color: var(--text-secondary); }
+  .row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+  .row + .row { border-top: 1px solid rgba(255,255,255,0.07); }
+  .grow { flex: 1; min-width: 0; font-size: 13px; }
+  .avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; flex: none; }
+  .dim { color: var(--text-tertiary); } .left { font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+  .new { background: rgba(90,235,174,0.16); border-radius: 4px; padding: 0 4px; margin: 0 -4px; }
+  .note { font-size: 12px; color: var(--text-secondary); margin-top: 9px; line-height: 1.5; }
+  .acct { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 12px; }
+  .acct + .acct { margin-top: 10px; }
+  .bars { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; font-size: 11px; color: var(--text-secondary); }
+  .track { height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); margin-top: 5px; }
+  .track i { display: block; height: 100%; border-radius: 3px; background: var(--status-healthy); }
+</style>
+</head>
+<body>
+<main>
+  <h1>One email, two organizations</h1>
+  <p class="lede">user@example.com is in Acme (Team) and has a personal Max plan. Mock data. <span class="new">Green</span> marks what changes. #722</p>
+
+  <div class="grid">
+    <section>
+      <h2>Today: refused</h2>
+      <div class="panel">
+        <div class="sheet-title">Add Claude Account</div>
+        <div class="line"><span class="bad">✕</span>This Claude account is already listed.</div>
+        <div class="buttons"><span class="btn">Cancel</span><span class="btn main">Try Again</span></div>
+      </div>
+    </section>
+    <section>
+      <h2>1. Checking the folder</h2>
+      <div class="panel">
+        <div class="sheet-title">Add Claude Account</div>
+        <div class="line"><span class="ok">✓</span>Found a login</div>
+        <div class="line"><span class="ok">✓</span><span>Signed in as user@example.com</span></div>
+        <div class="line"><span class="ok">✓</span>Fetched usage</div>
+        <div class="buttons"><span class="btn main">Next</span></div>
+      </div>
+      <p class="note">Same checks as today. No longer refused.</p>
+    </section>
+    <section>
+      <h2>2. Naming it</h2>
+      <div class="panel">
+        <div class="sheet-title">Add Claude Account</div>
+        <div class="hint">Name (optional)</div>
+        <div class="field"><span class="new">user@example.com's Organization</span></div>
+        <div class="buttons"><span class="btn main">Done</span></div>
+      </div>
+      <p class="note">Filled in with the organization, because the email is taken. That is what Claude calls a personal one; type "Personal" if you like.</p>
+    </section>
+  </div>
+
+  <div class="grid wide">
+    <section>
+      <h2>3. Settings → Providers → Claude → Accounts</h2>
+      <div class="panel">
+        <div class="head"><div><b>Accounts</b><span class="sub">2 accounts</span></div><span class="left ok">HEALTHY</span></div>
+        <div class="row"><span class="dim">≡</span><span class="avatar" style="background:#a259d9">U</span>
+          <div class="grow">user@example.com<div class="sub">Your Claude CLI's own login</div></div><span class="left">62% left</span><span class="dim">⋯</span></div>
+        <div class="row"><span class="dim">≡</span><span class="avatar" style="background:#e88a2e">U</span>
+          <div class="grow"><span class="new">user@example.com's Organization</span><div class="sub">user@example.com</div></div><span class="left">88% left</span><span class="dim">⋯</span></div>
+      </div>
+    </section>
+    <section>
+      <h2>4. Popover: each organization's own limits</h2>
+      <div class="panel">
+        <div class="acct"><div class="row" style="padding:0"><span class="avatar" style="background:#a259d9">U</span><div class="grow">user@example.com<div class="sub">Updated 1m ago · via API</div></div><span class="left">TEAM</span></div>
+          <div class="bars"><div>Session 62%<div class="track"><i style="width:62%"></i></div></div><div>Weekly 71%<div class="track"><i style="width:71%"></i></div></div></div></div>
+        <div class="acct"><div class="row" style="padding:0"><span class="avatar" style="background:#e88a2e">U</span><div class="grow"><span class="new">user@example.com's Organization</span><div class="sub">Updated 1m ago · via API</div></div><span class="left">MAX</span></div>
+          <div class="bars"><div>Session 88%<div class="track"><i style="width:88%"></i></div></div><div>Weekly 93%<div class="track"><i style="width:93%"></i></div></div></div></div>
+      </div>
+      <p class="note">No new popover layout: it already prints each login's name.</p>
+      <h2 style="margin-top:22px">If a folder later switches organization</h2>
+      <div class="panel">
+        <div class="acct"><div class="row" style="padding:0"><span class="avatar" style="background:#e88a2e">U</span><div class="grow">user@example.com's Organization</div></div>
+          <div class="line" style="margin:10px 0 0"><span class="bad">✕</span><span class="new" style="margin:0">This folder is now signed in to a different account. Sign in again as this account, or remove it and add the new one.</span></div></div>
+      </div>
+      <p class="note">Settings shows Re-auth on its row, as for any signed-out login. Today it would quietly show the other organization's limits under this name.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -39,14 +39,14 @@ struct DefinitionTemplateTests {
     func `should fill every account placeholder with the account's own values`() throws {
         let template = try definition("""
         { "kind": "api", "requiresFiles": ["{{account.folder}}/auth.json"],
-          "identity": { "field": "account", "equals": "{{account.accountId}}" },
+          "identity": { "person": "{{account.accountId}}" },
           "fetch": { "http": { "url": "https://example.com" } }, "mapping": { "json": { "quotas": [] } } }
         """)
 
         let filled = try template.filled(["folder": "/Users/me/codex-work", "accountId": "acct-1"], scope: "account")
 
         #expect(filled.requiresFiles == ["/Users/me/codex-work/auth.json"])
-        #expect(filled.identity?.equals == "acct-1")
+        #expect(filled.identity?.person == "acct-1")
         #expect(filled.unfilled(scope: "account").isEmpty)
     }
 

@@ -72,14 +72,14 @@ struct SignedInAsTests {
     func `should refuse the usage when someone else is now signed in to the folder`() async throws {
         try signIn(as: "acct-someone-else", email: "sam@acme.com")
 
-        let checked = try source().knowing(who).checkingSignedIn(is: "acct-work")
+        let checked = try source().knowing(who).checkingSignedIn(is: Identity(person: "acct-work"))
 
         await #expect(throws: DataSourceError.self) { try await make(checked).fetchUsage() }
     }
 
     @Test
     func `should take a folder that no longer holds a login as not signed in`() async throws {
-        let checked = try source().knowing(who).checkingSignedIn(is: "acct-work")
+        let checked = try source().knowing(who).checkingSignedIn(is: Identity(person: "acct-work"))
 
         #expect(checked.requiresFiles == ["\(folder.path)/auth.json"])
         await #expect(throws: DataSourceError.self) { try await make(checked).fetchUsage() }
@@ -89,7 +89,7 @@ struct SignedInAsTests {
     func `should show the usage of the person still signed in`() async throws {
         try signIn(as: "acct-work", email: "mia@acme.com")
 
-        let usage = try await make(source().knowing(who).checkingSignedIn(is: "acct-work")).fetchUsage()
+        let usage = try await make(source().knowing(who).checkingSignedIn(is: Identity(person: "acct-work"))).fetchUsage()
 
         #expect(usage.accountEmail == "mia@acme.com")
     }

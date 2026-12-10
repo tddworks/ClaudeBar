@@ -57,7 +57,7 @@ refreshed**. Its neighbours own the rest:
   "work@acme.com" on the pill       ← an account is told apart by WHO it is
   "Rename"                          ← …or by the name the person gave it
   "Remove"                          ← forgets it HERE; never signs out the CLI
-  "This folder now signs in to someone else" ← identity is checked, and a mismatch fails closed
+  "This folder is now signed in to a different account" ← identity is checked, and a mismatch fails closed
   "ACCOUNTS  Personal · Work · Side"   ← (concept) one provider, its logins side by side
   "Work — Acme is at 18% Opus — causing Warning" ← (concept) the aggregate names its cause
   "Re-auth"                             ← (concept) a failed fetch is a login to fix, not a quota colour
@@ -192,6 +192,7 @@ says whose it is. Only a vendor whose login lives in a folder writes
       "file":  "{{account.folder}}/auth.json",
       "id":    "$.tokens.account_id",               //   the same person on every fetch
       "email": "$.tokens.id_token#jwt.email"        //   what the pill says
+      // "organizationId", "organization"           //   only where one id can be in several (Claude, #722)
     },
     "notSignedIn": "…"                              // optional: the fix is vendor-specific
   },
@@ -268,7 +269,7 @@ diff:
 | **account secret** | an account-scope secret (an API key) — a *name*, its value in the vault under that account | a value in `settings.json` |
 | **way to add** (`accounts.ways`) | how the definition lets a person add one — the keys it has: `signIn` · `folder` · `form` | a data source kind |
 | **signed-in folder** | the folder an added login lives in, and who made it — the person, or ClaudeBar by signing in. Put [*in use*](../../in-use/design.md), the person's terminal starts on it too | the default login's folder |
-| **identity** | the fact that names a login (email, account id) and the rule that a fetch must still match it | the label |
+| **identity** | who a login is: a person, in an organization where the vendor has several; and the rule that a fetch must still match it (§3.6) | the label; the email or organization name it is called by |
 | **label** | the name a person gave an account ("work") | the email |
 | **display name** | what the pill says: label, else email, else the provider's name | the menu bar label |
 | **menu bar label** | the shortened text in the 16 px status item — the page's, not the model's | display name |
@@ -420,7 +421,7 @@ ProviderFactory.make(definition, settings, vault)
   └─ for each config:  provider.add(config)
         │  definition.forAccount(config.values) — what its sign-in reaches, {{account.x}} filled
         │  ── a data source left with no read of the account's is left out
-        │  ── accounts.cli applied to every CLI run; identity from accounts.folder.signedInAs.id
+        │  ── accounts.cli applied to every CLI run; identity from accounts.folder.signedInAs
         ▼
         DataSources.make(_, secrets: vault.scoped(to: "<id>.<acct>"))
         │
@@ -610,7 +611,8 @@ provider with an `accounts` block gets it.
       │      ✓ Fetched usage        fetch + mapping — the first Usage
       │      ✗ on a line: that line's reason and Retry. "Add anyway" ONLY after identity passed
       ▼
- 4 NAME   ← optional label, pre-filled with the email. That is the only thing typed
+ 4 NAME   ← optional label, pre-filled with what the login is called now: its email, or
+      │      its organization when another login has that email. The only thing typed
       ▼
  5 DONE   → provider.add(config) → the account appears in the popover with its first usage
 ```
@@ -619,6 +621,55 @@ The concept's step 2 asked for a label, an email, an organization and a
 colour. Here only the label is typed, and it comes last. The concept's
 step 3 offered "CLI profile / API token" for every provider. Here the choices
 are the cases the definition declares (§8).
+
+### 3.6 · One email, several organizations (#722)
+
+The root: **a limit belongs to a person in an organization**. That pair is the
+login's identity. Codex's id already names the pair (a workspace's account);
+Claude's is the email, which names only the person.
+
+```text
+Provider                                        the product
+├── definition.accounts.folder.signedInAs       WHERE the vendor's file says who is signed in
+└── accounts: Accounts                          asks "already listed?", names the new login
+    └── Account                                 a login
+        ├── identity: Identity?  ◇              WHO IT IS — never changes
+        │   ├── person                          user@example.com
+        │   ├── organization?                   the organization's id
+        │   └── isSame(as:)                     THE RULE, one owner
+        ├── label · email                       WHAT IT IS CALLED — may change
+        ├── folder                              WHERE IT LIVES
+        └── snapshot                            that identity's limits
+
+DataSource                                      reads one login's usage
+├── signedInAs: Who?  ◇                         WHAT THE FILE SAYS NOW: identity · email · organization's name
+└── definition.identity: Identity?              whose usage it may read
+
+around every fetch:   signedInAs.identity.isSame(as: definition.identity), or no usage
+on Add Account:       no listed login's identity isSame, or "already listed"
+```
+
+| The login | Its `identity` | So |
+|---|---|---|
+| added by a signed-in folder | fixed when it was added | another one signed in to the folder fails closed |
+| the default login | none | it is whoever is signed in on this Mac; *already listed* reads its file at that moment (#717 is about what to say when that person changes) |
+| added by its key | none | no file says who; the key is its own |
+
+| Piece | Module | Its one job | Changes when |
+|---|---|---|---|
+| `Identity` | DataSources | whether two logins are the same | what makes a login does |
+| `SignedInAs` | DataSources | where a vendor's file says who is signed in | a file's shape does |
+| `SignedInAs.Who` | DataSources | what that file says now: the identity, and what to call it | what a file can say does |
+| `DataSource` | DataSources | reads who is signed in; refuses a fetch for another identity | fetching does |
+| `Account` | Providers | keeps its identity | a login's own facts do |
+| `Accounts` | Providers | refuses an identity already listed; names the new login | keeping logins does |
+| `AddAccountSheet` | App | starts the name field with the login's `ownName` | the sheet does |
+| `claude.json` | data | the paths of the person, the organization and its name | Claude's file does |
+
+- **One word, one meaning.** `signedInAs` is the vendor's file and what it says; `identity` is who a login is. `accountId` stays ClaudeBar's own id for an added login.
+- **Saved as before, no migration.** `settings.json` keeps the person under `accountId` and the organization under `organizationId` in the login's values. Those two names are read and written in one place (`Providers/Internal/SavedIdentity.swift`); nothing else sees them.
+- **A login saved before its organization was kept** has an identity with no organization, so the person alone decides. Before *already listed* judges it, `Accounts` takes the organization its folder holds, if the same person is still signed in there.
+- **Left out on purpose:** the organization's name is used to name a new login and not saved; no second line for it in Settings; no special word for a personal one; no separate message when only the organization changed. *Signed in to a different account* is true of both.
 
 ---
 
@@ -633,15 +684,16 @@ are the cases the definition declares (§8).
 | a provider without `accounts` cannot add one — the button is absent, not disabled | `ProviderDefinition.accounts` |
 | an account's secret is read only from that account's vault corner; a missing one is *Key needed*, never the default's key or the environment | `SecretStore.scoped(to:)`, used by every added login's data sources |
 | an added login's CLI never sees the default login's credentials: what to point at its folder, unset and add is `accounts.cli`, said once and applied to every CLI run of an added login — fetch, refresh, sign-in | the definition (data) — run by `CLIFetcher` |
-| usage shown under a login was fetched with that login's credential; a different identity fails closed. An added folder account's identity is `accounts.folder.signedInAs.id`, given to every one of its data sources | `DataSource` (lookup) · `Provider` (gives it) |
+| usage shown under a login was fetched with that login's credential; a different identity fails closed. An added folder account keeps its `Identity`, given to every one of its data sources | `DataSource` (lookup) · `Provider` (gives it) |
 | *checked once* (`verifyBeforeBackground`, #216) is the default login's: an added login is checked by being added, and only the default login marks or forgets the provider's `verifiedAtLeastOnce` | `Provider` |
-| a folder already listed, or the default login, is not added twice | `Provider` (`addAccount`) |
+| a folder already listed, or the default login, is not added twice; whether it is the same login is `Identity`'s answer ([CANONICAL §5](../../../architecture/CANONICAL_MODEL.md#5--the-laws-on-the-node-that-owns-them)) | `Accounts` (`add(signedInAt:)`) |
+| a login added while another has its email is named after its organization, so the two never read alike; the person can rename it (#722) | `Accounts` (`add(signedInAt:)`) |
 | sign-in never writes to an existing folder and saves nothing on failure, cancel or timeout | `AccountSignIn` |
 | display name is label, else email, else the provider's name | `Account.displayName` |
 | one refresh per account in flight; a failed refresh keeps the last usage; a **paused login is never fetched** — the lifecycle says so before it spends a CLI or a request, and answers `UsageError.paused` | `Provider.refresh` |
 | today's usage is read from one login's local logs — Claude's default login's — so only that login shows it; guest passes likewise | `UsageHistory` (keyed by lineup id) · `Account.guestPasses` |
 | removing deletes only what ClaudeBar made — the account's settings, its vault corner, and its folder when it goes with the account; never a folder the person chose or the CLI's files | `Provider.remove`, asking `SignedInFolder.goesWithAccount` |
-| a data source whose key lookup ClaudeBar cannot see (`fetch: script`) declares an `identity`, or the definition is refused on load | `ProviderDefinition` validation (`DefinitionError`) |
+| a data source whose key lookup ClaudeBar cannot see (`fetch: script`) says whose `identity` it reads, or the definition is refused on load | `ProviderDefinition` validation (`DefinitionError`) |
 | the data source choice is the provider's; a login without it (an added login, where it reads only this Mac) uses the next on the fallback chain, and its usage says which | `Provider` |
 | a menu bar name is shortened for width and never widens to a full email | `MenuBarAccountName` (App) |
 | an account is added only once its identity is known; *Add anyway* exists only after that step passed | `Provider` (`addAccount`) |
@@ -688,7 +740,7 @@ Not: `LegacyAccountConnections.shared.recipe(for: provider.id)`,
 | #358 piece | Becomes |
 |---|---|
 | `claude.json` `accounts` (folder, patch, identity, `derivedValues`) | **kept** — re-flow the file to its original formatting |
-| context identity (`"context.account.email"` parsed as a string) | **built**: `IdentityField` — `"account"`, `"$credential.x"` or `"$context.file.field"`, written as the mapping writes paths, decoded once; used by `identity.field`, `folder.accountId.field` and `folder.email` |
+| context identity (`"context.account.email"` parsed as a string) | **built**: first as `IdentityField`, replaced by `Identity`, a value (§3.6, #722) |
 | `DataSource.fetchUsage` checks identity before the cache | **built**: checked with the lookup, before and after each fetch; a cached usage is what that login showed when it was fetched |
 | `BrowserAccountLogin` (Infrastructure, Codex defaults) | **built**: `AccountSignIn` in `DataSources`, driven by `accounts.signIn` in `codex.json` / `claude.json` (Claude: `claude auth login --claudeai`); the process behind `SignInProcess`, folders behind `LoginFolders` |
 | `AddedAccounts` (a static namespace) | **gone**: `provider.addAccount(signedInAt:)` and `provider.signIn(…)`; the deletable-folder rule is `SignedInFolder.goesWithAccount` |

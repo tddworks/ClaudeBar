@@ -68,7 +68,7 @@ struct ClaudeAccountsTests {
         await #expect(throws: UsageError.self) { try await provider.refresh(added) }
 
         #expect(added.snapshot == nil)
-        #expect(added.lastError?.localizedDescription.contains("signed in to someone else") == true)
+        #expect(added.lastError?.localizedDescription.contains("signed in to a different account") == true)
         #expect(me.snapshot?.sessionQuota?.percentRemaining == 80)
     }
 
@@ -85,8 +85,7 @@ struct ClaudeAccountsTests {
             #expect(call.environment.unset.contains("ANTHROPIC_API_KEY"))
             #expect(call.environment.unset.contains("CLAUDE_CODE_OAUTH_TOKEN"))
             #expect(source.context["signedInAs"]?.path == "/Users/me/claude-work/.claude.json")
-            #expect(source.identity?.field == .context(file: "signedInAs", field: "id"))
-            #expect(source.identity?.equals == "work@example.com")
+            #expect(source.identity == Identity(person: "work@example.com"))
         }
     }
 
@@ -205,5 +204,101 @@ struct ClaudeAccountsTests {
         let provider = try claude.provider()
 
         #expect(throws: UsageError.self) { try provider.accounts.add(signedInAt: copy) }
+    }
+
+    // MARK: - One email, several organizations (#722)
+
+    @Test
+    func `should show each organization's own limits when one email is in two`() async throws {
+        let claude = try ClaudeHarness()
+        defer { claude.cleanUp() }
+        try claude.writeCredentials(accessToken: "acme-token")
+        try claude.writeClaudeConfig(email: "me@example.com", organization: "Acme")
+        let personal = try claude.writeLogin(in: "personal", email: "me@example.com", organization: "Home", token: "home-token")
+        answerByToken(claude, ["acme-token": 20, "home-token": 70])
+        let provider = try claude.provider(settings: InMemoryProviderSettings(dataSourceKinds: ["claude": "api"]))
+
+        let added = try provider.accounts.add(signedInAt: personal)
+
+        #expect(try await provider.refresh(provider.defaultAccount).sessionQuota?.percentRemaining == 80)
+        #expect(try await provider.refresh(added).sessionQuota?.percentRemaining == 30)
+    }
+
+    @Test
+    func `should name a login after its organization when its email is already listed`() throws {
+        let claude = try ClaudeHarness()
+        defer { claude.cleanUp() }
+        try claude.writeClaudeConfig(email: "me@example.com", organization: "Acme")
+        let home = try claude.writeLogin(in: "home", email: "me@example.com", organization: "Home")
+        let other = try claude.writeLogin(in: "other", email: "other@example.com", organization: "Acme")
+        let provider = try claude.provider()
+
+        #expect(try provider.accounts.add(signedInAt: home).displayName == "Home")
+        #expect(try provider.accounts.add(signedInAt: other).displayName == "other@example.com")
+    }
+
+    @Test
+    func `should keep who an added login is, and bind the default login to no one`() throws {
+        let claude = try ClaudeHarness()
+        defer { claude.cleanUp() }
+        let settings = InMemoryProviderSettings()
+        try claude.writeClaudeConfig(email: "me@example.com", organization: "Acme")
+        let home = try claude.writeLogin(in: "home", email: "me@example.com", organization: "Home")
+        try claude.provider(settings: settings).accounts.add(signedInAt: home)
+
+        let relaunched = try claude.provider(settings: settings, accounts: settings.accounts(forProvider: "claude"))
+
+        #expect(relaunched.accounts[1].identity == Identity(person: "me@example.com", organization: "org-Home"))
+        #expect(relaunched.defaultAccount.identity == nil)
+    }
+
+    @Test
+    func `should not add the same email and organization twice`() throws {
+        let claude = try ClaudeHarness()
+        defer { claude.cleanUp() }
+        try claude.writeClaudeConfig(email: "me@example.com", organization: "Acme")
+        let plainAgain = try claude.writeLogin(in: "acme", email: "me@example.com", organization: "Acme")
+        let home = try claude.writeLogin(in: "home", email: "me@example.com", organization: "Home")
+        let homeAgain = try claude.writeLogin(in: "home-again", email: "me@example.com", organization: "Home")
+        let provider = try claude.provider()
+        try provider.accounts.add(signedInAt: home)
+
+        #expect(throws: UsageError.self) { try provider.accounts.add(signedInAt: plainAgain) }
+        #expect(throws: UsageError.self) { try provider.accounts.add(signedInAt: homeAgain) }
+        #expect(provider.accounts.count == 2)
+    }
+
+    @Test
+    func `should show no usage when an added login's folder moved to another organization before a relaunch`() async throws {
+        let claude = try ClaudeHarness()
+        defer { claude.cleanUp() }
+        let settings = InMemoryProviderSettings(dataSourceKinds: ["claude": "api"])
+        let folder = try claude.writeLogin(in: "work", email: "me@example.com", organization: "Acme")
+        answerByToken(claude, ["token": 70])
+        try claude.provider(settings: settings).accounts.add(signedInAt: folder)
+        _ = try claude.writeLogin(in: "work", email: "me@example.com", organization: "Home")
+        let relaunched = try claude.provider(settings: settings, accounts: settings.accounts(forProvider: "claude"))
+        let login = relaunched.accounts[1]
+
+        await #expect(throws: UsageError.self) { try await relaunched.refresh(login) }
+
+        #expect(login.snapshot == nil)
+        #expect(login.lastError?.localizedDescription.contains("signed in to a different account") == true)
+    }
+
+    @Test
+    func `should keep reading a login saved before its organization was, and add the email's other organization`() async throws {
+        let claude = try ClaudeHarness()
+        defer { claude.cleanUp() }
+        let acme = try claude.writeLogin(in: "acme", email: "me@example.com", organization: "Acme")
+        let acmeAgain = try claude.writeLogin(in: "acme-again", email: "me@example.com", organization: "Acme")
+        let home = try claude.writeLogin(in: "home", email: "me@example.com", organization: "Home")
+        answerByToken(claude, ["token": 70])
+        let provider = try claude.provider(settings: InMemoryProviderSettings(dataSourceKinds: ["claude": "api"]),
+                                           accounts: [config("a", folder: acme, email: "me@example.com")])
+
+        #expect(try await provider.refresh(provider.accounts[1]).sessionQuota?.percentRemaining == 30)
+        #expect(throws: UsageError.self) { try provider.accounts.add(signedInAt: acmeAgain) }
+        #expect(try provider.accounts.add(signedInAt: home).displayName == "Home")
     }
 }

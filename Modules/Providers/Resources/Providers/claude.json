@@ -443,7 +443,8 @@
         "file": ["{{account.folder}}/.claude.json", "${CLAUDE_CONFIG_DIR:-~}/.claude.json"],
         "id": "$.oauthAccount.emailAddress",
         "email": "$.oauthAccount.emailAddress",
-        "organization": "$.oauthAccount.displayName",
+        "organizationId": "$.oauthAccount.organizationUuid",
+        "organization": "$.oauthAccount.organizationName",
         "billingType": "$.oauthAccount.billingType",
         "organizationType": "$.oauthAccount.organizationType",
         "rateLimitTier": "$.oauthAccount.organizationRateLimitTier"

@@ -592,7 +592,7 @@ struct ClaudeAPITests {
     func `should show the email Claude is signed in as when the API answers`() async throws {
         let claude = try ClaudeHarness()
         defer { claude.cleanUp() }
-        try claude.writeClaudeConfig(email: "person@example.com", displayName: "Example Org")
+        try claude.writeClaudeConfig(email: "person@example.com", organization: "Example Org")
 
         let usage = try await claude.readAPIResponse(#"{ "five_hour": { "utilization": 25.0 } }"#, subscriptionType: "claude_max")
 

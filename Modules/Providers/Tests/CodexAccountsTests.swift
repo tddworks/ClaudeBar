@@ -190,7 +190,7 @@ struct CodexAccountsTests {
         await #expect(throws: UsageError.self) { try await product.refresh(account) }
 
         #expect(stub.launches.count == 0)
-        #expect(account.lastError?.localizedDescription.contains("signed in to someone else") == true)
+        #expect(account.lastError?.localizedDescription.contains("signed in to a different account") == true)
     }
 
     // MARK: - Adding an account by its folder
@@ -305,7 +305,7 @@ struct CodexAccountsTests {
         #expect(addedSources.map(\.kind) == ["rpc", "api", "tty"])
         #expect(addedSources.first?.definition.fallback?.to == "tty")
         #expect(addedSources.first?.definition.requiresFiles.contains("\(folder.path)/auth.json") == true)
-        #expect(addedSources.first?.definition.identity?.equals == "work")
+        #expect(addedSources.first?.definition.identity == Identity(person: "work"))
     }
 
     @Test

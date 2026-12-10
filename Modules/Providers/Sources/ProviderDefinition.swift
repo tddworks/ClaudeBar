@@ -157,10 +157,9 @@ public struct ProviderDefinition: Sendable, Equatable, Codable {
     /// checks, a sign-in, and how the vendor's CLI runs for an added account
     /// are said once, here.
     public struct Accounts: Sendable, Equatable, Codable {
-        /// The values an added folder account keeps: its folder and who is
-        /// signed in to it.
+        /// Where an added folder account keeps its folder among its values,
+        /// beside who it is (`Identity.savedValues`).
         public static let folderValue = "folder"
-        public static let accountIdValue = "accountId"
 
         /// *Choose Signed-in Folder*: where the vendor keeps a login, and who
         /// is signed in to it.
@@ -400,24 +399,24 @@ public struct ProviderDefinition: Sendable, Equatable, Codable {
     /// when a value every source asks for is missing.
     public func dataSources(forAccount values: [String: String]) throws -> [DataSourceDefinition] {
         // A checked folder holds a login only with who it was added as.
-        var signedInAs: String?
+        var identity: Identity?
         if accounts?.folder != nil, values[Accounts.folderValue] != nil {
-            guard let accountId = values[Accounts.accountIdValue] else {
-                throw DefinitionError.missingAccountValue(id, Accounts.accountIdValue)
+            guard let saved = Identity(savedIn: values) else {
+                throw DefinitionError.missingAccountValue(id, Identity.savedPerson)
             }
-            signedInAs = accountId
+            identity = saved
         }
-        return try reads(for: values, signedInAs: signedInAs)
+        return try reads(for: values, identity: identity)
     }
 
     /// The data sources that say who is signed in to `folder` before it is
     /// added — *Choose Signed-in Folder*: read as an added account, with no
     /// one to check yet.
     public func dataSources(findingWhoIsSignedInTo folder: String) throws -> [DataSourceDefinition] {
-        try reads(for: [Accounts.folderValue: folder], signedInAs: nil)
+        try reads(for: [Accounts.folderValue: folder], identity: nil)
     }
 
-    private func reads(for values: [String: String], signedInAs: String?) throws -> [DataSourceDefinition] {
+    private func reads(for values: [String: String], identity: Identity?) throws -> [DataSourceDefinition] {
         try dataSources.compactMap { source -> DataSourceDefinition? in
             var source = knowingWhoIsSignedIn(source)
             if let cli, let setup = accounts?.cli { source = source.runningCLI(cli, with: setup) }
@@ -425,7 +424,7 @@ public struct ProviderDefinition: Sendable, Equatable, Codable {
             guard var read = try source.forAccount(values) else { return nil }
             // A folder the account was given, and the data source reads, must still be there.
             read = read.requiring(folderValues.filter(named.contains).compactMap { values[$0] })
-            if let signedInAs { read = read.checkingSignedIn(is: signedInAs) }
+            if let identity { read = read.checkingSignedIn(is: identity) }
             if let missing = read.unfilled(scope: "account").first {
                 if accountSettings.contains(where: { $0.id == missing && !$0.dataSources.isEmpty }) { return nil }
                 throw DefinitionError.missingAccountValue(id, missing)

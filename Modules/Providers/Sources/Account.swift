@@ -31,8 +31,12 @@ public final class Account: Identifiable {
     public internal(set) var label: String
     /// What the person gave, or its login file holds.
     public let email: String?
-    /// Its account settings — the Codex folder, the login's account id.
+    /// Its account settings — the Codex folder.
     public let values: [String: String]
+    /// WHO IT IS — fixed when its signed-in folder was added. `nil` for the
+    /// default login, which is whoever is signed in on this Mac, and for one
+    /// added by its key, where no file says who.
+    public var identity: Identity? { isDefault ? nil : Identity(savedIn: values) }
     /// How it was added — `nil` for the default login and for logins saved
     /// before it was recorded.
     public let madeBy: AccountOrigin?
@@ -126,12 +130,14 @@ public final class Account: Identifiable {
     /// The email the data source reported, else the one it was added with.
     public var accountEmail: String? { snapshot?.accountEmail ?? email }
 
-    /// What it is called: the name the person gave it, else its login's
-    /// email, else the product's name.
-    public var displayName: String {
+    /// What it is called: its own name, else the product's.
+    public var displayName: String { ownName ?? definition.profile.name }
+
+    /// The name it was given, else its login's email — what a name field
+    /// starts with. `nil` when it has neither.
+    public var ownName: String? {
         let given = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !given.isEmpty { return given }
-        return accountEmail ?? definition.profile.name
+        return given.isEmpty ? accountEmail : given
     }
 
     // MARK: - What its definition says

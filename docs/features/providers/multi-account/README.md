@@ -4,7 +4,7 @@ description: Track more than one Claude or Codex login side by side — sign in 
 
 # Multiple accounts
 
-Claude and Codex can each watch more than one login: a personal and a work account, or two ChatGPT workspaces under one email. So can an API provider you made with **Add Provider**: each account has its own key. Every account has its own quotas, refreshes, pause switch and errors. The other built-in providers have one account for now.
+Claude and Codex can each watch more than one login: a personal and a work account, two ChatGPT workspaces under one email, or one Claude email in two organizations (a Team seat and a personal Max plan). So can an API provider you made with **Add Provider**: each account has its own key. Every account has its own quotas, refreshes, pause switch and errors. The other built-in providers have one account for now.
 
 ## Add an account
 
@@ -19,7 +19,7 @@ ClaudeBar then checks the login before keeping it:
 2. **Signed in as …:** the email it belongs to. A login that's already listed, or that is your usual login, is refused.
 3. **Fetched usage:** the first refresh. If only this step fails (for example, you're offline), you can **Add anyway**, and the account shows **Re-auth** until it works.
 
-Last, you can give the account a name, such as *Work*. Leave it empty to show its email.
+Last, you can give the account a name, such as *Work*. Leave it empty to show its email. When another account already has that email, the name starts as the organization's, so you can tell them apart.
 
 For an API provider you made, **Add Account** asks for the account's **API key** instead. The key is kept in your Keychain under that account only. An account without a key of its own shows *Key needed*; it never borrows your first account's key, or one in an environment variable.
 

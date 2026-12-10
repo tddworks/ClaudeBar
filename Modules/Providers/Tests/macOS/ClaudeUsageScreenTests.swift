@@ -213,7 +213,7 @@ struct ClaudeUsageScreenTests {
     func `should show the account email and organization from Claude Code's config`() throws {
         let claude = try ClaudeHarness()
         defer { claude.cleanUp() }
-        try claude.writeClaudeConfig(email: "user@example.com", displayName: "Acme Corp")
+        try claude.writeClaudeConfig(email: "user@example.com", organization: "Acme Corp")
 
         let snapshot = try claude.readRawUsageScreen(Self.sampleClaudeOutput)
 
@@ -231,13 +231,14 @@ struct ClaudeUsageScreenTests {
     }
 
     @Test
-    func `should show the signed-in email and display name`() throws {
+    func `should show the signed-in email and organization, not the person's own name`() throws {
         let snapshot = try read(Self.sampleClaudeOutput, config: """
         {
             "oauthAccount": {
                 "accountUuid": "abc-123",
                 "emailAddress": "user@example.com",
                 "organizationUuid": "org-456",
+                "organizationName": "Acme",
                 "displayName": "testuser",
                 "billingType": "stripe_subscription"
             }
@@ -245,11 +246,11 @@ struct ClaudeUsageScreenTests {
         """)
 
         #expect(snapshot.accountEmail == "user@example.com")
-        #expect(snapshot.accountOrganization == "testuser")
+        #expect(snapshot.accountOrganization == "Acme")
     }
 
     @Test
-    func `should show only the email when the account has no display name`() throws {
+    func `should show only the email when the account names no organization`() throws {
         let snapshot = try read(Self.sampleClaudeOutput, config: """
         {
             "oauthAccount": {
@@ -263,17 +264,17 @@ struct ClaudeUsageScreenTests {
     }
 
     @Test
-    func `should show only the display name when the account has no email`() throws {
+    func `should show only the organization when the account has no email`() throws {
         let snapshot = try read(Self.sampleClaudeOutput, config: """
         {
             "oauthAccount": {
-                "displayName": "testuser"
+                "organizationName": "Acme"
             }
         }
         """)
 
         #expect(snapshot.accountEmail == nil)
-        #expect(snapshot.accountOrganization == "testuser")
+        #expect(snapshot.accountOrganization == "Acme")
     }
 
     @Test
