@@ -1296,6 +1296,7 @@ struct MenuContentView: View {
         let heatmapYear = settings.isShown(.lastYear) ? history?.lastYear : nil
         let mixYear = settings.isShown(.modelMix) ? history?.lastYear.flatMap { $0.hasModels ? $0 : nil } : nil
         let projectYear = settings.isShown(.projectMix) ? history?.lastYear.flatMap { ByProject(of: $0, in: $0.defaultUnit).isEmpty ? nil : $0 } : nil
+        let failure = history?.lastError
         if titled,
            report != nil || !apps.isEmpty || lastThirtyDays != nil || heatmapYear != nil || mixYear != nil || projectYear != nil {
             HStack {
@@ -1305,54 +1306,92 @@ struct MenuContentView: View {
             .padding(.top, 6)
         }
 
-        if let report {
-            let baseDelay = Double(cards + 1) * 0.08
-            // A log that writes a cost of zero everywhere shows no cost rather
-            // than a made-up $0.
-            HStack(spacing: 10) {
-                if history?.hasCost ?? true {
-                    DailyUsageCardView(metric: .cost, report: report, delay: baseDelay)
+        // A read that failed says so under the section's title, and what the
+        // section last read stands dimmed around it — nothing read yet, the
+        // line stands alone (daily-usage design §9).
+        if let failure {
+            usageFailure(failure)
+        }
+        Group {
+            if let report {
+                let baseDelay = Double(cards + 1) * 0.08
+                // A log that writes a cost of zero everywhere shows no cost rather
+                // than a made-up $0.
+                HStack(spacing: 10) {
+                    if history?.hasCost ?? true {
+                        DailyUsageCardView(metric: .cost, report: report, delay: baseDelay)
+                            .frame(maxWidth: .infinity)
+                    }
+                    DailyUsageCardView(metric: .tokens, report: report, delay: baseDelay + 0.08)
                         .frame(maxWidth: .infinity)
                 }
-                DailyUsageCardView(metric: .tokens, report: report, delay: baseDelay + 0.08)
-                    .frame(maxWidth: .infinity)
-            }
-            if report.hasWorkingTime {
-                DailyUsageCardView(metric: .workingTime, report: report, delay: baseDelay + 0.16)
-            }
-        }
-
-        // Other apps on this Mac that use the same plan (Claude Desktop):
-        // a tokens card each, shown even when the login's own logs are empty.
-        if !apps.isEmpty {
-            let appDelay = Double(cards + 3) * 0.08
-            TwoColumnCardGrid(items: apps, id: \.label) { app in
-                if let report = app.report {
-                    DailyUsageCardView(metric: .tokens, report: report, delay: appDelay, title: app.label)
+                if report.hasWorkingTime {
+                    DailyUsageCardView(metric: .workingTime, report: report, delay: baseDelay + 0.16)
                 }
             }
-        }
 
-        // The same login's last thirty days, as a chart — and its last
-        // twenty-four hours, with its quota's running window on them.
-        if let lastThirtyDays {
-            UsageHistoryChartView(days: lastThirtyDays, lastTwentyFourHours: history?.lastTwentyFourHours,
-                                  quotas: account?.snapshot?.quotas ?? [])
-        }
+            // Other apps on this Mac that use the same plan (Claude Desktop):
+            // a tokens card each, shown even when the login's own logs are empty.
+            if !apps.isEmpty {
+                let appDelay = Double(cards + 3) * 0.08
+                TwoColumnCardGrid(items: apps, id: \.label) { app in
+                    if let report = app.report {
+                        DailyUsageCardView(metric: .tokens, report: report, delay: appDelay, title: app.label)
+                    }
+                }
+            }
 
-        // …and the shape of the last year: the heatmap, the models it
-        // leans on, and the projects the work went to. All read the same
-        // range, `Days` answering; the year is read only while one of them
-        // is shown (`readsTheYear(of:when:)`).
-        if let heatmapYear {
-            UsageInsightsHeatmapView(days: heatmapYear)
+            // The same login's last thirty days, as a chart — and its last
+            // twenty-four hours, with its quota's running window on them.
+            if let lastThirtyDays {
+                UsageHistoryChartView(days: lastThirtyDays, lastTwentyFourHours: history?.lastTwentyFourHours,
+                                      quotas: account?.snapshot?.quotas ?? [])
+            }
+
+            // …and the shape of the last year: the heatmap, the models it
+            // leans on, and the projects the work went to. All read the same
+            // range, `Days` answering; the year is read only while one of them
+            // is shown (`readsTheYear(of:when:)`).
+            if let heatmapYear {
+                UsageInsightsHeatmapView(days: heatmapYear)
+            }
+            if let mixYear {
+                ModelMixView(days: mixYear)
+            }
+            if let projectYear {
+                ProjectMixView(days: projectYear)
+            }
         }
-        if let mixYear {
-            ModelMixView(days: mixYear)
+        .opacity(failure == nil ? 1 : 0.55)
+    }
+
+    /// Why the usage section's last read failed — *Usage not updated ·
+    /// Couldn't connect*, and the detail — the same steps' words a quota's
+    /// refresh report has (daily-usage design §9).
+    private func usageFailure(_ error: DataSourceError) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .popoverFont(12)
+                .foregroundStyle(theme.statusWarning)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Usage not updated · " + RefreshReport.headline(for: error.step))
+                    .popoverFont(11, weight: .semibold)
+                    .foregroundStyle(theme.textPrimary)
+                let detail = error.errorDescription ?? ""
+                if !detail.isEmpty {
+                    Text(detail)
+                        .help(detail)
+                        .popoverFont(11, weight: .medium)
+                        .foregroundStyle(theme.textTertiary)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Spacer()
         }
-        if let projectYear {
-            ProjectMixView(days: projectYear)
-        }
+        .padding(.vertical, 4)
     }
 
     /// A section's title above its cards: an account's quotas, or today.

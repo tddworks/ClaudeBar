@@ -57,14 +57,16 @@ public final class Recaps {
         self.calendar = calendar
     }
 
-    /// The recap over the monitor's lineup: each login that reads usage history.
+    /// The recap over the monitor's lineup: each login that reads usage
+    /// history — a tool's requests, never a vendor's account series, which is
+    /// shown on its own card and never summed (daily-usage design §9).
     public convenience init(monitor: QuotaMonitor, now: @escaping () -> Date = Date.init, calendar: Calendar) {
         self.init(logins: { [weak monitor] in
             (monitor?.lineup ?? []).compactMap { login in
-                login.usageHistory.map { history in
-                    RecapLogin(providerId: login.providerId,
-                               lastRead: { history.lastThirtyDays },
-                               days: { await history.days(in: $0) })
+                login.usageHistory.flatMap { history in
+                    history.countsAnAccount ? nil : RecapLogin(providerId: login.providerId,
+                                                               lastRead: { history.lastThirtyDays },
+                                                               days: { await history.days(in: $0) })
                 }
             }
         }, now: now, calendar: calendar)

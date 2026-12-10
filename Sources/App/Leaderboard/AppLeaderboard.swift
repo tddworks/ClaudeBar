@@ -316,8 +316,10 @@ final class MonitorTokenLogs: TokenLogs {
     }
 
     private var logins: [(providerId: String, history: UsageHistory)] {
+        // A vendor's series counts an account, not a tool's requests: shown
+        // on its own card, never summed here (daily-usage design §9).
         monitor.logins.compactMap { account in
-            account.usageHistory.map { (account.providerId, $0) }
+            account.usageHistory.flatMap { $0.countsAnAccount ? nil : (account.providerId, $0) }
         }
     }
 
