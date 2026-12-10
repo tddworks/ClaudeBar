@@ -81,7 +81,7 @@ one takes over when it has no key. Views may look at a kind only to draw it.
 | **DATA SOURCE: API · CLI** | "where it reads my usage" | `DataSource`, one active per provider | unchanged |
 | **KEY LOOKUP ORDER · COOKIE SOURCE** | "where it finds my key" | `CredentialLookup`, adding **`browserCookies`** | the first that answers wins |
 | *Start from: **API** · **CLI** · File* | "call a URL" · "run a command" | `Fetch.http` (with **steps**) · `Fetch.command` (a command over pipes). A TUI that only draws in a terminal stays `Fetch.cli` | one worker each |
-| ***Test Connection*** → ***Response*** | "show me what came back" | the response of the last step that ran | stops before mapping |
+| ***Test Connection*** → ***Response*** | "show me what came back" | the response of the last step that ran, from the data source a refresh would end on when the active one has no key | stops before mapping; follows the no-key hand-off |
 | *Couldn't read your key · Couldn't connect · Couldn't find the numbers* + what to do | "which step broke, and where do I go" | `DataSourceError(step, reason)`, the reason worded by the definition's **`errors`** | no response body, no secret |
 | *Import:* ***sends your key to …*** · ***runs …*** | "where does my key go, what will it run" | each fetch case's **`Connection`** answers for itself | every host a setting can pick is listed |
 | ***Configured*** | "it will work" | `isReady` of the data source a refresh would end on | follows the no-key hand-off |
@@ -332,7 +332,8 @@ research: its `design.md` ([Codex](../providers/codex/design.md#desktop-app-cli)
 - `DecimalScript` — `jsonDecimal` and `decimalCents` in every mapping script,
   for exact money
 - the *Configured* hand-off: a source with no key is configured when the one
-  it hands a missing key to is (`dataSource.handOffWithoutKey`)
+  it hands a missing key to is (`dataSource.handOffWithoutKey`), and *Test
+  Connection* tests that one (#748)
 - the vault read-back before an added login is kept
 - the Data source and Accounts sections for every JSON provider
 

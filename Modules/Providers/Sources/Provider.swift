@@ -214,16 +214,18 @@ public final class Provider {
 
     /// *Test Connection* — the active data source looks up the key and
     /// fetches for a login (the default unless named), stopping BEFORE
-    /// mapping: what came back, or which step failed. An explicit test checks
-    /// a CLI session the way an explicit refresh does (#216).
+    /// mapping: what came back, or which step failed. With no key there, it
+    /// tests the data source a refresh hands a missing key to (#748). An
+    /// explicit test checks a CLI session the way an explicit refresh does (#216).
     public func testConnection(_ account: Account? = nil) async -> Result<Response, DataSourceError> {
         let account = account ?? defaultAccount
         guard let active = dataSource(configuration.activeKind, for: account) else {
             return .failure(DataSourceError(.fetch, .noData))
         }
+        let tested = active.handOffWithoutKey.flatMap { dataSource($0, for: account) } ?? active
         do {
-            let response = try await active.fetchResponse()
-            if active.definition.verifyBeforeBackground, account.isDefault {
+            let response = try await tested.fetchResponse()
+            if tested.definition.verifyBeforeBackground, account.isDefault {
                 markVerified()
             }
             return .success(response)
