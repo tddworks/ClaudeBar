@@ -43,7 +43,7 @@ extension Recap.Figure {
     func value(of figures: Recap.Figures, in unit: Days.Unit, days: Int?) -> String? {
         switch self {
         case .total: UsageFormat.value(figures.total, in: unit)
-        case .sessions: figures.sessions > 0 ? "\(figures.sessions)" : nil
+        case .sessions: figures.sessions.flatMap { $0 > 0 ? "\($0)" : nil }
         case .workingTime: figures.workingTime > 0 ? UsageFormat.duration(figures.workingTime) : nil
         case .activeDays: figures.activeDays > 0 ? days.map { "\(figures.activeDays) of \($0)" } ?? "\(figures.activeDays)" : nil
         case .dailyAverage: figures.dailyAverage.map { UsageFormat.value($0, in: unit) }

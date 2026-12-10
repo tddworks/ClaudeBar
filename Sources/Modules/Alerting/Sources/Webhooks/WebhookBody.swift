@@ -128,7 +128,9 @@ private struct RecapPayload: Encodable {
     let biggestDay: String?
     let cacheSavings: Decimal
     let workingTime: TimeInterval
-    let sessions: Int
+    /// Sessions this week, when every login in the recap knows them — a day
+    /// summed from a vendor's buckets knows none (`Recap.Figures`).
+    let sessions: Int?
     let tokens: Double?
     let sentAt: Date
 
@@ -151,7 +153,9 @@ private struct RecapPayload: Encodable {
         biggestDay = alert.recap.biggestDay.map { Self.day($0.date, in: alert.calendar) }
         cacheSavings = alert.recap.cacheSavings
         workingTime = alert.recap.workingTime
-        sessions = alert.recap.sessions
+        // `Int??` — the recap's sessions, known only when every day of the
+        // range knows its own: null in the body when it can't say.
+        sessions = alert.recap.sessions.flatMap { $0 }
         tokens = alert.recap.tokens
     }
 

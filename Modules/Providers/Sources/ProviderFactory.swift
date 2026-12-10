@@ -95,11 +95,11 @@ public enum ProviderFactory {
                                  environment: environment, loginShell: loginShell, cloudWatch: cloudWatch, priceCatalog: priceCatalog)
             },
             guestPasses: guestPasses,
-            // The definition says how to read each login's logs; the default
-            // login reads them where the vendor keeps them on this Mac.
-            usageHistory: usageHistory ?? definition.usageHistory(forDefaultAccount: definition.defaultAccountValues)
-                .map { history($0, login: definition.id, environment: environment) },
-            makeUsageHistory: { history($0, login: $1, environment: environment) },
+            // A history handed in stands; otherwise Accounts makes each
+            // login's own, as its definition and settings say (§9).
+            usageHistory: usageHistory,
+            makeUsageHistory: { history($0, login: $1, credential: $2, providerId: definition.id,
+                                        environment: environment, secrets: secrets) },
             loginsInUse: loginsInUse,
             vault: secrets
         )
@@ -107,12 +107,17 @@ public enum ProviderFactory {
 
     /// A login's usage history on this Mac, its closed days kept under its lineup id,
     /// and what its logs' scans read kept beside them, so a new process reads
-    /// only what was appended since the last one.
+    /// only what was appended since the last one. A vendor's log reads with
+    /// the login's own key — the credential of the data source its call
+    /// names — and the same network a quota fetch uses.
     @MainActor
-    private static func history(_ definition: UsageLog.Definition, login: String,
-                                environment: @escaping @Sendable (String) -> String?) -> UsageHistory {
+    private static func history(_ definition: UsageLog.Definition, login: String, credential: CredentialLookup?,
+                                providerId: String, environment: @escaping @Sendable (String) -> String?,
+                                secrets: (any SecretVault)?) -> UsageHistory {
         UsageHistory(definition, login: login,
-                     log: { DataSources.makeUsageLog($0, scripts: builtInScripts, environment: environment, scans: scansDirectory) },
+                     log: { DataSources.makeUsageLog($0, providerId: providerId, scripts: builtInScripts, credential: credential,
+                                                     secrets: secrets?.scoped(to: login), environment: environment,
+                                                     scans: scansDirectory) },
                      ledger: { DayLedger(store: FileLedgerStore(), key: $0) })
     }
 

@@ -177,7 +177,7 @@ struct RecapReportPage: Encodable {
         var subline: [String] = []
         if let tokens = recap.tokens { subline.append("\(UsageFormat.count(Int(tokens))) tokens") }
         if recap.workingTime > 0 { subline.append(UsageFormat.duration(recap.workingTime)) }
-        if let sessions = recap.sessions, sessions > 0 { subline.append("\(sessions) sessions") }
+        if let sessions = recap.sessions.flatMap({ $0 }), sessions > 0 { subline.append("\(sessions) sessions") }
 
         return View(
             total: UsageFormat.value(recap.total, in: unit),

@@ -24,9 +24,20 @@ public final class UsageHistory {
     /// and when any of them holds usage — the heatmap's range and the mix's.
     /// `nil` until `readYear()`, which only a shown year section asks for.
     public private(set) var lastYear: Quotas.Days?
+    /// Why the last read failed, when it did — the step (*Couldn't read your
+    /// key · Couldn't connect · Couldn't find the numbers*) and its detail.
+    /// `nil` when the last read succeeded: `read()` and `readYear()` start
+    /// each refresh clean and publish nothing from one that failed anywhere
+    /// (daily-usage design §9).
+    public private(set) var lastError: DataSourceError?
 
     /// Whether a day's cost means anything; without it only tokens do.
     public var knowsCost: Bool { log.knowsCost }
+
+    /// Whether this history counts an account instead of a tool's requests —
+    /// a log a vendor's API answers (daily-usage design §9). Shown, never
+    /// summed across logins: whoever adds days across logins reads this.
+    public var countsAnAccount: Bool { log.countsAnAccount }
 
     /// Whether cost is worth a card: the last thirty days hold one
     /// (`Days.hasCost`), so an idle day or two keeps a priced login's Cost
@@ -73,10 +84,24 @@ public final class UsageHistory {
     /// still to read (`needsHoursRead`). Every day from there on is read
     /// again, and none of them is replaced by a read that says less
     /// (`settled`).
+    ///
+    /// A read that fails — a vendor's log can — keeps nothing of itself: the
+    /// days the ledger held before stand, the rest are empty, and `lastError`
+    /// says why. Nothing is kept from it, so the next read asks again.
     public func days(in range: DateRange) async -> Quotas.Days {
         let knowsCost = log.knowsCost
         guard let ledger else {
-            return Quotas.Days(await log.days(in: range), knowsCost: knowsCost)
+            do {
+                let days = Quotas.Days(try await log.days(in: range), knowsCost: knowsCost)
+                lastError = nil
+                return days
+            } catch let error as DataSourceError {
+                lastError = error
+                return Quotas.Days([], knowsCost: knowsCost)
+            } catch {
+                lastError = DataSourceError(.mapping, .executionFailed(error.localizedDescription))
+                return Quotas.Days([], knowsCost: knowsCost)
+            }
         }
         let calendar = log.calendar
         let now = log.currentTime
@@ -90,8 +115,20 @@ public final class UsageHistory {
             return Quotas.Days(dates.compactMap { kept[DayLedger.name(of: $0, calendar: calendar)] }, knowsCost: knowsCost)
         }
 
-        let read = await log.days(in: DateRange(first: firstMissing, last: range.last, calendar: calendar)).map { day in
-            Self.settled(day, over: kept[DayLedger.name(of: day.date, calendar: calendar)])
+        let read: [DailyUsageStat]
+        do {
+            read = try await log.days(in: DateRange(first: firstMissing, last: range.last, calendar: calendar)).map { day in
+                Self.settled(day, over: kept[DayLedger.name(of: day.date, calendar: calendar)])
+            }
+            lastError = nil
+        } catch let error as DataSourceError {
+            lastError = error
+            let before = dates.prefix { $0 < firstMissing }.compactMap { kept[DayLedger.name(of: $0, calendar: calendar)] }
+            return Quotas.Days(before, knowsCost: knowsCost)
+        } catch {
+            lastError = DataSourceError(.mapping, .executionFailed(error.localizedDescription))
+            let before = dates.prefix { $0 < firstMissing }.compactMap { kept[DayLedger.name(of: $0, calendar: calendar)] }
+            return Quotas.Days(before, knowsCost: knowsCost)
         }
         var closed: [String: DailyUsageStat] = [:]
         for day in read where DayLedger.isClosed(day.date, at: now, calendar: calendar) {
@@ -123,11 +160,14 @@ public final class UsageHistory {
     public func read() async {
         for app in otherApps { await app.read() }
         let days = await days(in: .last(2, endingOn: log.currentTime, calendar: log.calendar))
-        guard days.stats.count == 2 else { return }
+        guard lastError == nil, days.stats.count == 2 else { return }
         let report = DailyUsageReport(today: days.stats[1], previous: days.stats[0])
-        self.report = report.today.isEmpty && report.previous.isEmpty ? nil : report
 
         let month = await self.days(in: .last(30, endingOn: log.currentTime, calendar: log.calendar))
+        // A read that failed anywhere publishes nothing: the cards, the chart
+        // and the hours stay as they were last read (daily-usage design §9).
+        guard lastError == nil else { return }
+        self.report = report.today.isEmpty && report.previous.isEmpty ? nil : report
         lastThirtyDays = month.stats.allSatisfy(\.isEmpty) ? nil : month
         lastTwentyFourHours = lastThirtyDays.map { RecentHours(of: $0, endingAt: log.currentTime, calendar: log.calendar) }
     }
@@ -137,6 +177,7 @@ public final class UsageHistory {
     /// long history goes through every log of the year.
     public func readYear() async {
         let year = await days(in: .last(365, endingOn: log.currentTime, calendar: log.calendar))
+        guard lastError == nil else { return }
         lastYear = year.stats.allSatisfy(\.isEmpty) ? nil : year
     }
 }
