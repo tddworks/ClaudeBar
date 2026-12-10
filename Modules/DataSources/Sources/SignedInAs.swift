@@ -46,6 +46,13 @@ public struct SignedInAs: Sendable, Equatable, Codable {
         /// What the vendor calls the organization.
         public let organization: String?
 
+        /// The person's own organization: its name only repeats their email,
+        /// as a vendor names one nobody named.
+        public var isInOwnOrganization: Bool {
+            guard let email, let organization else { return false }
+            return organization.lowercased().contains(email.lowercased())
+        }
+
         /// `nil` when the file names no one.
         init?(_ fields: [String: String]) {
             guard let person = fields["id"] else { return nil }

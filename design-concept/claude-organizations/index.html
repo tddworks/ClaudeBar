@@ -68,10 +68,10 @@
       <div class="panel">
         <div class="sheet-title">Add Claude Account</div>
         <div class="hint">Name (optional)</div>
-        <div class="field"><span class="new">user@example.com's Organization</span></div>
+        <div class="field"><span class="new">Personal</span></div>
         <div class="buttons"><span class="btn main">Done</span></div>
       </div>
-      <p class="note">Filled in with the organization, because the email is taken. That is what Claude calls a personal one; type "Personal" if you like.</p>
+      <p class="note">Filled in with the organization, because the email is taken. Claude names your own one after your email, so it reads Personal. You can change it.</p>
     </section>
   </div>
 
@@ -82,8 +82,8 @@
         <div class="head"><div><b>Accounts</b><span class="sub">2 accounts</span></div><span class="left ok">HEALTHY</span></div>
         <div class="row"><span class="dim">≡</span><span class="avatar" style="background:#a259d9">U</span>
           <div class="grow">user@example.com<div class="sub">Your Claude CLI's own login</div></div><span class="left">62% left</span><span class="dim">⋯</span></div>
-        <div class="row"><span class="dim">≡</span><span class="avatar" style="background:#e88a2e">U</span>
-          <div class="grow"><span class="new">user@example.com's Organization</span><div class="sub">user@example.com</div></div><span class="left">88% left</span><span class="dim">⋯</span></div>
+        <div class="row"><span class="dim">≡</span><span class="avatar" style="background:#e88a2e">P</span>
+          <div class="grow"><span class="new">Personal</span><div class="sub">user@example.com</div></div><span class="left">88% left</span><span class="dim">⋯</span></div>
       </div>
     </section>
     <section>
@@ -91,13 +91,13 @@
       <div class="panel">
         <div class="acct"><div class="row" style="padding:0"><span class="avatar" style="background:#a259d9">U</span><div class="grow">user@example.com<div class="sub">Updated 1m ago · via API</div></div><span class="left">TEAM</span></div>
           <div class="bars"><div>Session 62%<div class="track"><i style="width:62%"></i></div></div><div>Weekly 71%<div class="track"><i style="width:71%"></i></div></div></div></div>
-        <div class="acct"><div class="row" style="padding:0"><span class="avatar" style="background:#e88a2e">U</span><div class="grow"><span class="new">user@example.com's Organization</span><div class="sub">Updated 1m ago · via API</div></div><span class="left">MAX</span></div>
+        <div class="acct"><div class="row" style="padding:0"><span class="avatar" style="background:#e88a2e">P</span><div class="grow"><span class="new">Personal</span><div class="sub">Updated 1m ago · via API</div></div><span class="left">MAX</span></div>
           <div class="bars"><div>Session 88%<div class="track"><i style="width:88%"></i></div></div><div>Weekly 93%<div class="track"><i style="width:93%"></i></div></div></div></div>
       </div>
       <p class="note">No new popover layout: it already prints each login's name.</p>
       <h2 style="margin-top:22px">If a folder later switches organization</h2>
       <div class="panel">
-        <div class="acct"><div class="row" style="padding:0"><span class="avatar" style="background:#e88a2e">U</span><div class="grow">user@example.com's Organization</div></div>
+        <div class="acct"><div class="row" style="padding:0"><span class="avatar" style="background:#e88a2e">P</span><div class="grow">Personal</div></div>
           <div class="line" style="margin:10px 0 0"><span class="bad">✕</span><span class="new" style="margin:0">This folder is now signed in to a different account. Sign in again as this account, or remove it and add the new one.</span></div></div>
       </div>
       <p class="note">Settings shows Re-auth on its row, as for any signed-out login. Today it would quietly show the other organization's limits under this name.</p>

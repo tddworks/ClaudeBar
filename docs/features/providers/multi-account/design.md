@@ -669,7 +669,7 @@ on Add Account:       no listed login's identity isSame, or "already listed"
 - **One word, one meaning.** `signedInAs` is the vendor's file and what it says; `identity` is who a login is. `accountId` stays ClaudeBar's own id for an added login.
 - **Saved as before, no migration.** `settings.json` keeps the person under `accountId` and the organization under `organizationId` in the login's values. Those two names are read and written in one place (`Providers/Internal/SavedIdentity.swift`); nothing else sees them.
 - **A login saved before its organization was kept** has an identity with no organization, so the person alone decides. Before *already listed* judges it, `Accounts` takes the organization its folder holds, if the same person is still signed in there.
-- **Left out on purpose:** the organization's name is used to name a new login and not saved; no second line for it in Settings; no special word for a personal one; no separate message when only the organization changed. *Signed in to a different account* is true of both.
+- **Left out on purpose:** the organization's name is used to name a new login and not saved; no second line for it in Settings; no separate message when only the organization changed. *Signed in to a different account* is true of both.
 
 ---
 
@@ -687,7 +687,7 @@ on Add Account:       no listed login's identity isSame, or "already listed"
 | usage shown under a login was fetched with that login's credential; a different identity fails closed. An added folder account keeps its `Identity`, given to every one of its data sources | `DataSource` (lookup) · `Provider` (gives it) |
 | *checked once* (`verifyBeforeBackground`, #216) is the default login's: an added login is checked by being added, and only the default login marks or forgets the provider's `verifiedAtLeastOnce` | `Provider` |
 | a folder already listed, or the default login, is not added twice; whether it is the same login is `Identity`'s answer ([CANONICAL §5](../../../architecture/CANONICAL_MODEL.md#5--the-laws-on-the-node-that-owns-them)) | `Accounts` (`add(signedInAt:)`) |
-| a login added while another has its email is named after its organization, so the two never read alike; the person can rename it (#722) | `Accounts` (`add(signedInAt:)`) |
+| a login added while another has its email is named after its organization, so the two never read alike; one whose name only repeats the email is *Personal*, since a name must carry what differs (the menu bar would shorten both to `user·1` and `user·2`). The person can rename it (#722) | `Accounts` (`add(signedInAt:)`) |
 | sign-in never writes to an existing folder and saves nothing on failure, cancel or timeout | `AccountSignIn` |
 | display name is label, else email, else the provider's name | `Account.displayName` |
 | one refresh per account in flight; a failed refresh keeps the last usage; a **paused login is never fetched** — the lifecycle says so before it spends a CLI or a request, and answers `UsageError.paused` | `Provider.refresh` |

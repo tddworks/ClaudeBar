@@ -296,10 +296,12 @@ public final class Accounts {
         guard !listed.contains(where: who.identity.isSame), !logins.contains(where: { $0.folder?.url.resolvingSymlinksInPath().path == home }) else {
             throw UsageError.executionFailed("This \(name) account is already listed.")
         }
-        // Two logins with one email are told apart by their organization (#722).
+        // Two logins with one email are told apart by their organization, and
+        // a name that repeats the email wouldn't (#722).
+        let organization = who.isInOwnOrganization ? "Personal" : who.organization ?? ""
         let emailIsTaken = plain?.email == email || logins.contains { $0.email == email }
         let config = ProviderAccountConfig(
-            accountId: UUID().uuidString.lowercased(), label: emailIsTaken ? who.organization ?? "" : "", email: email,
+            accountId: UUID().uuidString.lowercased(), label: emailIsTaken ? organization : "", email: email,
             probeConfig: who.identity.savedValues.merging([ProviderDefinition.Accounts.folderValue: home]) { _, folder in folder },
             madeBy: folder.madeBy
         )

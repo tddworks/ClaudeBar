@@ -238,6 +238,17 @@ struct ClaudeAccountsTests {
     }
 
     @Test
+    func `should call a login Personal when its organization's name only repeats the email already listed`() throws {
+        let claude = try ClaudeHarness()
+        defer { claude.cleanUp() }
+        try claude.writeClaudeConfig(email: "me@example.com", organization: "Acme")
+        let own = try claude.writeLogin(in: "own", email: "me@example.com", organization: "Me@example.com's Organization")
+        let provider = try claude.provider()
+
+        #expect(try provider.accounts.add(signedInAt: own).displayName == "Personal")
+    }
+
+    @Test
     func `should keep who an added login is, and bind the default login to no one`() throws {
         let claude = try ClaudeHarness()
         defer { claude.cleanUp() }
