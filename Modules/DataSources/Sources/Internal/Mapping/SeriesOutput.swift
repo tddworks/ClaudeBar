@@ -28,8 +28,8 @@ struct SeriesOutput: Decodable {
     }
 
     /// The periods, timed on `zone`. A period that used nothing is left out;
-    /// a time that is no time fails the read — a read that failed is not an
-    /// empty day.
+    /// a time that is no time, or a count below zero, fails the read — a
+    /// read that failed is not an empty day.
     func periods(in zone: TimeZone, file: String) throws -> [PeriodUsage] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
@@ -47,6 +47,10 @@ struct SeriesOutput: Decodable {
                 end = calendar.date(byAdding: length, value: 1, to: start) ?? start
             }
             let tokens = period.tokens
+            let counts = [tokens?.total, tokens?.input, tokens?.output, tokens?.cacheWrite, tokens?.cacheRead].compactMap { $0 }
+            guard counts.allSatisfy({ $0 >= 0 }), (period.cost ?? 0) >= 0 else {
+                throw UsageError.parseFailed("Mapping script '\(file)' returned a period starting '\(period.start)' that used less than nothing")
+            }
             let input = tokens?.input ?? 0, output = tokens?.output ?? 0
             let spend = Spend(inputTokens: input, outputTokens: output,
                               cacheCreationTokens: tokens?.cacheWrite ?? 0, cacheReadTokens: tokens?.cacheRead ?? 0,

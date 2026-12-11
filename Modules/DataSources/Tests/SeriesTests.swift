@@ -97,6 +97,14 @@ struct SeriesTests {
         } throws: { ($0 as? DataSourceError)?.step == .mapping }
     }
 
+    @Test func `should say it couldn't find the numbers when a period counts fewer than no tokens`() async {
+        let network = SeriesNetwork(body: #"{"rows":[{"at":"2026-12-10 17:00","model":"GLM-5.4","tokens":-5}]}"#)
+
+        await #expect {
+            try await source(script: hourly, network: network).series(from: start, to: end, zone: vendorZone)
+        } throws: { ($0 as? DataSourceError)?.step == .mapping }
+    }
+
     @Test func `should say it couldn't find the numbers when a period's time is no time`() async {
         let network = SeriesNetwork(body: #"{"rows":[{"at":"yesterday","model":"GLM-5.4","tokens":4}]}"#)
 

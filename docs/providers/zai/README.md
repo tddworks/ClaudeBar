@@ -40,6 +40,7 @@ Below the quota, an **ACCOUNT USAGE · reported by Z.ai** section shows what you
 
 ## Gotchas
 
+- **Account usage follows the Platform setting.** The request goes to the host your key was found with, but the days are read on the platform you picked. If Claude Code's settings point at `open.bigmodel.cn` while Platform is left at Z.ai, no account usage is shown until you set Platform to **Zhipu**.
 - **A key exported only in `~/.zshrc` is found only under a name you set.** With the field left at `ZAI_API_KEY`, ClaudeBar reads its own environment only, which misses shell exports when it starts from Finder or Login Items. Type the variable's name to have your login shell asked too.
 - **Only `ANTHROPIC_AUTH_TOKEN` is read from `env`.** A key stored as `ANTHROPIC_API_KEY` isn't found.
 - **"Key needed" with a settings file means its URL isn't a Z.ai one.** The file's `ANTHROPIC_BASE_URL` (or first `providers` entry's `base_url`) must be on one of the three hosts, and the file must be valid JSON.

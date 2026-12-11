@@ -132,6 +132,18 @@ struct AccountUsageTests {
         #expect(asked.count == 2)
     }
 
+    @Test func `should ask once when two pages read at the same moment`() async throws {
+        let asked = Asked()
+        let acme = try provider(network: network(asked: asked))
+        let usage = try #require(acme.defaultAccount.accountUsage)
+
+        async let first: Void = usage.read()
+        async let second: Void = usage.read()
+        _ = await (first, second)
+
+        #expect(asked.count == 2)
+    }
+
     // MARK: - When it can't
 
     @Test func `should keep the last read and say it couldn't connect when the vendor can't be reached`() async throws {

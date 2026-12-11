@@ -44,6 +44,9 @@ public final class AccountUsage {
 
     private let ask: @MainActor () -> Series?
     private let now: () -> Date
+    /// The read under way: a page that opens while it runs waits for it
+    /// rather than asking the vendor again.
+    private var reading: Task<Void, Never>?
 
     init(ask: @escaping @MainActor () -> Series?, now: @escaping () -> Date = Date.init) {
         self.ask = ask
@@ -56,6 +59,14 @@ public final class AccountUsage {
     /// minute. A read that fails publishes nothing: what was last read stays,
     /// and `sync` names the step. It is never filled with this Mac's numbers.
     public func read() async {
+        if let reading { return await reading.value }
+        let task = Task { await readFromTheVendor() }
+        reading = task
+        await task.value
+        reading = nil
+    }
+
+    private func readFromTheVendor() async {
         let now = now()
         if case .read(let at) = sync, now.timeIntervalSince(at) < Self.fresh { return }
         guard let series = ask() else { return }
