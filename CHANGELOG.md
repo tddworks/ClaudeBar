@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.5.37] - 2026-12-11
+
 ### Fixed
 - **Z.ai's default account can be removed**: for a provider with no CLI, the key typed in Settings was stuck because every default login counted as a CLI's. **Remove…** now forgets it (a key in your environment or settings file stays). ([#763](https://github.com/tddworks/ClaudeBar/issues/763))
 - **One Claude email in two organizations can be two accounts**: a Team seat and a personal Max plan are no longer refused as "already listed". Each shows its own limits, and the new one is named after its organization. ([#722](https://github.com/tddworks/ClaudeBar/issues/722))
@@ -540,7 +544,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [0.4](docs/changelog/0.4.md) · [0.3](docs/changelog/0.3.md) · [0.2](docs/changelog/0.2.md) · [0.1](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.36...HEAD
+[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.37...HEAD
+[0.5.37]: https://github.com/tddworks/ClaudeBar/compare/v0.5.36...v0.5.37
 [0.5.36]: https://github.com/tddworks/ClaudeBar/compare/v0.5.35...v0.5.36
 [0.5.35]: https://github.com/tddworks/ClaudeBar/compare/v0.5.34...v0.5.35
 [0.5.34]: https://github.com/tddworks/ClaudeBar/compare/v0.5.33...v0.5.34
