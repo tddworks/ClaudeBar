@@ -218,7 +218,7 @@ Monitor  ◆                                  THE ROOT — what the menu bar is 
 │       │       │   │                       `nil` when the definition declares no `accountUsage`, or the
 │       │       │   │                       login's settings fill no `zone`
 │       │       │   ├── definition          `zone` · a `dataSource` (credential `same` as the quota's ·
-│       │       │   │                       fetch with {{range.start}} {{range.end}} · mapping → buckets);
+│       │       │   │                       fetch with {{range.start}} {{range.end}} · mapping → periods);
 │       │       │   │                       never a `fallback`
 │       │       │   ├── calendar  ◇         the vendor's: its days, labelled with its zone
 │       │       │   ├── report · lastThirtyDays · lastTwentyFourHours  ◇  as last read
@@ -564,8 +564,8 @@ definition.missingSettings           → [Setting]    Import: "Key needed"
 | the two scopes are shown side by side and NEVER ADDED — one request can be in both; a recap and the leaderboard add this Mac's usage alone | `Recaps` · `TokenLogs` (they read `usageHistory`) |
 | NO QUIET FALLBACK ACROSS SCOPES: when the account's usage can't be read, the page says why and keeps the last read, dimmed — never this Mac's numbers; an account series declares no `fallback` | `AccountUsage.sync` · `AccountUsage.Definition` |
 | a SERIES comes through a DATA SOURCE — its credential, fetch and mapping, any kind the engine runs; its key is the quota's (`same`), found as this login finds it, and goes only where that key already goes | `AccountUsage.Definition` · `keyDestinations` |
-| a mapping answers USAGE OR A SERIES; a series is buckets — an interval, a model, a spend — read on the series' clock | `Mapping` · `Bucket` |
-| days from buckets: a bucket counts on the day of the VENDOR's calendar it starts in; buckets shorter than a day give its hours | `Days(buckets:calendar:)` |
+| a mapping answers USAGE OR A SERIES; a series is PERIOD USAGE — what one model used in one period (an hour, a day: whatever the source counts), and its spend — read on the series' clock | `Mapping` · `PeriodUsage` |
+| days from periods: a period counts on the day of the VENDOR's calendar it starts in; periods shorter than a day give its hours | `Days(periods:calendar:)` |
 | the account's usage is read WITH THE PAGE: two asks, at most once a minute; nothing is kept — the vendor keeps the history | `AccountUsage.read()` |
 | a week is the calendar's week holding a day, from the calendar's own first weekday; the range before a range is the same length, one run earlier | `DateRange` (`week`, `before`) |
 | two days of one date add up to one day: every count, the cost, the time, the savings, one line per model, one per named project — so several ranges read as one (`Days.merged`) never drop a field, and a day with a split added to one without keeps the other's spend in its remainder | `DailyUsageStat` (`+`) |

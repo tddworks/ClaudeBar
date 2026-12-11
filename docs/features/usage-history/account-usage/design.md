@@ -41,7 +41,7 @@ ProviderDefinition  (data)
     └── dataSource: DataSourceDefinition         an ordinary one, without `fallback`
         ├── credential: { "same": "<kind>" }     the quota's key, found as this login finds it
         ├── fetch                                any kind the engine runs · {{range.start}} {{range.end}}
-        └── mapping → [Bucket]                   a mapping answers Usage OR a series
+        └── mapping → [PeriodUsage]              a mapping answers Usage OR a series
 
 Account  (a login)
 ├── usage · sync                                 the quota                                     unchanged
@@ -53,8 +53,8 @@ Account  (a login)
     └── read()                                   two asks — the last 30 days, the last 2 — at most once a minute
 
 Quotas  (kernel)
-├── Bucket                                 ◇     start · end · model? · spend
-└── Days(buckets:calendar:)                      the one rule from buckets to days and hours
+├── PeriodUsage                            ◇     period (start ..< end) · model? · spend — what one model used in one period
+└── Days(periods:calendar:)                      the one rule from periods to days and hours
 ```
 
 No new context: Usage History answers *what was used, day by day?*, for two
@@ -68,7 +68,7 @@ The engine already knows how to find a key, ask with it, and read the answer —
 every fetch kind. Its mapping answers one question today, *how much is left?*.
 The account's usage is the same pipeline answering a second one:
 
-- **A mapping may answer a series.** A script returns buckets instead of
+- **A mapping may answer a series.** A script returns period usage instead of
   quotas; the rest of the data source is unchanged. Any fetch kind can carry a
   series: an API, a CLI that prints usage, a local app's RPC.
 - **`{{range.start}}` and `{{range.end}}`** are filled with the range asked,
@@ -101,31 +101,33 @@ The `platform` setting gains `zone` on the platform that was probed
 (`zhipu`: `Asia/Shanghai`). A platform with none leaves `{{setting.platform.zone}}`
 unfilled, and the login has no account usage.
 
-## 4 · Buckets, days and hours
+## 4 · Periods, days and hours
 
-A script returns what the vendor counted, one bucket per interval and model:
+A script returns what the vendor counted, one period usage per period and model — the
+*hour* of *Hourly usage*, the *day* of *Daily usage*:
 
 ```js
-// zai-account-usage.js — read(answer) → { buckets: [...] }
+// zai-account-usage.js — read(answer) → { periods: [...] }
 // { start: "2026-12-10 17:00", end: "2026-12-10 18:00", model: "GLM-5.4", tokens: { total: 4000000 } }
 ```
 
 - `start` and `end` are read on the series' clock; a refused answer is
-  thrown, never returned empty; a bucket of zero tokens is no bucket.
-- `Days(buckets:calendar:)` puts a bucket on the day of the **vendor's**
-  calendar it starts in, by model. Buckets shorter than a day give the day's
-  hours; a day made of day-long buckets says its hours were not kept. Days are
+  thrown, never returned empty; a period of zero tokens is left out. `end` may be left out when `start`
+  says the length: a date is a day, a date and hour an hour.
+- `Days(periods:calendar:)` puts a period on the day of the **vendor's**
+  calendar it starts in, by model. Periods shorter than a day give the day's
+  hours; a day made of day-long periods says its hours were not kept. Days are
   the vendor's, and the page says so: *days in CST*.
-- What a bucket doesn't say is not on the page: no cost, cache or projects
-  unless a bucket states them; no sessions or working time — a vendor counts
+- What a period doesn't say is not on the page: no cost, cache or projects
+  unless a period states them; no sessions or working time — a vendor counts
   totals, not requests. `Days.units` offers what the days hold.
 
 ## 5 · Reading
 
 `AccountUsage.read()` runs when the page does, never in the background:
 
-1. **The last 30 days** — one ask; the vendor answers day buckets.
-2. **The last 2 days** — one ask; the vendor answers hour buckets: today
+1. **The last 30 days** — one ask; the vendor answers days.
+2. **The last 2 days** — one ask; the vendor answers hours: today
    against yesterday, and the last twenty-four hours.
 
 At most once a minute: a page opened again within it draws what was read. The
@@ -159,10 +161,10 @@ words are the App's; the views only render what each handle publishes.
 
 | Piece | Job |
 |---|---|
-| `Mapping` answers a series (`DataSources`) | a script's `buckets`, read on the series' clock |
+| `Mapping` answers a series (`DataSources`) | a script's `periods`, read on the series' clock |
 | `{{range.start}}` · `{{range.end}}` (`DataSources`) | the range asked, filled in the fetch |
 | `CredentialLookup.same(kind)` (`DataSources`, resolved in `Providers`) | the quota's key for the series |
-| `Bucket` · `Days(buckets:calendar:)` (`Quotas`) | an interval's spend; days and hours from buckets |
+| `PeriodUsage` · `Days(periods:calendar:)` (`Quotas`) | what one model used in one period; days and hours from periods |
 | `AccountUsage` + `AccountUsage.Definition` (`Providers`) | the capability: two asks, `sync`, what the page draws; refuses a `fallback` |
 | `Account.accountUsage` · `keyDestinations` (`Providers`) | the handle; where the key goes |
 | the usage sections (`App`) | titled by scope; the failure line |

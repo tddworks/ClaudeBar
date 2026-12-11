@@ -88,7 +88,7 @@ struct DaysTests {
     }
 
     @Test func `should offer cost when the log prices its records and a day holds one`() {
-        let days = Days([day(15, lines: [opus]), day(0, lines: [])], knowsCost: true)
+        let days = Days([day(15, lines: [opus], cacheRead: 40), day(0, lines: [])], knowsCost: true)
 
         #expect(days.hasCost)
         #expect(days.units == [.cost, .tokens, .cache])
@@ -96,7 +96,7 @@ struct DaysTests {
     }
 
     @Test func `should offer no cost when no day holds one, and count tokens instead`() {
-        let days = Days([day(0, lines: [opus], tokens: 900), day(0, lines: [])], knowsCost: true)
+        let days = Days([day(0, lines: [opus], tokens: 900, cacheRead: 40), day(0, lines: [])], knowsCost: true)
 
         #expect(!days.hasCost)
         #expect(days.units == [.tokens, .cache])
@@ -104,10 +104,16 @@ struct DaysTests {
     }
 
     @Test func `should offer no cost when the log prices nothing`() {
-        let days = Days([day(0, lines: [opus], tokens: 900)], knowsCost: false)
+        let days = Days([day(0, lines: [opus], tokens: 900, cacheRead: 40)], knowsCost: false)
 
         #expect(!days.hasCost)
         #expect(days.units == [.tokens, .cache])
+    }
+
+    @Test func `should offer no cache reading when no day read or wrote the cache`() {
+        let days = Days([day(0, lines: [opus], tokens: 900), day(0, lines: [])], knowsCost: false)
+
+        #expect(days.units == [.tokens])
     }
 
     @Test func `should add up what the cache saved over the range`() {
