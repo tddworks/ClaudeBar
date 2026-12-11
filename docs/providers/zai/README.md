@@ -36,7 +36,7 @@ In this order:
 
 ## Account usage
 
-Below the quota, Z.ai shows your **account's** token usage as Z.ai's own usage monitor counts it: everything the account used, from any device. This is not this Mac's logs. It works on the **Zhipu** platform (`open.bigmodel.cn`) with the key the quota uses; the other platforms aren't supported yet. It is never added up with other logins in the recap or on the leaderboard. See [Account usage](../../features/usage-history/account-usage/README.md).
+Below the quota, an **ACCOUNT USAGE · reported by Z.ai** section shows what your whole account used, day by day and by model, as Z.ai's own usage monitor counts it — every device, not just this Mac. It works on the **Zhipu** platform (`open.bigmodel.cn`) with the key the quota uses; the other platforms aren't supported yet. Days end at midnight CST. It is never added to This Mac's usage, the recap or the leaderboard. See [Account usage](../../features/usage-history/account-usage/README.md).
 
 ## Gotchas
 

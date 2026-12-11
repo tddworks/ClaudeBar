@@ -174,7 +174,7 @@ Monitor  ◆                                  THE ROOT — what the menu bar is 
 │       │       │                           Budget, the Claude API Budget. The vendor sets quotas;
 │       │       │                           the user sets budgets. Set in the provider's form
 │       │       │                           (account scope), since one login's API spend is not another's
-│       │       ├── usageHistory: UsageHistory?  ◆   CAPABILITY (§2.1) — "TODAY'S USAGE" · "DAILY USAGE —
+│       │       ├── usageHistory: UsageHistory?  ◆   THIS MAC'S USAGE · CAPABILITY (§2.1) — "TODAY'S USAGE" · "DAILY USAGE —
 │       │       │   │                       LAST 30 DAYS": WHAT THIS LOGIN USED, DAY BY DAY, from its
 │       │       │   │                       tool's own logs on this Mac. Not a meter: nothing is left,
 │       │       │   │                       refills or is judged, and the monitor never refreshes it.
@@ -211,19 +211,20 @@ Monitor  ◆                                  THE ROOT — what the menu bar is 
 │       │       │                           model form one unnamed line · one line per project
 │       │       │                           when the log names the working directory · sessions ·
 │       │       │                           time · cache savings
-│       │       ├── accountUsage: AccountUsage?  ◆   CAPABILITY (§2.1) — WHAT THE ACCOUNT USED, AS ITS
-│       │       │   │                       VENDOR COUNTS IT: everything, from every device, asked of the
-│       │       │   │                       vendor's API with this login's key. Not a log on this Mac:
-│       │       │   │                       totals per model, cut on the vendor's clock, and it can fail.
-│       │       │   │                       Shown on its own section, never summed. `nil` when the
-│       │       │   │                       definition declares no `accountUsage` or the platform no clock
-│       │       │   ├── state: ReadState ◇  .notRead · .read · .failed(DataSourceError) — what was last
-│       │       │   │                       read stays; the step names the trouble, as a quota's does
-│       │       │   ├── ledger: DayLedger ◇ closed days kept, as usageHistory's
-│       │       │   └── series: AccountSeries ◆  HOW TO ASK — the `with` data source's credential ·
-│       │       │       │                   a request · a mapping script · the vendor's clock
-│       │       │       ├── windows: VendorWindows ◇  what to ask, on the vendor's calendar
-│       │       │       └── Bucket ◇        .hour(at, model, tokens) · .day(date, model, tokens)
+│       │       ├── accountUsage: AccountUsage?  ◆   THE ACCOUNT'S USAGE · CAPABILITY (§2.1) — "ACCOUNT USAGE ·
+│       │       │   │                       reported by Z.ai": WHAT THE ACCOUNT USED, DAY BY DAY, AS ITS
+│       │       │   │                       VENDOR REPORTS IT — from every device. The same question as
+│       │       │   │                       usageHistory, another SCOPE: shown beside it, never added.
+│       │       │   │                       `nil` when the definition declares no `accountUsage`, or the
+│       │       │   │                       login's settings fill no `zone`
+│       │       │   ├── definition          `zone` · a `dataSource` (credential `same` as the quota's ·
+│       │       │   │                       fetch with {{range.start}} {{range.end}} · mapping → buckets);
+│       │       │   │                       never a `fallback`
+│       │       │   ├── calendar  ◇         the vendor's: its days, labelled with its zone
+│       │       │   ├── report · lastThirtyDays · lastTwentyFourHours  ◇  as last read
+│       │       │   ├── sync  ◇             .notRead · .read(at) · .failed(DataSourceError) — the last read stays
+│       │       │   └── read()              two asks: the last 30 days, the last 2 — at most once a minute;
+│       │       │                           nothing kept, the vendor keeps the history
 │       │       ├── guestPasses: GuestPasses?   CAPABILITY — "share a trial": declared `"guestPasses": { "plans": [...] }`,
 │       │       │                           run by the engine; offered to those plans only; `nil` when not declared
 │       │       └── status                  DERIVED — QUOTA HEALTH: the worst quota in its usage.
@@ -365,7 +366,7 @@ its definition and **hands it out per login**; its own context runs it:
 | Capability | The person's question | Declared as | Run by | Reached as |
 |---|---|---|---|---|
 | Usage History | *how much did I use, day by day?* | `usageHistory` | the login's `UsageHistory`, over a `UsageLog` the data-source machinery runs | `account.usageHistory` → `days(in:)` |
-| Account usage | *how much did my whole account use, as the vendor counts it?* | `accountUsage` — `with` a data source, a request, a script, the vendor's `zone` ([design](../features/usage-history/account-usage/design.md)) | the login's `AccountUsage`, over an `AccountSeries` the data-source workers run | `account.accountUsage` → `read()` |
+| Account usage | *how much did my whole account use, day by day?* | `accountUsage` — a `zone` and a data source whose mapping answers a series ([design](../features/usage-history/account-usage/design.md)) | the login's `AccountUsage`, over the data-source machinery | `account.accountUsage` → `read()` |
 | Guest passes | *can I share a trial?* | `"guestPasses": { "plans": ["claudeMax", "ULTRA"] }` — Claude's alone, offered to the plans it names; its runner is supplied by the engine ([TARGET §10](TARGET_ARCHITECTURE.md#10--a-definition-on-disk-is-a-provider)) | `ClaudeGuestPassSource`, at the declaring definition's CLI | `account.guestPasses` |
 | Budget | *am I spending more than I meant to?* | an account-scope setting on the cost | the cost judges it | `account.budget` |
 | Sign-in | *add another login* | `accounts.signIn` | `AccountSignIn` | `provider.signIn` |
@@ -559,11 +560,13 @@ definition.missingSettings           → [Setting]    Import: "Key needed"
 | a day keeps its named project lines only, each named by its working directory's last path component; its project split is those and the remainder — the day less them, when that is anything — so the parts add up to the day, and a day that names no project is all remainder; a path is never kept or shown, only its last component ([quota-by-project](../features/usage-history/quota-by-project/design.md)) | `DailyUsageStat` (`projects`, `projectSplit`) · `ProjectUsageLine` |
 | a day's share is its value against the range's busiest; a range with nothing used has no busiest day, and every share is 0. The shading band a heatmap draws is the App's | `DayActivity` |
 | usage history is per login: an added login reads its own folder's logs; two logins' days are never summed | `Account.usageHistory` |
-| what an ACCOUNT used, as its vendor counts it, is not a log on this Mac: it is its own capability, so whatever sums logins — a recap, the leaderboard — reads `usageHistory` and never meets it. Shown, never summed, by construction ([account-usage](../features/usage-history/account-usage/design.md)) | `Account.accountUsage` |
-| an account's usage is asked with the login's OWN key — the credential of the data source `with` names, as this login resolves it — and only of a host that key already goes to, which `keyDestinations` lists | `ProviderDefinition` (`credential(forAccount:)`, `keyDestinations`) |
-| a vendor's bucket falls where its vendor put it: a DAY on the date it names, an HOUR on the local day and hour its moment is in; every moment the vendor counted is counted once | `Bucket` |
-| an account's usage is asked on the VENDOR's calendar: whole vendor days in windows of at most `days`, then hours from the vendor day holding the start of the Mac's yesterday — no vendor hour asked twice, local yesterday and today from hours alone; the open hours once a minute | `VendorWindows` · `AccountSeries` |
-| a read of an account's usage that FAILED is not an empty day: nothing of it is kept or published, what was last read stays, and the state names the failed step | `AccountUsage.state` |
+| SCOPE FIRST: a count of usage answers one scope — THIS MAC, from its tools' logs, or THE ACCOUNT, from what its vendor reports — and the scope decides the source; the page names the scope on every count it shows ([account-usage](../features/usage-history/account-usage/design.md)) | `Account` (`usageHistory` · `accountUsage`) |
+| the two scopes are shown side by side and NEVER ADDED — one request can be in both; a recap and the leaderboard add this Mac's usage alone | `Recaps` · `TokenLogs` (they read `usageHistory`) |
+| NO QUIET FALLBACK ACROSS SCOPES: when the account's usage can't be read, the page says why and keeps the last read, dimmed — never this Mac's numbers; an account series declares no `fallback` | `AccountUsage.sync` · `AccountUsage.Definition` |
+| a SERIES comes through a DATA SOURCE — its credential, fetch and mapping, any kind the engine runs; its key is the quota's (`same`), found as this login finds it, and goes only where that key already goes | `AccountUsage.Definition` · `keyDestinations` |
+| a mapping answers USAGE OR A SERIES; a series is buckets — an interval, a model, a spend — read on the series' clock | `Mapping` · `Bucket` |
+| days from buckets: a bucket counts on the day of the VENDOR's calendar it starts in; buckets shorter than a day give its hours | `Days(buckets:calendar:)` |
+| the account's usage is read WITH THE PAGE: two asks, at most once a minute; nothing is kept — the vendor keeps the history | `AccountUsage.read()` |
 | a week is the calendar's week holding a day, from the calendar's own first weekday; the range before a range is the same length, one run earlier | `DateRange` (`week`, `before`) |
 | two days of one date add up to one day: every count, the cost, the time, the savings, one line per model, one per named project — so several ranges read as one (`Days.merged`) never drop a field, and a day with a split added to one without keeps the other's spend in its remainder | `DailyUsageStat` (`+`) |
 | a day is split by the hour of the day too, and knows one of three things of its hours: not read, not kept, known — an idle day knows them, none; an hour's share is its value against the range's busiest hour, and a day that doesn't know its hours is said, never drawn empty; a re-read of the logs never replaces a kept day with less ([design](../features/usage-history/recap/design.md)) | `DayHours` · `HourActivity` · `UsageHistory` |
