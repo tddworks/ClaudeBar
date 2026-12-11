@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **One Claude email in two organizations can be two accounts**: a Team seat and a personal Max plan are no longer refused as "already listed". Each shows its own limits, and the new one is named after its organization. ([#722](https://github.com/tddworks/ClaudeBar/issues/722))
 
 ### Added
-- **Z.ai shows daily token usage**: the *Token Usage* card reads Z.ai's own usage monitor (Zhipu platform) with your key — your account's usage everywhere, not just this Mac's logs — with the last-30-days chart, the hourly view and a note when a read fails. → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/zai/README.md#usage-history)
+- **Z.ai shows your account's token usage**: below the quota, Z.ai's own usage monitor (Zhipu platform) is read with your key — what the account used everywhere, by day, hour and model — and a line says when a read fails. → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/features/usage-history/account-usage/README.md)
 
 ---
 

@@ -32,16 +32,13 @@ They appear for providers that keep local session logs:
 | Mistral | Vibe session metadata in `~/.vibe/logs/session/` |
 | Oh My Pi | omp's session logs in `~/.omp/agent/sessions/**/*.jsonl` (or `$PI_CODING_AGENT_DIR/sessions`), subagents included; every account omp drives adds up under Oh My Pi. See [Oh My Pi](../../../providers/omp/README.md#daily-usage) |
 | OpenCode | opencode's own database (`~/.local/share/opencode/opencode.db`), read directly: every assistant message of the last 30 days, whatever provider opencode drove, as one total. OpenCode 1 and 2 both work. See [OpenCode Go](../../../providers/opencode-go/README.md#daily-usage) |
-| Z.ai | Z.ai's own usage monitor (`open.bigmodel.cn`): the account's token buckets per hour and day, read with the same key as the quota — the account's usage everywhere, not this Mac's logs. See [Z.ai](../../../providers/zai/README.md#usage-history) |
 | Extensions | Whatever the extension's `dailyUsage` section returns; see [extensions](../../providers/extensions/README.md) |
 
-The rows above except Z.ai's read this Mac's files. Z.ai's row asks the vendor, and counts the **account**, not this Mac: a login other tools share shows its whole account's usage, and it never adds up with other logins' days — not in the weekly recap, not on the leaderboard. If the vendor's answer can't be read, the cards keep their last numbers and a line under the section title says what went wrong.
-
-The cards read only these; nothing is sent anywhere except a usage question to the vendor a series is read from, with the key it already uses for the quota. If you join the [Leaderboard](../../leaderboard/README.md), the providers you tick there upload their daily token totals, and nothing else from these logs.
+The cards and the chart only read these files; nothing is sent anywhere. What a whole account used, as its vendor counts it (Z.ai), is [account usage](../account-usage/README.md). If you join the [Leaderboard](../../leaderboard/README.md), the providers you tick there upload their daily token totals, and nothing else from these logs.
 
 ## How the numbers are worked out
 
-- **Days** are calendar days in your time zone. A day is summed once, an hour after it ends, and kept in `~/.claudebar/usage-history/`; after that only today's logs are read, and of those only what was added since the last read, even after a relaunch. Delete that folder to have every day summed again. A vendor-fed series' days are the vendor's: Z.ai's day ends at Shanghai midnight.
+- **Days** are calendar days in your time zone. A day is summed once, an hour after it ends, and kept in `~/.claudebar/usage-history/`; after that only today's logs are read, and of those only what was added since the last read, even after a relaunch. Delete that folder to have every day summed again.
 - **Oh My Pi** cost is what omp recorded for each model call; its tokens are omp's own counts per call.
 - **Mistral** cost and tokens are the totals Vibe itself records for each session. The rest of this section is about Claude.
 - **Cost** is an estimate: each message's tokens times the model's list price per million tokens (input, output, cache write, cache read). A cache write Claude Code keeps for an hour costs the higher 1-hour price; Claude Code writes most of its cache that way. A Claude Haiku 5.5 message whose prompt is over 100,000 tokens, cache reads and writes included, costs Anthropic's higher long-prompt prices; each message is priced on its own. Unknown Anthropic models are priced as the newest of their family (Opus 5.5, Sonnet 5.5, Haiku 5.5), and anything else at Sonnet 4.6 rates. It won't match your subscription bill, which is flat; it shows what the same work would cost on the API.
