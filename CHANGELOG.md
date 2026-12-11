@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Z.ai's default account can be removed**: for a provider with no CLI, the key typed in Settings was stuck because every default login counted as a CLI's. **Remove…** now forgets it (a key in your environment or settings file stays). ([#763](https://github.com/tddworks/ClaudeBar/issues/763))
 - **One Claude email in two organizations can be two accounts**: a Team seat and a personal Max plan are no longer refused as "already listed". Each shows its own limits, and the new one is named after its organization. ([#722](https://github.com/tddworks/ClaudeBar/issues/722))
 
 ### Added

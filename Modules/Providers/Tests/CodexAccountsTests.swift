@@ -343,6 +343,8 @@ struct CodexAccountsTests {
 
         let first = try #require(codex.accounts.add(work))
         let again = codex.accounts.add(work)
+        #expect(codex.accounts.canRemove(codex.defaultAccount) == false)
+        #expect(codex.accounts.canRemove(first))
         codex.accounts.remove(codex.defaultAccount)
         codex.accounts.remove(first)
 

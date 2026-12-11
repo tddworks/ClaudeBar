@@ -91,6 +91,26 @@ struct ProviderSettingsTests {
     }
 
     @Test
+    func `should forget the default login's key when a provider without a CLI removes it`() async throws {
+        let acme = try provider()
+        try acme.configuration.set("apiKey", to: "sk-default")
+        acme.accounts.rename(acme.defaultAccount, to: "Mine")
+        _ = try await acme.refresh(acme.defaultAccount)
+
+        #expect(acme.accounts.canRemove(acme.defaultAccount))
+
+        acme.accounts.remove(acme.defaultAccount)
+
+        #expect(acme.accounts.count == 1)
+        #expect(acme.defaultAccount.isDefault)
+        #expect(acme.defaultAccount.label.isEmpty)
+        #expect(acme.defaultAccount.snapshot == nil)
+        #expect(settings.defaultAccountLabel(forProvider: "acme") == nil)
+        #expect(vault.secrets["acme.apiKey"] == nil)
+        #expect(settings.value("apiKey", forProvider: "acme") == nil)
+    }
+
+    @Test
     func `should tell a key is saved without ever showing it`() throws {
         let acme = try provider()
         let key = try #require(acme.definition.setting("apiKey"))

@@ -146,8 +146,13 @@ public final class Provider {
             // Supplying a login's key opts its product in (an opt-in provider).
             if byKey { isEnabled = true }
         case .removed(let account):
-            account.accountUsage = nil
-            inUse?.forget(account)
+            // The default login stays as its product's empty slot when its key
+            // is forgotten, so what it asks for a usage is re-read with the key
+            // the person saves next; an added one is gone with its usage.
+            if !account.isDefault {
+                account.accountUsage = nil
+                inUse?.forget(account)
+            }
             bound[account.id] = nil
             refreshTasks[account.id]?.cancel()
             refreshTasks[account.id] = nil
