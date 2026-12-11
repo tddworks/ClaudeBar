@@ -6,7 +6,7 @@
 > [storm.md](storm.md). This Mac's usage: [daily-usage](../daily-usage/design.md).
 > The vendor's facts: [Z.ai's monitor](../../../providers/zai/design.md#usage-history-the-monitors-usage-series-research).
 
-> **Status: PROPOSED** 2026-12-11, reshaping
+> **Status: BUILT** 2026-12-11, reshaping
 > [#761](https://github.com/tddworks/ClaudeBar/pull/761). Mockup (mock data):
 > [design-concept/vendor-usage](../../../../design-concept/vendor-usage/index.html).
 
@@ -46,7 +46,7 @@ ProviderDefinition  (data)
 Account  (a login)
 ├── usage · sync                                 the quota                                     unchanged
 ├── usageHistory: UsageHistory?            ◆     this Mac's usage                              unchanged
-└── accountUsage: AccountUsage?            ◆     CAPABILITY — nil when not declared or no zone filled
+└── accountUsage: AccountUsage?            ◆     CAPABILITY — nil when not declared; no zone filled, nothing read
     ├── calendar                           ◇     the vendor's: days are its days, labelled with its zone
     ├── report · lastThirtyDays · lastTwentyFourHours  ◇   what the page draws, as last read
     ├── sync                               ◇     .notRead · .read(at) · .failed(DataSourceError)
@@ -99,7 +99,8 @@ The account's usage is the same pipeline answering a second one:
 
 The `platform` setting gains `zone` on the platform that was probed
 (`zhipu`: `Asia/Shanghai`). A platform with none leaves `{{setting.platform.zone}}`
-unfilled, and the login has no account usage.
+unfilled, and the login's account usage reads nothing — asked again at each
+read, so a platform changed in Settings is followed without a restart.
 
 ## 4 · Periods, days and hours
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Usage from a vendor's usage page — Z.ai</title>
+<title>Account usage — Z.ai</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
@@ -48,7 +48,7 @@
 </head>
 <body>
 
-<div class="hint"><b>TODAY'S USAGE</b> for a login whose usage comes from the vendor's own usage page, read with the key
+<div class="hint"><b>ACCOUNT USAGE</b> — what the whole account used, as Z.ai's own usage page reports it, read with the key
   already saved: <b>Tokens</b> and a <b>by model</b> split, the hours of the last 24 with the running five-hour window.
   Cost, Working Time, the Cache reading and projects are left out — a vendor keeps totals, not requests.
   Below: a read that failed. What was last read stays, dimmed, and the section says so. Mock data.</div>
@@ -71,9 +71,10 @@ const el = (t, a) => { const e = document.createElementNS(ns, t); for (const k i
 
 function section(root, failed) {
   root.innerHTML =
-    '<div class="title"><span>▙</span><span>TODAY\'S USAGE</span></div>' +
-    (failed ? '<div class="status" role="status"><span aria-hidden="true">⚠</span><span><b>Usage not updated · Couldn\'t connect</b> ' +
-              '<span class="detail">The Internet connection appears to be offline. Last read 17:50.</span></span></div>' : "") +
+    '<div class="title"><span>▙</span><span>ACCOUNT USAGE · REPORTED BY Z.AI</span></div>' +
+    '<div class="detail">Days in China Standard Time</div>' +
+    (failed ? '<div class="status" role="status"><span aria-hidden="true">⚠</span><span><b>Couldn\'t connect · last read 17:50</b> ' +
+              '<span class="detail">The Internet connection appears to be offline.</span></span></div>' : "") +
     '<div class="cards">' +
       '<div class="card"><div class="label"><span class="ico">◉</span><span>TOKEN USAGE</span></div>' +
         '<div class="value">129.5M</div><div class="delta">Vs Dec 9 +110.3M (+573.1%)</div></div>' +

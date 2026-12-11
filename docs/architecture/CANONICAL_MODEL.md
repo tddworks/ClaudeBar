@@ -215,8 +215,8 @@ Monitor  ◆                                  THE ROOT — what the menu bar is 
 │       │       │   │                       reported by Z.ai": WHAT THE ACCOUNT USED, DAY BY DAY, AS ITS
 │       │       │   │                       VENDOR REPORTS IT — from every device. The same question as
 │       │       │   │                       usageHistory, another SCOPE: shown beside it, never added.
-│       │       │   │                       `nil` when the definition declares no `accountUsage`, or the
-│       │       │   │                       login's settings fill no `zone`
+│       │       │   │                       `nil` when the definition declares no `accountUsage`; a
+│       │       │   │                       platform whose settings fill no `zone` reads nothing
 │       │       │   ├── definition          `zone` · a `dataSource` (credential `same` as the quota's ·
 │       │       │   │                       fetch with {{range.start}} {{range.end}} · mapping → periods);
 │       │       │   │                       never a `fallback`
