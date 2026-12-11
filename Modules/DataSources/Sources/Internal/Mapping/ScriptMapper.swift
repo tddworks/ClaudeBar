@@ -35,11 +35,37 @@ struct ScriptMapper: Reading {
     let now: @Sendable () -> Date
 
     func read(_ response: Response, facts: MappingFacts, providerId: String) throws -> UsageSnapshot {
+        let timeZone = zone.current()
+        let data = try run(response, facts: facts, providerId: providerId, timeZone: timeZone)
+        let result: ScriptOutput
+        do {
+            result = try JSONDecoder().decode(ScriptOutput.self, from: data)
+        } catch {
+            throw UsageError.parseFailed("Mapping script '\(file)' returned an unexpected shape: \(error.localizedDescription)")
+        }
+        return try result.snapshot(providerId: providerId, capturedAt: now())
+    }
+
+    /// The series the script returns — `{ periods: [{ start, end?, model?, tokens, cost? }] }` —
+    /// its times read on `timeZone`, the series' clock, which is also the
+    /// script's `Date` and `context.timeZone` (account-usage design §4).
+    func readSeries(_ response: Response, facts: MappingFacts, providerId: String, timeZone: TimeZone) throws -> [PeriodUsage] {
+        let data = try run(response, facts: facts, providerId: providerId, timeZone: timeZone)
+        let result: SeriesOutput
+        do {
+            result = try JSONDecoder().decode(SeriesOutput.self, from: data)
+        } catch {
+            throw UsageError.parseFailed("Mapping script '\(file)' returned an unexpected shape: \(error.localizedDescription)")
+        }
+        return try result.periods(in: timeZone, file: file)
+    }
+
+    /// The script run on the response: its output's bytes.
+    private func run(_ response: Response, facts: MappingFacts, providerId: String, timeZone: TimeZone) throws -> Data {
         guard let source else {
             throw UsageError.parseFailed("Mapping script '\(file)' is missing")
         }
         let clock = now
-        let timeZone = zone.current()
         let output: String?
         do {
             output = try engine.evaluate(
@@ -60,14 +86,7 @@ struct ScriptMapper: Reading {
         guard let text = output, let data = text.data(using: .utf8) else {
             throw UsageError.parseFailed("Mapping script '\(file)' returned nothing")
         }
-
-        let result: ScriptOutput
-        do {
-            result = try JSONDecoder().decode(ScriptOutput.self, from: data)
-        } catch {
-            throw UsageError.parseFailed("Mapping script '\(file)' returned an unexpected shape: \(error.localizedDescription)")
-        }
-        return try result.snapshot(providerId: providerId, capturedAt: now())
+        return data
     }
 
     private static func inputJSON(_ response: Response, facts: MappingFacts, values: [String: String],

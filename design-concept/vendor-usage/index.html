@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account usage — Z.ai</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+       padding:32px 16px;background:radial-gradient(1200px 600px at 50% -10%,#2b2440 0%,#171422 55%,#100e19 100%);
+       font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;color:#EDEBF5}
+  .hint{font-size:12px;color:#8f8aa6;max-width:620px;text-align:center;line-height:1.5}
+  .hint b{color:#c9c4de}
+  .popover{width:100%;max-width:540px;padding:12px;border-radius:16px;
+           background:linear-gradient(180deg,rgba(38,33,58,.92),rgba(26,22,40,.94));
+           border:1px solid rgba(255,255,255,.10);box-shadow:0 14px 34px rgba(0,0,0,.45)}
+  .title{display:flex;align-items:center;gap:8px;margin:6px 2px 8px;font-size:8px;font-weight:600;letter-spacing:.4px;color:#948ea9}
+  .status{display:flex;gap:6px;align-items:flex-start;margin:0 0 8px;padding:7px 9px;border-radius:9px;font-size:9px;line-height:1.4;
+          color:#FFB340;background:rgba(255,179,64,.09);border:1px solid rgba(255,179,64,.22)}
+  .status b{color:#FFD84D;font-weight:600}
+  .status .detail{color:#b9b3cc}
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card{padding:12px;border-radius:12px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08)}
+  .label{font-size:8px;font-weight:600;letter-spacing:.4px;color:#948ea9;display:flex;gap:5px;align-items:center}
+  .label .ico{color:#34C759}
+  .value{font-size:20px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;color:#F2F0F8}
+  .delta{font-size:9px;margin-top:4px;color:#FF9F0A;font-variant-numeric:tabular-nums}
+  .absent{display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;border-radius:12px;
+          border:1px dashed rgba(255,255,255,.12);font-size:9px;line-height:1.5;color:#7d7793}
+  .chart{margin-top:10px;padding:12px;border-radius:12px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08)}
+  .head{display:flex;align-items:baseline;gap:8px}
+  .head .right{margin-left:auto;text-align:right}
+  .headline{font-size:13px;color:#F2F0F8;font-weight:600;font-variant-numeric:tabular-nums}
+  .caption{font-size:8px;font-weight:600;color:#7d7793}
+  .row{display:flex;align-items:center;gap:4px;margin-top:8px;flex-wrap:wrap}
+  .chip{font-size:9px;font-weight:500;color:#8f8aa6;padding:3px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.10);
+        cursor:pointer;user-select:none;background:none;font-family:inherit}
+  .chip[aria-pressed="true"]{color:#F2F0F8;font-weight:700;background:rgba(255,255,255,.07);border-color:transparent}
+  .chip:focus-visible{outline:2px solid #FFD84D;outline-offset:1px}
+  .sep{width:1px;height:12px;background:rgba(255,255,255,.12);margin:0 4px}
+  .legend{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .legend span{display:inline-flex;align-items:center;gap:3px;font-size:8px;font-weight:500;color:#8f8aa6;white-space:nowrap}
+  .legend i{width:8px;height:6px;border-radius:2px;display:inline-block}
+  svg{display:block;margin-top:6px;width:100%;height:auto}
+  .axis{font-size:7px;fill:#7d7793;font-weight:500}
+  .stale .cards,.stale .chart{opacity:.45}
+</style>
+</head>
+<body>
+
+<div class="hint"><b>ACCOUNT USAGE</b> — what the whole account used, as Z.ai's own usage page reports it, read with the key
+  already saved: <b>Tokens</b> and a <b>by model</b> split, the hours of the last 24 with the running five-hour window.
+  Cost, Working Time, the Cache reading and projects are left out — a vendor keeps totals, not requests.
+  Below: a read that failed. What was last read stays, dimmed, and the section says so. Mock data.</div>
+
+<div class="popover" id="read"></div>
+<div class="popover stale" id="failed"></div>
+
+<script>
+const models = [["GLM-5.3-Flash", "#34C759"], ["GLM-5.4", "#0A84FF"], ["GLM-5.3", "#BF5AF2"]];
+// A day's tokens in millions, and each model's share of it — made up, and the same on every load.
+const dayTotal = i => i < 5 || i === 12 ? 0 : Math.round(30 + 380 * Math.abs(Math.sin(i * 1.7)) * (i % 3 ? .35 : 1));
+const dayParts = i => { const t = dayTotal(i), w = .84 + .1 * Math.sin(i * .8); return [Math.round(t * w), Math.round(t * (1 - w) * .7), t - Math.round(t * w) - Math.round(t * (1 - w) * .7)]; };
+const hourTotal = i => i < 19 ? [0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 0, 0, 0, 0, 0, 0, 3][i] : [40, 40, 40, 3, 40][i - 19];
+const hourParts = i => { const t = hourTotal(i), late = i >= 21 ? Math.round(t * .3) : 0; return [t - late, late, 0]; };
+const windowFrom = 19;                                                           // the five-hour window: 13:00 … 17:00
+
+const fmt = v => v >= 1e3 ? (v / 1e3).toFixed(1) + "B" : v >= 100 ? Math.round(v) + "M" : v >= 10 ? v.toFixed(1) + "M" : v >= 1 ? v.toFixed(1) + "M" : String(Math.round(v * 1e6) / 1e6 * 1e3) + "K";
+const ns = "http://www.w3.org/2000/svg";
+const el = (t, a) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+
+function section(root, failed) {
+  root.innerHTML =
+    '<div class="title"><span>▙</span><span>ACCOUNT USAGE · REPORTED BY Z.AI</span></div>' +
+    '<div class="detail">Days in China Standard Time</div>' +
+    (failed ? '<div class="status" role="status"><span aria-hidden="true">⚠</span><span><b>Couldn\'t connect · last read 17:50</b> ' +
+              '<span class="detail">The Internet connection appears to be offline.</span></span></div>' : "") +
+    '<div class="cards">' +
+      '<div class="card"><div class="label"><span class="ico">◉</span><span>TOKEN USAGE</span></div>' +
+        '<div class="value">129.5M</div><div class="delta">Vs Dec 9 +110.3M (+573.1%)</div></div>' +
+      '<div class="absent">No Cost card, no Working Time card:<br>a vendor keeps totals, not requests</div>' +
+    '</div>' +
+    '<div class="chart">' +
+      '<div class="head"><span class="label" data-title></span>' +
+        '<span class="right"><div class="headline" data-headline></div><div class="caption" data-caption></div></span></div>' +
+      '<div class="row"><span data-ranges></span><span class="sep"></span><span data-readings></span><span class="sep" data-sep-splits></span><span data-splits></span>' +
+        '<span class="legend" data-legend></span></div>' +
+      '<svg viewBox="0 0 516 120" role="img" aria-label="Usage"></svg>' +
+    '</div>';
+  const q = s => root.querySelector(s);
+  let range = "30d", split = "by model";
+  function chips(node, list, current, set) {
+    node.innerHTML = "";
+    list.forEach(n => { const b = document.createElement("button"); b.className = "chip"; b.type = "button";
+      b.setAttribute("aria-pressed", String(n === current)); b.textContent = n; b.onclick = () => { set(n); draw(); }; node.appendChild(b); });
+  }
+  function draw() {
+    chips(q("[data-ranges]"), ["30d", "24h"], range, v => { range = v; });
+    chips(q("[data-readings]"), ["Tokens"], "Tokens", () => {});
+    // The hours don't split by model: one unsplit bar, and no split chips.
+    const splittable = range === "30d";
+    q("[data-splits]").hidden = !splittable; q("[data-sep-splits]").hidden = !splittable;
+    if (splittable) chips(q("[data-splits]"), ["by kind", "by model"], split, v => { split = v; });
+    q("[data-title]").textContent = range === "24h" ? "HOURLY USAGE — LAST 24 HOURS" : "DAILY USAGE — LAST 30 DAYS";
+    q("[data-caption]").textContent = range === "24h" ? "24-hour total" : "30-day total";
+    const parts = range === "24h" ? Array.from({ length: 24 }, (_, i) => hourParts(i)) : Array.from({ length: 30 }, (_, i) => dayParts(i));
+    const totals = parts.map(p => p.reduce((a, b) => a + b, 0)), max = Math.max(...totals);
+    q("[data-headline]").textContent = fmt(totals.reduce((a, b) => a + b, 0));
+    q("[data-legend]").innerHTML = range === "24h" ? '<span><i style="background:rgba(255,216,77,.35)"></i>5h window</span>'
+      : split === "by model" ? models.map(m => '<span><i style="background:' + m[1] + '"></i>' + m[0] + '</span>').join("")
+      : '<span><i style="background:#34C759"></i>Tokens</span>';
+    const svg = q("svg"); svg.innerHTML = ""; const W = 490, H = 100, n = parts.length, bw = W / n;
+    if (range === "24h") svg.appendChild(el("rect", { x: windowFrom * bw, y: 0, width: (n - windowFrom) * bw, height: H, fill: "rgba(255,216,77,.08)", rx: 3 }));
+    parts.forEach((p, i) => {
+      const tick = range === "24h" ? i % 6 === 5 : i === 0 || i === 14 || i === 29;
+      if (tick) {
+        const t = el("text", { x: i * bw + bw / 2, y: H + 12, "text-anchor": range === "24h" || i === 14 ? "middle" : i === 0 ? "start" : "end", class: "axis" });
+        t.textContent = range === "24h" ? String((18 + i) % 24).padStart(2, "0") + ":00" : ["Nov 11", "Nov 25", "Dec 10"][i === 0 ? 0 : i === 14 ? 1 : 2];
+        svg.appendChild(t);
+      }
+      if (totals[i] === 0) { svg.appendChild(el("rect", { x: i * bw + 2, y: H - 2, width: bw - 4, height: 2, fill: "rgba(255,255,255,.14)", rx: 1 })); return; }
+      // Tokens only as a total: one unsplit bar, however the parts were kept.
+      const stacks = split === "by model" && splittable ? p.map((v, k) => [v, models[k][1]]) : [[totals[i], "#34C759"]];
+      let y = H;
+      stacks.forEach(([v, color]) => { const h = v / max * (H - 6); y -= h; svg.appendChild(el("rect", { x: i * bw + 2, y, width: bw - 4, height: h, fill: color, rx: 1.5 })); });
+    });
+    [0.5, 1].forEach(f => { const t = el("text", { x: W + 4, y: H - f * (H - 6) + 3, class: "axis" }); t.textContent = fmt(max * f); svg.appendChild(t); });
+  }
+  draw();
+}
+section(document.getElementById("read"), false);
+section(document.getElementById("failed"), true);
+</script>
+</body>
+</html>

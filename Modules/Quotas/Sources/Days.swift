@@ -41,9 +41,17 @@ public struct Days: Sendable, Equatable {
         knowsCost && stats.contains { $0.totalCost > 0 }
     }
 
-    /// The units this range offers, in order — no cost when no day holds one.
+    /// The units this range offers, in order — what its days hold: no cost
+    /// when no day holds one, no cache when no day read or wrote the cache
+    /// (a log or a vendor that counts only totals has nothing to say in it).
     public var units: [Unit] {
-        hasCost ? Unit.allCases : Unit.allCases.filter { $0 != .cost }
+        Unit.allCases.filter { unit in
+            switch unit {
+            case .cost: hasCost
+            case .cache: stats.contains { $0.totalCacheTokens > 0 }
+            case .tokens: true
+            }
+        }
     }
 
     /// The unit a view opens on: cost when the range offers it, tokens when not.

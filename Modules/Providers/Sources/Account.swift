@@ -152,6 +152,10 @@ public final class Account: Identifiable {
     /// provider offers no usage history, doesn't say where an added login's
     /// logs are, or the login was removed (its history goes with it).
     public internal(set) var usageHistory: UsageHistory?
+    /// What the whole account used, day by day, as its vendor reports it —
+    /// `nil` when the provider offers no account usage, or the login was
+    /// removed (account-usage design).
+    public internal(set) var accountUsage: AccountUsage?
 
     // MARK: - Recording a fetch (the provider's)
 

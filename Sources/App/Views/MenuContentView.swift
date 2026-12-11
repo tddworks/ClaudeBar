@@ -1254,8 +1254,8 @@ struct MenuContentView: View {
             // Under per-account sections, today needs its own title, or it
             // reads as part of the last account's section.
             todaySection(account: monitor.login(id: snapshot.providerId),
-                         fallback: snapshot.dailyUsageReport, after: snapshot.quotas.count,
-                         titled: snapshot.hasQuotaGroups)
+                         fallback: snapshot.dailyUsageReport, after: snapshot.quotas.count)
+            accountSection(account: monitor.login(id: snapshot.providerId), after: snapshot.quotas.count)
 
             // Show extension metrics cards (from extension probes)
             if let extensionMetrics = snapshot.extensionMetrics?.filter({ $0.group == nil }),
@@ -1280,15 +1280,15 @@ struct MenuContentView: View {
         .readsTheYear(of: monitor.login(id: snapshot.providerId), when: settings.readsTheYear)
     }
 
-    /// *TODAY'S USAGE* — the usage sections the person shows (Settings →
-    /// General): the login's own daily usage cards and a card per other app
-    /// on this Mac (Claude Desktop), the thirty-day chart, the year's heatmap
-    /// and its model mix. Shown under the limits, and under the setup card
-    /// when there are none yet (#198). `titled` heads it *TODAY'S USAGE*, in
-    /// the quota sections' style, when any section has something to show.
+    /// *THIS MAC* — the usage sections the person shows (Settings →
+    /// General), read from this Mac's logs: the login's own daily usage
+    /// cards and a card per other app on this Mac (Claude Desktop), the
+    /// thirty-day chart, the year's heatmap and its model mix. Shown under
+    /// the limits, and under the setup card when there are none yet (#198),
+    /// headed by its scope whenever it has something to show — never added
+    /// to the account's usage beside it (account-usage design §6).
     @ViewBuilder
-    private func todaySection(account: Account?, fallback: DailyUsageReport?, after cards: Int,
-                              titled: Bool = false) -> some View {
+    private func todaySection(account: Account?, fallback: DailyUsageReport?, after cards: Int) -> some View {
         let history = account?.usageHistory
         let report = settings.isShown(.today) ? history?.report ?? fallback : nil
         let apps = settings.isShown(.today) ? history?.usedOtherApps ?? [] : []
@@ -1296,10 +1296,9 @@ struct MenuContentView: View {
         let heatmapYear = settings.isShown(.lastYear) ? history?.lastYear : nil
         let mixYear = settings.isShown(.modelMix) ? history?.lastYear.flatMap { $0.hasModels ? $0 : nil } : nil
         let projectYear = settings.isShown(.projectMix) ? history?.lastYear.flatMap { ByProject(of: $0, in: $0.defaultUnit).isEmpty ? nil : $0 } : nil
-        if titled,
-           report != nil || !apps.isEmpty || lastThirtyDays != nil || heatmapYear != nil || mixYear != nil || projectYear != nil {
+        if report != nil || !apps.isEmpty || lastThirtyDays != nil || heatmapYear != nil || mixYear != nil || projectYear != nil {
             HStack {
-                sectionTitle("TODAY'S USAGE")
+                sectionTitle("THIS MAC")
                 Spacer(minLength: 0)
             }
             .padding(.top, 6)
@@ -1355,6 +1354,83 @@ struct MenuContentView: View {
         }
     }
 
+    /// *ACCOUNT USAGE* — what the whole account used, as its vendor reports
+    /// it, every device (account-usage design §6): today against yesterday,
+    /// the thirty days and the last twenty-four hours, on the vendor's days.
+    /// A read that failed says why under the title and dims what was last
+    /// read — never this Mac's numbers in its place.
+    @ViewBuilder
+    private func accountSection(account: Account?, after cards: Int) -> some View {
+        if let account, let usage = account.accountUsage {
+            let report = settings.isShown(.today) ? usage.report : nil
+            let lastThirtyDays = settings.isShown(.lastThirtyDays) ? usage.lastThirtyDays : nil
+            let failure: (error: DataSourceError, lastRead: Date?)? = {
+                if case .failed(let error, let lastRead) = usage.sync { return (error, lastRead) }
+                return nil
+            }()
+            if report != nil || lastThirtyDays != nil || failure != nil {
+                VStack(alignment: .leading, spacing: 2) {
+                    sectionTitle("ACCOUNT USAGE · REPORTED BY \((monitor.product(of: account)?.name ?? account.displayName).uppercased())")
+                    if let zone = usage.calendar?.timeZone.localizedName(for: .generic, locale: .current) {
+                        Text("Days in \(zone)")
+                            .popoverFont(9, weight: .medium)
+                            .foregroundStyle(theme.textTertiary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 6)
+
+                if let failure {
+                    usageNotRead(failure.error, lastRead: failure.lastRead)
+                }
+                Group {
+                    if let report {
+                        let delay = Double(cards + 1) * 0.08
+                        HStack(spacing: 10) {
+                            if usage.hasCost {
+                                DailyUsageCardView(metric: .cost, report: report, delay: delay)
+                                    .frame(maxWidth: .infinity)
+                            }
+                            DailyUsageCardView(metric: .tokens, report: report, delay: delay + 0.08)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    if let lastThirtyDays {
+                        UsageHistoryChartView(days: lastThirtyDays, lastTwentyFourHours: usage.lastTwentyFourHours,
+                                              quotas: account.snapshot?.quotas ?? [])
+                    }
+                }
+                .opacity(failure == nil ? 1 : 0.55)
+            }
+        }
+    }
+
+    /// Why the account's usage wasn't read — the step's words, when it was
+    /// last read, and the detail.
+    private func usageNotRead(_ error: DataSourceError, lastRead: Date?) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .popoverFont(12)
+                .foregroundStyle(theme.statusWarning)
+            VStack(alignment: .leading, spacing: 2) {
+                let read = lastRead.map { " · last read " + $0.formatted(date: .omitted, time: .shortened) } ?? ""
+                Text(RefreshReport.headline(for: error.step) + read)
+                    .popoverFont(11, weight: .semibold)
+                    .foregroundStyle(theme.textPrimary)
+                if let detail = error.errorDescription, !detail.isEmpty {
+                    Text(detail)
+                        .help(detail)
+                        .popoverFont(11, weight: .medium)
+                        .foregroundStyle(theme.textTertiary)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4)
+    }
+
     /// A section's title above its cards: an account's quotas, or today.
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
@@ -1369,6 +1445,7 @@ struct MenuContentView: View {
         VStack(spacing: 12) {
             setupCard(account)
             todaySection(account: account, fallback: nil, after: 0)
+            accountSection(account: account, after: 0)
         }
         .readsTheYear(of: account, when: settings.readsTheYear)
     }

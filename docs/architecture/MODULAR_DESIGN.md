@@ -175,8 +175,8 @@ Modules/DataSources/
 │       ├── Fetch/     HTTPFetcher · HTTPStepsFetcher · JSONRPCFetcher · CLIFetcher ·
 │       │              CommandFetcher · FileFetcher · DirectoryFetcher · LocalServerFetcher ·
 │       │              CloudWatchFetcher
-│       ├── Mapping/   JSONMapper (+ the path dialect) · TextMapper · ScriptMapper ·
-│       │              DecimalScript · HumanDate
+│       ├── Mapping/   JSONMapper (+ the path dialect) · TextMapper · ScriptMapper (usage, or a
+│       │              series: SeriesOutput → [PeriodUsage]) · DecimalScript · HumanDate
 │       ├── Logs/      LogRecord · LogReader (one closed list, one `records(since:)`) ·
 │       │              JSONLinesReader · JSONLogReader · CommandLogReader · SQLiteLogReader (a reader per
 │       │              log source, each knowing its own) · LogFileFinder (behind the file
@@ -198,12 +198,14 @@ Modules/DataSources/
 Modules/Providers/
 ├── Sources/
 │   ├── Provider.swift                  ◆ the lifecycle, and the fallback between data sources
-│   ├── Account.swift                   ◆ a login: refresh() · usageHistory? · guestPasses?
+│   ├── Account.swift                   ◆ a login: refresh() · usageHistory? · accountUsage? · guestPasses?
 │   ├── UsageHistory.swift              ◆ one per login: days(in: DateRange) → [Day], over its
 │   │                                     UsageLog and its ledger
+│   ├── AccountUsage.swift              ◆ one per login: what the account used, as its vendor
+│   │                                     reports it — read() over a data source's series · Definition
 │   ├── LedgerStore.swift               port, @Mockable — where closed days are kept
 │   ├── ProviderDefinition.swift        ◇ the definition and its laws; its optional blocks
-│   │                                     usageHistory · guestPasses are the capabilities
+│   │                                     usageHistory · accountUsage · guestPasses are the capabilities
 │   ├── ProviderCatalog.swift           built in · custom · extension; add · import · export
 │   ├── ProviderSettingsRepository.swift  port, @Mockable
 │   ├── Providers.swift                 the factory: makeCatalog(settings:vault:cloudWatch:priceCatalog:)

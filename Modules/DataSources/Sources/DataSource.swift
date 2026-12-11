@@ -106,6 +106,30 @@ public struct DataSource: Sendable {
         }
     }
 
+    /// *What was used, period by period* — the same key lookup and fetch,
+    /// the range asked filled into `{{range.start}}` and `{{range.end}}` as
+    /// `yyyy-MM-dd HH:mm:ss` on `zone`, and the mapping's series read on that
+    /// clock (account-usage design §3). Throws a `DataSourceError` naming the
+    /// step that failed: a read that failed is never an empty series.
+    public func series(from start: Date, to end: Date, zone: TimeZone) async throws -> [PeriodUsage] {
+        let range = ["range.start": Self.text(start, on: zone), "range.end": Self.text(end, on: zone)]
+        let (response, credential) = try await fetch(adding: range)
+        do {
+            return try mapper.readSeries(response, facts: facts(credential), providerId: providerId, timeZone: zone)
+        } catch {
+            throw DataSourceError.wrap(error, as: .mapping)
+        }
+    }
+
+    /// A moment as a range is asked: `yyyy-MM-dd HH:mm:ss` on `zone`.
+    private static func text(_ moment: Date, on zone: TimeZone) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = zone
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter.string(from: moment)
+    }
+
     /// *Map fields*' live card: reads a response already fetched.
     public func read(_ response: Response) throws -> UsageSnapshot {
         try read(response, credential: nil)
@@ -125,10 +149,7 @@ public struct DataSource: Sendable {
     }
 
     private func read(_ response: Response, credential: Credential?) throws -> UsageSnapshot {
-        let facts = MappingFacts(
-            credential: visibleCredential(credential),
-            context: contextFiles.mapValues { $0.fields() }
-        )
+        let facts = facts(credential)
         do {
             let who = facts.context[SignedInAs.name] ?? [:]
             return try mapper.read(response, facts: facts, providerId: providerId)
@@ -136,6 +157,11 @@ public struct DataSource: Sendable {
         } catch {
             throw DataSourceError.wrap(error, as: .mapping)
         }
+    }
+
+    /// What a mapping may read besides the response.
+    private func facts(_ credential: Credential?) -> MappingFacts {
+        MappingFacts(credential: visibleCredential(credential), context: contextFiles.mapValues { $0.fields() })
     }
 
     /// What a mapping may read of the credential — never a token. A script
@@ -178,7 +204,9 @@ public struct DataSource: Sendable {
         }
     }
 
-    private func fetch() async throws -> (response: Response, credential: Credential?) {
+    /// `values` travel with the credential into the fetch's placeholders —
+    /// a series' range — and are never written back.
+    private func fetch(adding values: [String: String] = [:]) async throws -> (response: Response, credential: Credential?) {
         for file in requiredFiles where !FileManager.default.fileExists(atPath: file) {
             // ClaudeBar never starts a login itself (#216).
             AppLog.probes.error("\(providerId) \(kind): no \(file) — refusing to run")
@@ -186,12 +214,17 @@ public struct DataSource: Sendable {
         }
         var found = try lookUp()
         try checkSignedIn()
-        let result = try await fetchWith(&found)
+        let result = try await fetchWith(&found, adding: values)
         try checkSignedIn()
         return result
     }
 
-    private func fetchWith(_ found: inout FoundCredential?) async throws -> (response: Response, credential: Credential?) {
+    private func fetchWith(_ found: inout FoundCredential?,
+                           adding values: [String: String]) async throws -> (response: Response, credential: Credential?) {
+        func with(_ credential: Credential?) -> Credential? {
+            guard !values.isEmpty else { return credential }
+            return Credential((credential?.values ?? [:]).merging(values) { _, added in added })
+        }
 
         if let refresher, let current = found, refresher.isDue(current.credential) {
             do {
@@ -212,7 +245,7 @@ public struct DataSource: Sendable {
         }
 
         do {
-            return (try await fetcher.fetch(with: found?.credential), found?.credential)
+            return (try await fetcher.fetch(with: with(found?.credential)), found?.credential)
         } catch let refused as HTTPStatusError {
             guard let refresher, let current = found, refresher.retryStatuses.contains(refused.status) else {
                 throw fetchError(refused)
@@ -226,7 +259,7 @@ public struct DataSource: Sendable {
                 renewed = rotated
             }
             do {
-                return (try await fetcher.fetch(with: renewed.credential), renewed.credential)
+                return (try await fetcher.fetch(with: with(renewed.credential)), renewed.credential)
             } catch {
                 throw fetchError(error)
             }
@@ -345,6 +378,16 @@ protocol Fetching: Sendable {
 
 protocol Reading: Sendable {
     func read(_ response: Response, facts: MappingFacts, providerId: String) throws -> UsageSnapshot
+    /// A series — what each model used in each period — when the mapping
+    /// answers one, its times on `timeZone` (account-usage design §3).
+    func readSeries(_ response: Response, facts: MappingFacts, providerId: String, timeZone: TimeZone) throws -> [PeriodUsage]
+}
+
+extension Reading {
+    /// Only a script says a series today; any other mapping answers usage.
+    func readSeries(_ response: Response, facts: MappingFacts, providerId: String, timeZone: TimeZone) throws -> [PeriodUsage] {
+        throw UsageError.parseFailed("This mapping answers no series: a script returns `periods`")
+    }
 }
 
 /// A fix tried once when the mapping reports a failure. `true` when it changed

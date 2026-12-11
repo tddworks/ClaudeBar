@@ -4,7 +4,8 @@
 > the words and laws are the model's ([CANONICAL §1, §5](../../../architecture/CANONICAL_MODEL.md#5--the-laws-on-the-node-that-owns-them));
 > this says how it runs. Users: [README.md](README.md). How duplicates are
 > found: [dedup.md](dedup.md). Claude Desktop beside a login:
-> [other-apps-design.md](other-apps-design.md).
+> [other-apps-design.md](other-apps-design.md). What an account used, as its
+> vendor counts it, is not a log: [account-usage](../account-usage/design.md).
 
 ## 1 · What a person asks, and what is true
 

@@ -95,3 +95,26 @@ account-copy tests cover API-only login and recovery descriptions.
 
 Live sign-ins, the system Keychain's production signing permissions and
 real two-account billing responses require user acceptance after release.
+
+## Usage history: an API key reads none (research)
+
+Probed on 2026-12-10 with a valid key, read-only. [Get User Balance](https://api-docs.deepseek.com/api/get-user-balance/)
+is the only account figure a key reads — the API reference lists no other —
+and `/v1/usage`, `/usage`, `/user/usage`, `/dashboard/billing/usage` and
+`/v1/dashboard/billing/usage` all answer 404 `not_found_error`. So DeepSeek
+declares no `usageHistory`, and its card shows the balance only.
+
+Token usage exists where the Platform's usage page gets it:
+`GET platform.deepseek.com/api/v0/usage/by_api_key/amount?start=<unix>&end=<unix>&tz=<offset>`
+and `…/by_api_key/cost` answer, per API key and model, daily buckets of
+cache-hit input, cache-miss input, output and request count, and the money
+spent; a range inside one day answers hourly buckets. These are the page's
+own private endpoints, not the API's. Without a token the first answers
+`{"code":40002,"msg":"Missing Token"}` (probed), and an API key is refused:
+the token is the Platform's web sign-in, which the definition cannot look up.
+A usage history for DeepSeek would need that credential first.
+
+What the endpoints answer was not probed here; it is read from
+[deepseek-platform-widget's reference](https://github.com/MCwasd/deepseek-platform-widget/blob/main/deepseek-api-reference.md),
+the [dsh-deepseek-usage probes](https://github.com/The-five-stooges/dsh-deepseek-usage/blob/main/docs/usage-data-sources.md)
+and [CodexBar's provider notes](https://github.com/bcharleson/codexbar/blob/main/docs/deepseek.md).
