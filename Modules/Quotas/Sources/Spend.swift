@@ -124,4 +124,13 @@ public struct Spend: Sendable, Equatable, Codable {
                     Part(kind: .cacheRead, value: Double(cacheReadTokens))]
         }
     }
+
+    /// The spend's parts in `unit` laid out on `kinds` — the kinds a whole
+    /// range stacks — in their order: a kind this spend doesn't hold is 0,
+    /// so every bar of a range stacks the same kinds. A range's kinds come
+    /// from its sum, which holds every kind any of its spends holds.
+    public func parts(in unit: Days.Unit, on kinds: [Part.Kind]) -> [Part] {
+        let own = Dictionary(parts(in: unit).map { ($0.kind, $0.value) }, uniquingKeysWith: +)
+        return kinds.map { Part(kind: $0, value: own[$0] ?? 0) }
+    }
 }

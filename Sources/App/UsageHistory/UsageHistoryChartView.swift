@@ -417,7 +417,7 @@ struct UsageHistoryChartView: View {
 
     /// A spend's stacked parts on `date`, by kind, in the unit on show.
     private func segments(of spend: Spend, on date: Date) -> [Segment] {
-        spend.parts(in: shownCount).map { Segment(date: date, kind: Self.label(of: $0.kind), value: $0.value) }
+        spend.parts(in: shownCount, on: kinds).map { Segment(date: date, kind: Self.label(of: $0.kind), value: $0.value) }
     }
 
     /// The models' colours — hues far apart, cycled when the log names more

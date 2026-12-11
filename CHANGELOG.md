@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Opening Z.ai no longer crashes ClaudeBar**: the account usage chart trapped on days the vendor reported nothing; it now draws only the kinds the account counts.
+
 ---
 
 ## [0.5.37] - 2026-12-11
