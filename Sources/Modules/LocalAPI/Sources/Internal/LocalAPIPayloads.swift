@@ -312,9 +312,7 @@ struct DayUsage: Codable, Equatable, Sendable {
     let outputTokens: Int
     let cacheTokens: Int
     let workingMinutes: Int
-    /// The day's sessions — `null` when the day cannot say (a day summed
-    /// from a vendor's buckets knows none, daily-usage design §9).
-    let sessions: Int?
+    let sessions: Int
 
     /// Builds one from a day's stat. `calendar` formats the date the way the
     /// login's own history counts days.
@@ -328,19 +326,5 @@ struct DayUsage: Codable, Equatable, Sendable {
         self.cacheTokens = stat.cacheCreationTokens + stat.cacheReadTokens
         self.workingMinutes = Int((stat.workingTime / 60).rounded())
         self.sessions = stat.sessionCount
-    }
-
-    /// A day that cannot say its sessions writes no key; reading one kept
-    /// that way answers nil.
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(date, forKey: .date)
-        try container.encodeIfPresent(cost, forKey: .cost)
-        try container.encode(tokens, forKey: .tokens)
-        try container.encode(inputTokens, forKey: .inputTokens)
-        try container.encode(outputTokens, forKey: .outputTokens)
-        try container.encode(cacheTokens, forKey: .cacheTokens)
-        try container.encode(workingMinutes, forKey: .workingMinutes)
-        try container.encodeIfPresent(sessions, forKey: .sessions)
     }
 }

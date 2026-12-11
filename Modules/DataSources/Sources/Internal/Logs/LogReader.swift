@@ -10,19 +10,13 @@ enum LogReader: Sendable {
     case json(JSONLogReader)
     case command(CommandLogReader)
     case sqlite(SQLiteLogReader)
-    case http(HTTPLogReader)
 
     /// - Parameter expand: the caller's path language — `~` and
     ///   `${VAR:-default}` — resolved the way the platform's paths are.
     /// - Parameter kept: where a `jsonLines` reader keeps what it read
     ///   between processes; `nil` keeps it in memory only.
-    /// - Parameter credentials: the key lookup an `http` log reads with — the
-    ///   data source its call names, resolved as the login resolves it for
-    ///   its quota. `nil` for a log that reads this Mac's files.
     init(_ records: UsageLog.Records, expand: (String) -> String, platform: Platform, homeDirectory: URL,
-         environment: @escaping @Sendable (String) -> String?,
-         scripts: @escaping DataSources.ScriptSource = { _ in nil }, network: any NetworkClient = SameOriginRedirectClient.shared,
-         credentials: (any CredentialFinding)? = nil, now: @escaping @Sendable () -> Date = { Date() }, kept: URL? = nil) {
+         environment: @escaping @Sendable (String) -> String?, kept: URL? = nil) {
         let shapes = records.shapes.map { RecordShape($0, zone: platform.timeZone) }
         switch records.source {
         case .files(let glob, let format):
@@ -41,26 +35,16 @@ enum LogReader: Sendable {
         case .sqlite(let call):
             self = .sqlite(SQLiteLogReader(call: call, shapes: shapes,
                                            homeDirectory: homeDirectory, environment: environment))
-        case .http(let call):
-            self = .http(HTTPLogReader(
-                call: call,
-                script: LogScript(file: records.script ?? "", source: records.script.flatMap { scripts($0) }, engine: QuickJSEngine()),
-                credentials: credentials, network: network, systemZone: platform.timeZone,
-                calendar: platform.calendar, vendorZone: call.zone.flatMap { TimeZone(identifier: $0) }, now: now))
         }
     }
 
-    /// Every record this log holds from `since` on, oldest source order
-    /// first. A vendor's log throws where it fails — a read that failed is
-    /// not an empty day; a file that isn't there, a command that fails or a
-    /// database that answers nothing is an empty read, as before.
-    func records(since: Date) async throws -> [LogRecord] {
+    /// Every record this log holds from `since` on, oldest source order first.
+    func records(since: Date) async -> [LogRecord] {
         switch self {
         case .jsonLines(let reader): await reader.records(since: since)
         case .json(let reader): reader.records(since: since)
         case .command(let reader): await reader.records(since: since)
         case .sqlite(let reader): reader.records(since: since)
-        case .http(let reader): try await reader.records(since: since)
         }
     }
 
@@ -70,7 +54,7 @@ enum LogReader: Sendable {
         get async {
             switch self {
             case .jsonLines(let reader): await reader.lastScan
-            case .json, .command, .sqlite, .http: nil
+            case .json, .command, .sqlite: nil
             }
         }
     }

@@ -62,7 +62,7 @@ public final class Provider {
         makeDataSource: @escaping (DataSourceDefinition, String) -> DataSource,
         guestPasses: GuestPasses? = nil,
         usageHistory: UsageHistory? = nil,
-        makeUsageHistory: ((UsageLog.Definition, String, CredentialLookup?) -> UsageHistory)? = nil,
+        makeUsageHistory: ((UsageLog.Definition, String) -> UsageHistory)? = nil,
         folders: any LoginFolders = DiskLoginFolders(),
         loginsInUse: (any LoginsInUse)? = nil,
         vault: (any SecretVault)? = nil,

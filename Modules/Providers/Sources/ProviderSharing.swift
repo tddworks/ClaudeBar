@@ -19,19 +19,10 @@ extension ProviderDefinition {
 
     /// Where it sends a key — the host of every URL a data source with a
     /// credential may call, with each setting's every option spelled out, so
-    /// a region a person might pick later is listed too. A vendor's usage
-    /// log reads with that source's key: its request's host is one of them.
+    /// a region a person might pick later is listed too.
     public var keyDestinations: [String] {
-        let urls = dataSources.filter { $0.credential != nil }.flatMap(\.fetch.connection.urls) + usageLogUrls
+        let urls = dataSources.filter { $0.credential != nil }.flatMap(\.fetch.connection.urls)
         return Array(Set(urls.flatMap(expandingSettings).map { URL(string: $0)?.host ?? $0 })).sorted()
-    }
-
-    /// The urls a vendor's usage log calls, when the data source whose key it
-    /// reads with has one — the key goes to the host it already went to.
-    private var usageLogUrls: [String] {
-        guard case .http(let call) = usageHistory?.records.source,
-              dataSources.contains(where: { $0.kind == call.with && $0.credential != nil }) else { return [] }
-        return [call.url]
     }
 
     /// Every command it runs, as typed.

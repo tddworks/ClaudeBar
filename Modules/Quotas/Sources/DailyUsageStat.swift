@@ -18,10 +18,8 @@ public struct DailyUsageStat: Sendable, Equatable, Codable {
     /// Total working time in seconds (wall clock across sessions)
     public let workingTime: TimeInterval
 
-    /// Number of sessions in this day — `nil` when the day cannot say: a day
-    /// summed from a vendor's buckets knows none, a count of its rows being a
-    /// count of its models (daily-usage design §9).
-    public let sessionCount: Int?
+    /// Number of sessions in this day
+    public let sessionCount: Int
 
     /// Raw input tokens (excludes cache)
     public let inputTokens: Int
@@ -58,7 +56,7 @@ public struct DailyUsageStat: Sendable, Equatable, Codable {
         totalCost: Decimal,
         totalTokens: Int,
         workingTime: TimeInterval,
-        sessionCount: Int? = nil,
+        sessionCount: Int,
         inputTokens: Int = 0,
         outputTokens: Int = 0,
         cacheCreationTokens: Int = 0,
@@ -101,8 +99,7 @@ public struct DailyUsageStat: Sendable, Equatable, Codable {
         totalCost = try container.decode(Decimal.self, forKey: .totalCost)
         totalTokens = try container.decode(Int.self, forKey: .totalTokens)
         workingTime = try container.decode(TimeInterval.self, forKey: .workingTime)
-        // A day kept before sessions could be unknown wrote a count: known.
-        sessionCount = try container.decodeIfPresent(Int.self, forKey: .sessionCount)
+        sessionCount = try container.decode(Int.self, forKey: .sessionCount)
         inputTokens = try container.decodeIfPresent(Int.self, forKey: .inputTokens) ?? 0
         outputTokens = try container.decodeIfPresent(Int.self, forKey: .outputTokens) ?? 0
         cacheCreationTokens = try container.decodeIfPresent(Int.self, forKey: .cacheCreationTokens) ?? 0
@@ -125,9 +122,7 @@ public struct DailyUsageStat: Sendable, Equatable, Codable {
         try container.encode(totalCost, forKey: .totalCost)
         try container.encode(totalTokens, forKey: .totalTokens)
         try container.encode(workingTime, forKey: .workingTime)
-        // An unknown session count writes no key, so a day kept before it was
-        // known and one that knows none read back as they were kept.
-        try container.encodeIfPresent(sessionCount, forKey: .sessionCount)
+        try container.encode(sessionCount, forKey: .sessionCount)
         try container.encode(inputTokens, forKey: .inputTokens)
         try container.encode(outputTokens, forKey: .outputTokens)
         try container.encode(cacheCreationTokens, forKey: .cacheCreationTokens)
@@ -196,7 +191,7 @@ public struct DailyUsageStat: Sendable, Equatable, Codable {
             totalCost: lhs.totalCost + rhs.totalCost,
             totalTokens: lhs.totalTokens + rhs.totalTokens,
             workingTime: lhs.workingTime + rhs.workingTime,
-            sessionCount: lhs.sessionCount.flatMap { left in rhs.sessionCount.map { left + $0 } },
+            sessionCount: lhs.sessionCount + rhs.sessionCount,
             inputTokens: lhs.inputTokens + rhs.inputTokens,
             outputTokens: lhs.outputTokens + rhs.outputTokens,
             cacheCreationTokens: lhs.cacheCreationTokens + rhs.cacheCreationTokens,

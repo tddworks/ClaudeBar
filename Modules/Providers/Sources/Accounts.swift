@@ -30,13 +30,13 @@ public final class Accounts {
     @ObservationIgnored private let configuration: Configuration
     @ObservationIgnored private let folders: any LoginFolders
     @ObservationIgnored private let makeDataSource: (DataSourceDefinition, String) -> DataSource
-    @ObservationIgnored private let makeUsageHistory: ((UsageLog.Definition, String, CredentialLookup?) -> UsageHistory)?
+    @ObservationIgnored private let makeUsageHistory: ((UsageLog.Definition, String) -> UsageHistory)?
     /// Where what happened goes — given once by the provider.
     @ObservationIgnored private var onChange: (Change) -> Void = { _ in }
 
     init(definition: ProviderDefinition, settings: any MultiAccountSettingsRepository, configuration: Configuration,
          folders: any LoginFolders, makeDataSource: @escaping (DataSourceDefinition, String) -> DataSource,
-         makeUsageHistory: ((UsageLog.Definition, String, CredentialLookup?) -> UsageHistory)?) {
+         makeUsageHistory: ((UsageLog.Definition, String) -> UsageHistory)?) {
         self.definition = definition
         self.settings = settings
         self.configuration = configuration
@@ -51,9 +51,8 @@ public final class Accounts {
     func start(plainHistory: UsageHistory?, guestPasses: GuestPasses?,
                onChange: @escaping (Change) -> Void, saved: [ProviderAccountConfig]) {
         let label = settings.defaultAccountLabel(forProvider: id) ?? ""
-        let login = ProviderAccount(providerId: id, label: label)
-        logins = [Account(definition: definition, settings: settings, login: login,
-                          values: [:], usageHistory: plainHistory ?? makePlainHistory(for: login), guestPasses: guestPasses)]
+        logins = [Account(definition: definition, settings: settings, login: ProviderAccount(providerId: id, label: label),
+                          values: [:], usageHistory: plainHistory, guestPasses: guestPasses)]
         for config in saved { attach(config) }
         let order = settings.accountOrder(forProvider: id)
         logins = logins.enumerated().sorted { lhs, rhs in
@@ -62,28 +61,6 @@ public final class Accounts {
             return left < right
         }.map(\.element)
         self.onChange = onChange
-    }
-
-    /// The plain login's usage history, made here and nowhere else: its
-    /// definition as this Mac is signed in — every `{{setting.x}}` filled,
-    /// and a vendor's log reading with the plain login's own key
-    /// (daily-usage design §9).
-    private func makePlainHistory(for login: ProviderAccount) -> UsageHistory? {
-        guard let makeUsageHistory else { return nil }
-        let sources = (try? configuration.sources(for: [:], isDefault: true)) ?? []
-        let made = definition.usageHistory(forDefaultAccount: definition.defaultAccountValues)
-        guard let filled = made.flatMap({ try? $0.filled(configuration.settingFills(ownValues: [:]), scope: "setting") }) else {
-            return nil
-        }
-        return makeUsageHistory(filled, login.id, credential(for: filled, in: sources))
-    }
-
-    /// The key lookup the log's `with` names, from the login's data sources
-    /// as they run — the same chain the quota fetch of that source reads
-    /// with. A log that is this Mac's own files names no data source.
-    private func credential(for history: UsageLog.Definition, in sources: [DataSourceDefinition]) -> CredentialLookup? {
-        guard case .http(let call) = history.records.source else { return nil }
-        return sources.first(where: { $0.kind == call.with })?.credential
     }
 
     private var id: String { definition.id }
@@ -282,18 +259,16 @@ public final class Accounts {
             }
         }
         do {
-            let sources = try configuration.sources(for: values, isDefault: false)
-            let history = definition.usageHistory(forAccount: values)
-                .flatMap { own in try? own.filled(configuration.settingFills(ownValues: values), scope: "setting") }
-                .flatMap { own in makeUsageHistory?(own, login.id, credential(for: own, in: sources)) }
-            let account = Account(definition: definition, settings: settings, login: login, values: values,
-                                  madeBy: config.madeBy, usageHistory: history)
-            logins.append(account)
-            return account
+            _ = try configuration.sources(for: values, isDefault: false)
         } catch {
             AppLog.providers.error("\(self.id): can't run account \(login.id): \(error.localizedDescription)")
             return nil
         }
+        let history = definition.usageHistory(forAccount: values).flatMap { own in makeUsageHistory?(own, login.id) }
+        let account = Account(definition: definition, settings: settings, login: login, values: values,
+                              madeBy: config.madeBy, usageHistory: history)
+        logins.append(account)
+        return account
     }
 
     /// Two logins never share a path setting — the default login's included.

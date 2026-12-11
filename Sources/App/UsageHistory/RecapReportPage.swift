@@ -177,7 +177,7 @@ struct RecapReportPage: Encodable {
         var subline: [String] = []
         if let tokens = recap.tokens { subline.append("\(UsageFormat.count(Int(tokens))) tokens") }
         if recap.workingTime > 0 { subline.append(UsageFormat.duration(recap.workingTime)) }
-        if let sessions = recap.sessions.flatMap({ $0 }), sessions > 0 { subline.append("\(sessions) sessions") }
+        if recap.sessions > 0 { subline.append("\(recap.sessions) sessions") }
 
         return View(
             total: UsageFormat.value(recap.total, in: unit),
@@ -241,7 +241,7 @@ struct RecapReportPage: Encodable {
         var facts: [Fact] = []
         if priced, day.totalCost > 0 { facts.append(Fact(k: "Cost", v: UsageFormat.money(day.totalCost))) }
         if day.totalTokens > 0 { facts.append(Fact(k: "Tokens", v: UsageFormat.count(day.totalTokens))) }
-        if let sessions = day.sessionCount, sessions > 0 { facts.append(Fact(k: "Sessions", v: "\(sessions)")) }
+        if day.sessionCount > 0 { facts.append(Fact(k: "Sessions", v: "\(day.sessionCount)")) }
         if day.workingTime > 0 { facts.append(Fact(k: "Worked", v: UsageFormat.duration(day.workingTime))) }
         if day.cachedSavings > 0 { facts.append(Fact(k: "Cache saved", v: UsageFormat.money(day.cachedSavings))) }
         if day.cacheHitRate > 0 { facts.append(Fact(k: "Cache hit rate", v: UsageFormat.share(day.cacheHitRate))) }

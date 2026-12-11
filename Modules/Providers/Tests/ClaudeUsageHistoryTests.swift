@@ -240,7 +240,7 @@ struct ClaudeUsageHistoryTests {
                                              probeConfig: ["folder": work.path, "accountId": "work@example.com", "credentialService": "fixture-work"])],
             makeDataSource: { source, _ in DataSources.make(source, providerId: "claude") },
             usageHistory: definition.defaultAccountHistory.map(make),
-            makeUsageHistory: { history, _, _ in make(history) }
+            makeUsageHistory: { history, _ in make(history) }
         )
     }
 

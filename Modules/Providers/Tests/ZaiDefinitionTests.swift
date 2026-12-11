@@ -5,8 +5,7 @@ import Quotas
 import Testing
 
 /// Z.ai as data: the quota-limit response read by `zai-usage.js` — the old
-/// probe's fixtures, quota for quota — and the usage series of §9, read by
-/// `zai-usage-log.js` with the same key.
+/// probe's fixtures, quota for quota.
 @Suite
 struct ZaiDefinitionTests {
 
@@ -15,38 +14,6 @@ struct ZaiDefinitionTests {
         let source = DataSources.make(definition.dataSources[0], providerId: providerId, scripts: ProviderFactory.builtInScripts, environment: { _ in nil })
         do { return try source.read(Response(body: data)) }
         catch let error as DataSourceError { throw error.reason }
-    }
-
-    // MARK: - The usage series
-
-    /// A day the vendor names is that date, cut on the platform's clock —
-    /// known for Zhipu, not yet for the others (daily-usage design §9).
-    @Test func `should read the usage series on Zhipu's clock`() throws {
-        let definition = try ProviderFactory.builtIn("zai")
-        let platform = try #require(definition.setting("platform"))
-        let history = try #require(definition.usageHistory(forDefaultAccount: [:]))
-
-        let zhipu = try #require(try? history.filled(platform.fills(for: "zhipu"), scope: "setting"))
-        guard case .http(let call) = zhipu.records.source else {
-            Issue.record("The usage series is the vendor's")
-            return
-        }
-        #expect(call.zone == "Asia/Shanghai")
-        #expect(zhipu.records.script == "zai-usage-log.js")
-        #expect(zhipu.unfilled(scope: "setting").isEmpty)
-    }
-
-    @Test func `should leave the usage series unread where the platform names no clock`() throws {
-        let definition = try ProviderFactory.builtIn("zai")
-        let platform = try #require(definition.setting("platform"))
-        let history = try #require(definition.usageHistory(forDefaultAccount: [:]))
-
-        let zai = try #require(try? history.filled(platform.fills(for: "zai"), scope: "setting"))
-        guard case .http(let call) = zai.records.source else {
-            Issue.record("The usage series is the vendor's")
-            return
-        }
-        #expect(call.zone.flatMap { TimeZone(identifier: $0) } == nil)
     }
 
     // MARK: - Sample Data

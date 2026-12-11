@@ -30,7 +30,7 @@ struct PersonsTimeZoneTests {
 
         let log = DataSources.makeUsageLog(definition, platform: .current(in: Zones.seoul), environment: { _ in nil },
                                            homeDirectory: home, now: { now })
-        let days = try await log.days(last: 2)
+        let days = await log.days(last: 2)
 
         #expect(log.today == Self.seoulMidnight)
         #expect(days.filter { $0.totalTokens > 0 }.map(\.date) == [Self.seoulMidnight])

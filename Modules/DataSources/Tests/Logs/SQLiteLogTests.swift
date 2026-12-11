@@ -49,22 +49,22 @@ struct SQLiteLogTests {
     @Test func `should read one record a row of the database's answer`() async throws {
         try makeDatabase("CREATE TABLE live(id TEXT, at INTEGER, used INTEGER, out INTEGER, cacheRead INTEGER, cost REAL); "
                          + row(id: "a", at: epoch(), input: 1000, output: 500, cost: 0.01))
-        let days = try await log().days(last: 1)
+        let days = await log().days(last: 1)
         #expect(days[0].totalTokens == 1500)
         #expect(days[0].totalCost == Decimal(string: "0.01"))
     }
 
     @Test func `should show every day empty when the database has no such table, or is not there`() async throws {
         try makeDatabase("CREATE TABLE other(id TEXT);")
-        #expect(try await log().days(last: 1)[0].isEmpty)
+        #expect(await log().days(last: 1)[0].isEmpty)
         try FileManager.default.removeItem(atPath: database)
-        #expect(try await log().days(last: 1)[0].isEmpty)
+        #expect(await log().days(last: 1)[0].isEmpty)
     }
 
     @Test func `should read a count the database wrote as text`() async throws {
         try makeDatabase("CREATE TABLE live(id TEXT, at TEXT, used TEXT, out TEXT, cacheRead TEXT, cost TEXT); "
                          + "INSERT INTO live VALUES ('a', '\(epoch())', '1000', '500', '0', '0.01');")
-        let days = try await log().days(last: 1)
+        let days = await log().days(last: 1)
         #expect(days[0].totalTokens == 1500)
         #expect(days[0].totalCost == Decimal(string: "0.01"))
     }
@@ -75,7 +75,7 @@ struct SQLiteLogTests {
         let rows = (0..<1_500).map { "('m\($0)', \(epoch()), 1, 0, 0, 0)" }.joined(separator: ", ")
         try makeDatabase("CREATE TABLE live(id TEXT, at INTEGER, used INTEGER, out INTEGER, cacheRead INTEGER, cost REAL); "
                          + "INSERT INTO live VALUES \(rows);")
-        #expect(try await log().days(last: 1)[0].totalTokens == 1_500)
+        #expect(await log().days(last: 1)[0].totalTokens == 1_500)
     }
 
     // MARK: - A store whose tables moved: the first query it can answer
@@ -94,7 +94,7 @@ struct SQLiteLogTests {
         try makeDatabase("CREATE TABLE live\(Self.table); CREATE TABLE archive\(Self.table); "
                          + "INSERT INTO live VALUES ('a', \(epoch()), 1000, 500, 0, 0); "
                          + "INSERT INTO archive VALUES ('b', \(epoch(daysAgo: 1)), 2000, 1000, 0, 0);")
-        let days = try await log(Self.moved).days(last: 2)
+        let days = await log(Self.moved).days(last: 2)
         #expect(days[1].totalTokens == 1500) // today, from `live`
         #expect(days[0].totalTokens == 3000) // yesterday, from `archive`
     }
@@ -102,19 +102,19 @@ struct SQLiteLogTests {
     @Test(arguments: ["live", "archive"])
     func `should read a store that only one of its layouts wrote`(_ table: String) async throws {
         try makeDatabase("CREATE TABLE \(table)\(Self.table); INSERT INTO \(table) VALUES ('a', \(epoch()), 1000, 500, 0, 0);")
-        #expect(try await log(Self.moved).days(last: 1)[0].totalTokens == 1500)
+        #expect(await log(Self.moved).days(last: 1)[0].totalTokens == 1500)
     }
 
     @Test func `should count a record both places hold once`() async throws {
         try makeDatabase("CREATE TABLE live\(Self.table); CREATE TABLE archive\(Self.table); "
                          + "INSERT INTO live VALUES ('a', \(epoch()), 1000, 500, 0, 0); "
                          + "INSERT INTO archive VALUES ('a', \(epoch()), 1000, 500, 0, 0);")
-        #expect(try await log(Self.moved).days(last: 1)[0].totalTokens == 1500)
+        #expect(await log(Self.moved).days(last: 1)[0].totalTokens == 1500)
     }
 
     @Test func `should show every day empty when the store has none of the tables its queries read`() async throws {
         try makeDatabase("CREATE TABLE other(id TEXT);")
-        #expect(try await log(Self.moved).days(last: 1)[0].isEmpty)
+        #expect(await log(Self.moved).days(last: 1)[0].isEmpty)
     }
 
     // MARK: - The definition

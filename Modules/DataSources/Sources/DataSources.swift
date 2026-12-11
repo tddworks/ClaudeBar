@@ -292,21 +292,6 @@ public enum DataSources {
                      zone: platform.timeZone, now: now)
     }
 
-    /// A credential lookup as a finding, for a log that reads a vendor's
-    /// series with the login's own key (daily-usage design §9): the chain a
-    /// data source of this login is read with, without its fetch. `Readers`
-    /// is the same one `make` builds a data source's credentials from, so a
-    /// lookup resolves identically whichever way it is asked.
-    static func makeCredential(_ lookup: CredentialLookup, providerId: String, platform: Platform,
-                               secrets: (any SecretStore)? = nil, loginShell: (@Sendable (String) -> String?)? = nil,
-                               environment: @escaping @Sendable (String) -> String? = { ProcessInfo.processInfo.environment[$0] },
-                               homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser) -> any CredentialFinding {
-        let pathsEnvironment = pathEnvironment(platform: platform, homeDirectory: homeDirectory, environment: environment)
-        return Readers(environment: environment, pathEnvironment: pathsEnvironment, homeDirectory: homeDirectory,
-                       secrets: secrets, providerId: providerId, platform: platform, loginShell: loginShell)
-            .reader(for: lookup)
-    }
-
     private struct Readers {
         let environment: @Sendable (String) -> String?
         let pathEnvironment: @Sendable (String) -> String?

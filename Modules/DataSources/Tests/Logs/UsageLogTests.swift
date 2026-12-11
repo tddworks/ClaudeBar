@@ -51,11 +51,11 @@ struct UsageLogTests {
         return #"{"kind":"reply",\#(identity)"model":"\#(model)","usage":{"in":\#(input),"out":\#(output),"cacheHit":\#(cacheRead)}},"at":"\#(at)"}"#
     }
 
-    private func today() async throws -> DailyUsageStat { try await log().days(last: 1)[0] }
+    private func today() async -> DailyUsageStat { await log().days(last: 1)[0] }
 
     @Test func `should show every day of the range, a day with no usage as empty`() async throws {
         try write([line(at: stamp())])
-        let days = try await log().days(last: 3)
+        let days = await log().days(last: 3)
         #expect(days.count == 3)
         #expect(days.map(\.date) == DateRange.last(3, endingOn: now, calendar: calendar).days(in: calendar))
         #expect(days[0].isEmpty && days[1].isEmpty)
@@ -64,19 +64,19 @@ struct UsageLogTests {
 
     @Test func `should count usage on the day it happened`() async throws {
         try write([line(at: stamp()), line(input: 2000, output: 1000, at: stamp(daysAgo: 1))])
-        let days = try await log().days(last: 2)
+        let days = await log().days(last: 2)
         #expect(days[1].totalTokens == 1500)
         #expect(days[0].totalTokens == 3000)
     }
 
-    @Test func `should show every day empty when nothing is logged`() async throws {
-        #expect(try await log().days(last: 2).allSatisfy(\.isEmpty))
+    @Test func `should show every day empty when nothing is logged`() async {
+        #expect(await log().days(last: 2).allSatisfy(\.isEmpty))
     }
 
     @Test func `should count logs in folders at any depth, and only the files that match`() async throws {
         try write([line(at: stamp())], to: "a/b/c/deep.jsonl")
         try write([line(at: stamp())], to: "notes.txt")
-        #expect(try await today().totalTokens == 1500)
+        #expect(await today().totalTokens == 1500)
     }
 
     // MARK: - Written twice, counted once
@@ -84,12 +84,12 @@ struct UsageLogTests {
     @Test func `should count usage written twice in a log once`() async throws {
         let copy = line(id: "1", at: stamp())
         try write([copy, copy, copy])
-        #expect(try await today().totalTokens == 1500)
+        #expect(await today().totalTokens == 1500)
     }
 
     @Test func `should count the last copy of usage written more than once`() async throws {
         try write([line(id: "1", output: 1, at: stamp()), line(id: "1", output: 1, at: stamp(0.1)), line(id: "1", output: 500, at: stamp(0.9))])
-        let today = try await today()
+        let today = await today()
         #expect(today.outputTokens == 500)
         #expect(today.totalTokens == 1500)
     }
@@ -97,20 +97,20 @@ struct UsageLogTests {
     @Test func `should count usage copied into another log once`() async throws {
         try write([line(id: "1", at: stamp())], to: "p/one.jsonl")
         try write([line(id: "1", at: stamp())], to: "p/two.jsonl")
-        #expect(try await today().totalTokens == 1500)
+        #expect(await today().totalTokens == 1500)
     }
 
     @Test func `should count every distinct entry, and every entry without an identity`() async throws {
         try write([line(id: "1", at: stamp()), line(id: "2", input: 2000, output: 1000, at: stamp()),
                    line(at: stamp()), line(at: stamp())])
-        #expect(try await today().totalTokens == 7500)
+        #expect(await today().totalTokens == 7500)
     }
 
     // MARK: - Prices
 
     @Test func `should show the day's cost and cache savings from the price list`() async throws {
         try write([line(input: 1000, output: 500, cacheRead: 1_000_000, at: stamp())])
-        let today = try await today()
+        let today = await today()
         #expect(today.cacheReadTokens == 1_000_000)
         #expect(today.cachedSavings == Decimal(string: "2.7"))
         #expect(today.totalCost == Decimal(string: "0.3105"))
@@ -123,7 +123,7 @@ struct UsageLogTests {
             prices: UsageLog.Prices(file: "acme-prices.json")
         )
         try write([#"{"at":"\#(stamp())","tokens":1234,"cost":0.0123}"#])
-        let today = try await log(definition).days(last: 1)[0]
+        let today = await log(definition).days(last: 1)[0]
         #expect(today.totalCost == Decimal(string: "0.0123"))
         #expect(today.totalTokens == 1234)
         // Without a session gap, each record is a session and no working time is known.
@@ -142,19 +142,19 @@ struct UsageLogTests {
     @Test func `should cost nothing today for an unlisted model when the tool runs on this Mac`() async throws {
         try route("http://localhost:11434")
         try write([line(model: "acme-internal-7b", at: stamp())])
-        #expect(try await today().totalCost == 0)
+        #expect(await today().totalCost == 0)
     }
 
     @Test func `should estimate an unlisted model's cost when the tool runs on a remote gateway`() async throws {
         try route("https://gateway.example.com")
         try write([line(model: "acme-internal-7b", at: stamp())])
-        #expect(try await today().totalCost == Decimal(string: "0.0105"))
+        #expect(await today().totalCost == Decimal(string: "0.0105"))
     }
 
     @Test func `should keep an earlier day's cost when the tool runs on this Mac only now`() async throws {
         try route("http://localhost:11434")
         try write([line(model: "acme-internal-7b", at: stamp(daysAgo: 1))])
-        let days = try await log().days(last: 2)
+        let days = await log().days(last: 2)
         #expect(days[1].isEmpty)
         #expect(days[0].totalCost == Decimal(string: "0.0105"))
     }
@@ -167,7 +167,7 @@ struct UsageLogTests {
         let formatter = ISO8601DateFormatter()
         func at(_ minutes: Double) -> String { formatter.string(from: start.addingTimeInterval(minutes * 60)) }
         try write([line(at: at(0)), line(at: at(10)), line(at: at(120)), line(at: at(125))])
-        let today = try await today()
+        let today = await today()
         #expect(today.sessionCount == 2)
         #expect(today.workingTime == 15 * 60)
     }
@@ -175,9 +175,9 @@ struct UsageLogTests {
     @Test func `should count lines added to a log since last time once each`() async throws {
         try write([line(id: "1", at: stamp())])
         let log = log()
-        let before = try await log.days(last: 1)[0]
+        let before = await log.days(last: 1)[0]
         try write([line(id: "1", at: stamp()), line(id: "2", input: 2000, output: 1000, at: stamp())])
-        let after = try await log.days(last: 1)[0]
+        let after = await log.days(last: 1)[0]
         #expect(before.totalTokens == 1500)
         #expect(after.totalTokens == 4500)
     }
@@ -217,7 +217,7 @@ struct UsageLogTests {
                    #"{"kind":"reply","reply":{"model":"m","usage":{"in":100,"out":50}},"dir":"/Users/me/code/api","at":"\#(stamp(60))"}"#,
                    #"{"kind":"reply","reply":{"model":"m","usage":{"in":10,"out":5}},"at":"\#(stamp(120))"}"#])
 
-        let today = try await log(withDirectory).days(last: 1)[0]
+        let today = await log(withDirectory).days(last: 1)[0]
 
         #expect(today.projectSplit.map(\.project) == ["api", "marron", ""])
         #expect(today.projectSplit.reduce(0) { $0 + $1.spend.totalTokens } == today.totalTokens)
@@ -297,7 +297,7 @@ struct UsageLogTests {
         let yesterday = formatter.string(from: calendar.date(byAdding: .day, value: -1, to: now)!)
         try #"{"day":"\#(yesterday)","n":74422}"#.write(to: url, atomically: false, encoding: .utf8)
 
-        let days = try await log(app.definition).days(last: 2)
+        let days = await log(app.definition).days(last: 2)
 
         #expect(days.map(\.totalTokens) == [74422, 0])
         #expect(log(app.definition).knowsCost == false)
@@ -317,120 +317,6 @@ struct UsageLogTests {
 
         #expect(log.calendar.timeZone == mac.zone)
         #expect(log.today == shanghai.startOfDay(for: now))
-    }
-
-    // MARK: - A vendor's series (daily-usage design §9)
-
-    private static let httpJSON = #"""
-    { "records": { "http": { "with": "api",
-                             "url": "https://{{baseURL#host}}/api/monitor/usage/model-usage",
-                             "headers": { "Authorization": "Bearer {{token}}", "Accept-Language": "en-US,en" },
-                             "query": { "startTime": "{{since}}", "endTime": "{{until}}" },
-                             "zone": "{{setting.platform.zone}}", "hours": 8, "days": 32 },
-                    "script": "acme-usage.js" } }
-    """#
-
-    @Test func `should read a vendor's log with its call and its script, and keep it when written out`() throws {
-        let definition = try JSONDecoder().decode(UsageLog.Definition.self, from: Data(Self.httpJSON.utf8))
-
-        guard case .http(let call) = definition.records.source else {
-            Issue.record("The log is the vendor's series")
-            return
-        }
-        #expect(call == UsageLog.HTTPCall(with: "api", url: "https://{{baseURL#host}}/api/monitor/usage/model-usage",
-                                          headers: ["Authorization": "Bearer {{token}}", "Accept-Language": "en-US,en"],
-                                          query: ["startTime": "{{since}}", "endTime": "{{until}}"],
-                                          zone: "{{setting.platform.zone}}", hours: 8, days: 32))
-        #expect(definition.records.script == "acme-usage.js")
-        #expect(definition.records.shapes.isEmpty)
-        let written = try JSONDecoder().decode(UsageLog.Definition.self, from: JSONEncoder().encode(definition))
-        #expect(written == definition)
-    }
-
-    @Test func `should refuse a vendor's log that names no script`() {
-        let json = #"""
-        { "records": { "http": { "with": "api", "url": "https://api.acme.dev/u",
-                                 "zone": "Asia/Shanghai", "hours": 8, "days": 32 } } }
-        """#
-        #expect(throws: DecodingError.self) { try JSONDecoder().decode(UsageLog.Definition.self, from: Data(json.utf8)) }
-    }
-
-    @Test func `should refuse a vendor's log that names record fields beside its script`() {
-        let json = #"""
-        { "records": { "http": { "with": "api", "url": "https://api.acme.dev/u", "at": "$.at" },
-                       "script": "acme-usage.js" } }
-        """#
-        #expect(throws: DecodingError.self) { try JSONDecoder().decode(UsageLog.Definition.self, from: Data(json.utf8)) }
-    }
-
-    @Test func `should refuse a log of this Mac's own files that reads its answer with a script`() {
-        let json = #"""
-        { "records": { "files": "~/x/*.jsonl", "at": "$.at", "tokens": { "total": "$.n" }, "script": "acme-usage.js" } }
-        """#
-        #expect(throws: DecodingError.self) { try JSONDecoder().decode(UsageLog.Definition.self, from: Data(json.utf8)) }
-    }
-
-    /// A vendor's log is named by its call and its script — what changed
-    /// reads as another log, and the days kept under the old one stand.
-    @Test func `should name a vendor's log by its call, its clock and its script`() {
-        func vendorLog(script: String, zone: String?) -> UsageLog {
-            let call = UsageLog.HTTPCall(with: "api", url: "https://api.acme.dev/u", zone: zone)
-            return DataSources.makeUsageLog(UsageLog.Definition(records: .init(http: call, script: "acme.js")),
-                                            platform: .current(in: Zones.seoul),
-                                            scripts: { $0 == "acme.js" ? script : nil }, environment: { _ in nil })
-        }
-        let log = vendorLog(script: "function read(){}", zone: "Asia/Shanghai")
-
-        #expect(vendorLog(script: "function read(){}", zone: "Asia/Shanghai").fingerprint == log.fingerprint)
-        #expect(vendorLog(script: "function read(answer){}", zone: "Asia/Shanghai").fingerprint != log.fingerprint)
-        #expect(vendorLog(script: "function read(){}", zone: "UTC").fingerprint != log.fingerprint)
-    }
-
-    /// The whole read, end to end: the vault's key in the request, the script
-    /// reading the answer, the hour record summed on the day it happened.
-    private static let seriesScript = #"""
-    function read(answer) {
-        return [{ id: "d", day: answer.day, tokens: { total: answer.dayTokens } },
-                { id: "h", at: answer.hour, tokens: { total: answer.hourTokens } }];
-    }
-    """#
-
-    private final class Vault: SecretStore, @unchecked Sendable {
-        let secrets: [String: String]
-        init(_ secrets: [String: String]) { self.secrets = secrets }
-        func secret(_ name: String, provider: String) -> String? { secrets["\(provider).\(name)"] }
-    }
-
-    private func vendorLog(network: RecordingNetwork, vault: Vault = Vault(["acme.apiKey": "key-1"])) -> UsageLog {
-        let call = UsageLog.HTTPCall(with: "api", url: "https://api.acme.dev/u",
-                                     headers: ["Authorization": "Bearer {{token}}"], zone: "Asia/Shanghai")
-        return DataSources.makeUsageLog(
-            UsageLog.Definition(records: .init(http: call, script: "acme.js")),
-            platform: .current(in: Zones.seoul), providerId: "acme",
-            scripts: { $0 == "acme.js" ? Self.seriesScript : nil },
-            credential: .setting("apiKey"), secrets: vault, network: network,
-            environment: { _ in nil },
-            now: { Date(timeIntervalSince1970: 1_779_935_400) }) // 2026-05-28 11:30 Seoul
-    }
-
-    @Test func `should read a vendor's series with the key the login keeps, and sum its hours`() async throws {
-        let network = RecordingNetwork(body: Data(#"{"day":"2026-05-25","dayTokens":900,"hour":"2026-05-27 14:00","hourTokens":30}"#.utf8))
-        let log = vendorLog(network: network)
-
-        let days = try await log.days(last: 2) // 2026-05-27, 2026-05-28 in Seoul
-
-        #expect(network.urls.count == 1) // the open hours, whole days to the ledger
-        #expect(network.headers[0]["Authorization"] == "Bearer key-1")
-        #expect(days[0].totalTokens == 30)
-        #expect(log.vendorZone == TimeZone(identifier: "Asia/Shanghai"))
-        #expect(log.countsAnAccount)
-    }
-
-    @Test func `should throw what a vendor's read failed, and never an empty day`() async throws {
-        let log = vendorLog(network: RecordingNetwork(), vault: Vault([:])) // no key in the vault
-
-        let error = try await #require(throws: DataSourceError.self) { try await log.days(last: 1) }
-        #expect(error == DataSourceError(.lookup, .authenticationRequired))
     }
 }
 

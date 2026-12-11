@@ -91,7 +91,7 @@ struct DaysTests {
         let days = Days([day(15, lines: [opus]), day(0, lines: [])], knowsCost: true)
 
         #expect(days.hasCost)
-        #expect(days.units == [.cost, .tokens])
+        #expect(days.units == [.cost, .tokens, .cache])
         #expect(days.defaultUnit == .cost)
     }
 
@@ -99,7 +99,7 @@ struct DaysTests {
         let days = Days([day(0, lines: [opus], tokens: 900), day(0, lines: [])], knowsCost: true)
 
         #expect(!days.hasCost)
-        #expect(days.units == [.tokens])
+        #expect(days.units == [.tokens, .cache])
         #expect(days.defaultUnit == .tokens)
     }
 
@@ -107,18 +107,7 @@ struct DaysTests {
         let days = Days([day(0, lines: [opus], tokens: 900)], knowsCost: false)
 
         #expect(!days.hasCost)
-        #expect(days.units == [.tokens])
-    }
-
-    /// Cache, by the same rule as cost, is offered only when a day of the
-    /// range read or wrote the cache (daily-usage design §9).
-    @Test func `should offer cache only when a day of the range read or wrote the cache`() {
-        let reading = Days([day(15, lines: [opus], tokens: 900, cacheWrite: 10, cacheRead: 40)], knowsCost: true)
-        let untouched = Days([day(15, lines: [opus], tokens: 900)], knowsCost: true)
-
-        #expect(reading.units == [.cost, .tokens, .cache])
-        #expect(untouched.units == [.cost, .tokens])
-        #expect(Days([day(0, lines: [opus], tokens: 900, cacheRead: 5)], knowsCost: false).units == [.tokens, .cache])
+        #expect(days.units == [.tokens, .cache])
     }
 
     @Test func `should add up what the cache saved over the range`() {
@@ -146,17 +135,6 @@ struct DaysTests {
 
         #expect(days.workingTime == 4_200)
         #expect(days.sessions == 3)
-    }
-
-    /// A range summed from buckets knows no sessions, and a recap leaves the
-    /// figures out rather than show part of them read as the whole.
-    @Test func `should not know the range's sessions when a day of it does not`() {
-        let counted = DailyUsageStat(date: date, totalCost: 0, totalTokens: 1, workingTime: 60, sessionCount: 2)
-        let whole = DailyUsageStat(date: date.addingTimeInterval(86_400), totalCost: 0, totalTokens: 5,
-                                   workingTime: 0, sessionCount: nil)
-
-        #expect(Days([counted, whole], knowsCost: true).sessions == nil)
-        #expect(Days([whole], knowsCost: true).sessions == nil)
     }
 
     /// Several ranges read as one: a date's days add up, every date kept once,

@@ -17,7 +17,7 @@
     { "id": "platform", "label": "Platform", "scope": "account", "default": "zai",
       "kind": { "choice": [
         { "id": "zai", "label": "Z.ai (api.z.ai)", "host": "api.z.ai" },
-        { "id": "zhipu", "label": "Zhipu (open.bigmodel.cn)", "host": "open.bigmodel.cn", "zone": "Asia/Shanghai" },
+        { "id": "zhipu", "label": "Zhipu (open.bigmodel.cn)", "host": "open.bigmodel.cn" },
         { "id": "dev", "label": "Zhipu dev (dev.bigmodel.cn)", "host": "dev.bigmodel.cn" }
       ] } },
     { "id": "configPath", "label": "Claude settings file", "default": "~/.claude/settings.json", "kind": "path" },
@@ -56,19 +56,5 @@
       },
       "mapping": { "script": { "file": "zai-usage.js" } }
     }
-  ],
-  "usageHistory": {
-    "records": {
-      "http": {
-        "with": "api",
-        "url": "https://{{baseURL#host}}/api/monitor/usage/model-usage",
-        "headers": { "Authorization": "Bearer {{token}}", "Accept-Language": "en-US,en" },
-        "query": { "startTime": "{{since}}", "endTime": "{{until}}" },
-        "zone": "{{setting.platform.zone}}",
-        "hours": 8,
-        "days": 32
-      },
-      "script": "zai-usage-log.js"
-    }
-  }
+  ]
 }
