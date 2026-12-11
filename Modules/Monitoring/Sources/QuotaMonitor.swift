@@ -161,7 +161,7 @@ public final class QuotaMonitor {
     /// usage is read with it — the moment the page is on screen (CANONICAL §1).
     /// Who is fetched is decided here, so a page draws and calls.
     public func refresh(_ tab: ProductTab, kind: RefreshKind = .interactive) async {
-        await refresh(tab.unpaused, kind: kind) { await Self.read($0.usageHistory) }
+        await refresh(tab.unpaused, kind: kind) { await Self.read($0) }
     }
 
     /// *TODAY'S USAGE* for every unpaused login — what the *All* page and the
@@ -169,15 +169,18 @@ public final class QuotaMonitor {
     public func readToday() async {
         await withTaskGroup(of: Void.self) { group in
             for login in lineup {
-                group.addTask { await Self.read(login.usageHistory) }
+                group.addTask { await Self.read(login) }
             }
         }
     }
 
-    /// Today and the thirty days. The year is read only when a section that
-    /// shows it is on screen, which tells the history itself (`readYear`).
-    private static func read(_ history: UsageHistory?) async {
-        await history?.read()
+    /// A login's usage, both scopes: this Mac's today and thirty days, and
+    /// the account's as its vendor reports it. The year is read only when a
+    /// section that shows it is on screen, which tells the history itself
+    /// (`readYear`).
+    private static func read(_ login: Account) async {
+        await login.usageHistory?.read()
+        await login.accountUsage?.read()
     }
 
     /// The logins, refreshed together — one place, whether it is the whole
