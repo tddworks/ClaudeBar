@@ -17,8 +17,9 @@ public struct PeriodUsage: Sendable, Equatable {
         self.spend = spend
     }
 
-    /// Shorter than a day: it says when in the day it was spent.
-    var saysTheHour: Bool { period.duration < 86_400 }
+    /// An hour or less: it says when in the day it was spent. A day is a day
+    /// even when the clocks change and it lasts 23 hours.
+    var saysTheHour: Bool { period.duration <= 3600 }
 }
 
 extension Days {

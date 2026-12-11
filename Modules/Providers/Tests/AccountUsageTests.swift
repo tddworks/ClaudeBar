@@ -144,6 +144,20 @@ struct AccountUsageTests {
         #expect(asked.count == 2)
     }
 
+    @Test func `should show the vendor's days on the same dates on the person's calendar`() async throws {
+        let acme = try provider(network: network())
+        let reachable = acme.defaultAccount.accountUsage!
+        var losAngeles = Calendar(identifier: .gregorian)
+        losAngeles.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let usage = AccountUsage(ask: { reachable.series() }, personal: losAngeles)
+
+        await usage.read()
+
+        let vendorToday = vendor.dateComponents([.year, .month, .day], from: Date())
+        #expect(usage.lastThirtyDays?.stats.last?.date == losAngeles.date(from: vendorToday))
+        #expect(usage.report?.today.date == losAngeles.date(from: vendorToday))
+    }
+
     // MARK: - When it can't
 
     @Test func `should keep the last read and say it couldn't connect when the vendor can't be reached`() async throws {
@@ -164,6 +178,34 @@ struct AccountUsageTests {
         guard case .failed(let error, let lastRead) = usage.sync else { Issue.record("not failed"); return }
         #expect(error.step == .fetch)
         #expect(lastRead != nil)
+    }
+
+    @Test func `should not ask again within a minute after a read failed`() async throws {
+        let asked = Asked()
+        let acme = try provider(network: network(failing: true, asked: asked))
+        let usage = try #require(acme.defaultAccount.accountUsage)
+
+        await usage.read()
+        await usage.read()
+
+        #expect(asked.count == 1)
+    }
+
+    @Test func `should show nothing once the platform names no clock`() async throws {
+        let acme = try provider(network: network())
+        let reachable = acme.defaultAccount.accountUsage!
+        var supported = true
+        var now = Date()
+        let usage = AccountUsage(ask: { supported ? reachable.series() : nil }, now: { now })
+        await usage.read()
+
+        supported = false
+        now = now.addingTimeInterval(61)
+        await usage.read()
+
+        #expect(usage.lastThirtyDays == nil)
+        #expect(usage.report == nil)
+        #expect(usage.sync == .notRead)
     }
 
     @Test func `should say it couldn't read the key, and ask nothing, when the quota's key is nowhere`() async throws {

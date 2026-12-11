@@ -9,8 +9,8 @@ computer, the web chat or a phone — and answer it to your key. ClaudeBar shows
 that count under the login's quota cards, in its own section:
 
 **ACCOUNT USAGE · reported by Z.ai · days in CST** — a **Token Usage** card
-against yesterday, **Daily usage — last 30 days** and **Hourly usage — last 24
-hours**, by model.
+against yesterday, **Daily usage — last 30 days** by model, and **Hourly usage —
+last 24 hours**.
 
 | Provider | Reads |
 |---|---|

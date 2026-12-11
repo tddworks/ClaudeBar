@@ -52,10 +52,16 @@ struct SeriesOutput: Decodable {
                 throw UsageError.parseFailed("Mapping script '\(file)' returned a period starting '\(period.start)' that used less than nothing")
             }
             let input = tokens?.input ?? 0, output = tokens?.output ?? 0
+            let (sum, overflowed) = input.addingReportingOverflow(output)
+            guard !overflowed else {
+                throw UsageError.parseFailed("Mapping script '\(file)' returned a period starting '\(period.start)' too large to add up")
+            }
             let spend = Spend(inputTokens: input, outputTokens: output,
                               cacheCreationTokens: tokens?.cacheWrite ?? 0, cacheReadTokens: tokens?.cacheRead ?? 0,
-                              totalTokens: tokens?.total ?? input + output, cost: period.cost ?? 0)
-            guard spend.totalTokens > 0 || spend.cost > 0 else { return nil }
+                              totalTokens: tokens?.total ?? sum, cost: period.cost ?? 0)
+            guard spend.totalTokens > 0 || spend.cacheCreationTokens > 0 || spend.cacheReadTokens > 0 || spend.cost > 0 else {
+                return nil
+            }
             return PeriodUsage(period: DateInterval(start: start, end: end), model: period.model, spend: spend)
         }
     }

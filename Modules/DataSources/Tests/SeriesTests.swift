@@ -79,6 +79,24 @@ struct SeriesTests {
         #expect(periods.isEmpty)
     }
 
+    private let asGiven = "function read(response) { return { periods: response.json.rows }; }"
+
+    @Test func `should keep a period that read only the cache`() async throws {
+        let network = SeriesNetwork(body: #"{"rows":[{"start":"2026-12-10 17:00","model":"m","tokens":{"cacheRead":100}}]}"#)
+
+        let periods = try await source(script: asGiven, network: network).series(from: start, to: end, zone: vendorZone)
+
+        #expect(periods.first?.spend.cacheReadTokens == 100)
+    }
+
+    @Test func `should say it couldn't find the numbers when a period's counts are too large to add`() async {
+        let network = SeriesNetwork(body: #"{"rows":[{"start":"2026-12-10 17:00","tokens":{"input":9223372036854775807,"output":1}}]}"#)
+
+        await #expect {
+            try await source(script: asGiven, network: network).series(from: start, to: end, zone: vendorZone)
+        } throws: { ($0 as? DataSourceError)?.step == .mapping }
+    }
+
     @Test func `should say it couldn't read the key when none is set`() async {
         let network = SeriesNetwork(body: #"{"rows":[]}"#)
 

@@ -69,15 +69,18 @@ every fetch kind. Its mapping answers one question today, *how much is left?*.
 The account's usage is the same pipeline answering a second one:
 
 - **A mapping may answer a series.** A script returns period usage instead of
-  quotas; the rest of the data source is unchanged. Any fetch kind can carry a
-  series: an API, a CLI that prints usage, a local app's RPC.
+  quotas; the rest of the data source is unchanged.
 - **`{{range.start}}` and `{{range.end}}`** are filled with the range asked,
-  `yyyy-MM-dd HH:mm:ss` on the series' `zone`, as `{{token}}` is filled with
-  the key.
+  `yyyy-MM-dd HH:mm:ss` on the series' `zone`, wherever a fetch fills the
+  key's values — `{{token}}` — today an HTTP request's URL, headers and body.
+  A fetch that takes no key values (a JSON-RPC call's `params`, a command's
+  arguments) can't carry a range yet: it gets one with the first series that
+  needs it.
 - **`credential: { "same": "<kind>" }`** reads with the lookup of the
   provider's data source of that kind, as this login resolves it: an added
-  login asks about its own account with its own key, and the key goes to no
-  host it didn't already go to. `keyDestinations` lists the series' host.
+  login asks about its own account with its own key. The series' host is
+  among the key's destinations (`keyDestinations`), so an import names it
+  before it asks for a key — Z.ai's is the quota's own host.
 - **No `fallback`.** A data source of the quota may fall back to another; an
   account's series may not, so its number is never quietly replaced by one of
   another scope. A definition that declares one is refused.
@@ -118,7 +121,9 @@ A script returns what the vendor counted, one period usage per period and model 
 - `Days(periods:calendar:)` puts a period on the day of the **vendor's**
   calendar it starts in, by model. Periods shorter than a day give the day's
   hours; a day made of day-long periods says its hours were not kept. Days are
-  the vendor's, and the page says so: *days in CST*.
+  the vendor's, and the page says so: *days in CST*. On the page each day is
+  drawn on the date it names, on the person's calendar, so a chart in the
+  person's zone never moves it to the day before.
 - What a period doesn't say is not on the page: no cost, cache or projects
   unless a period states them; no sessions or working time — a vendor counts
   totals, not requests. `Days.units` offers what the days hold.
@@ -131,8 +136,11 @@ A script returns what the vendor counted, one period usage per period and model 
 2. **The last 2 days** — one ask; the vendor answers hours: today
    against yesterday, and the last twenty-four hours.
 
-At most once a minute: a page opened again within it draws what was read. The
-vendor keeps the history, so nothing is kept here — no ledger, no windows.
+At most once a minute, whether the vendor answered or not: a page opened again
+within it draws what was read, and two pages opening at once share one read.
+The vendor keeps the history, so nothing is kept here — no ledger, no windows.
+A platform that names no clock has nothing to read, and nothing another
+platform answered stays on screen.
 
 **A read that fails** keeps nothing from it. `sync` becomes
 `.failed(error)`, and the section says *Couldn't connect* (the step's words)

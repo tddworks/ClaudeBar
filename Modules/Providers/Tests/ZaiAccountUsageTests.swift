@@ -13,13 +13,24 @@ import Testing
 /// key, on Shanghai's clock ([Z.ai design](../../../docs/providers/zai/design.md)).
 @MainActor @Suite
 struct ZaiAccountUsageTests {
-    /// The monitor's answer, columns: two days, two models.
-    nonisolated static let daily = #"""
-    {"code":200,"success":true,"data":{"x_time":["2026-12-09","2026-12-10"],
-     "modelDataList":[{"modelName":"GLM-5.4","tokensUsage":[0,4000000]},
-                      {"modelName":"GLM-5.3-Flash","tokensUsage":[8000000,2000000]}],
-     "granularity":"daily"}}
-    """#
+    /// The monitor's answer, columns: yesterday and today on Shanghai's
+    /// clock, two models — as both asks are answered.
+    nonisolated static var daily: String {
+        var shanghai = Calendar(identifier: .gregorian)
+        shanghai.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = shanghai.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = formatter.string(from: Date())
+        let yesterday = formatter.string(from: shanghai.date(byAdding: .day, value: -1, to: Date())!)
+        return #"""
+        {"code":200,"success":true,"data":{"x_time":["\#(yesterday)","\#(today)"],
+         "modelDataList":[{"modelName":"GLM-5.4","tokensUsage":[0,4000000]},
+                          {"modelName":"GLM-5.3-Flash","tokensUsage":[8000000,2000000]}],
+         "granularity":"daily"}}
+        """#
+    }
 
     final class Asked: @unchecked Sendable {
         private let lock = NSLock()
@@ -28,7 +39,8 @@ struct ZaiAccountUsageTests {
         var usage: [URLRequest] { lock.withLock { made.filter { $0.url?.path == "/api/monitor/usage/model-usage" } } }
     }
 
-    private func make(platform: String, body: String = Self.daily, asked: Asked) throws -> Provider {
+    private func make(platform: String, body: String? = nil, asked: Asked) throws -> Provider {
+        let body = body ?? Self.daily
         let network = MockNetworkClient()
         given(network).request(.any).willProduce { @Sendable request in
             asked.record(request)
@@ -65,13 +77,41 @@ struct ZaiAccountUsageTests {
         let asked = Asked()
         let zai = try make(platform: "zhipu", asked: asked)
         let usage = try #require(zai.defaultAccount.accountUsage)
+
         await usage.read()
 
-        // The canned answer is two fixed days; whichever of them falls in the
-        // last thirty, each model's line is its own column.
-        let lines = usage.lastThirtyDays?.stats.flatMap(\.lines) ?? []
-        #expect(Set(lines.map(\.model)).isSubset(of: ["GLM-5.4", "GLM-5.3-Flash"]))
-        #expect(lines.allSatisfy { $0.spend.totalTokens > 0 })
+        let month = try #require(usage.lastThirtyDays)
+        let byModel = Dictionary(month.stats.flatMap(\.lines).map { ($0.model, $0.spend.totalTokens) }, uniquingKeysWith: +)
+        #expect(byModel == ["GLM-5.4": 4_000_000, "GLM-5.3-Flash": 10_000_000])
+        #expect(month.stats.suffix(2).map(\.totalTokens) == [8_000_000, 6_000_000])
+    }
+
+    @Test(arguments: [
+        #"{"success":true,"data":{"x_time":["2026-12-10"],"tokensUsage":[5]}}"#,
+        #"{"success":true,"data":{"x_time":["2026-12-10","2026-12-11"],"modelDataList":[{"modelName":"GLM-5.4","tokensUsage":[5]}]}}"#,
+        #"{"success":true,"data":{"x_time":["2026-12-10"],"modelDataList":[{"modelName":"GLM-5.4"}]}}"#,
+    ])
+    func `should say it couldn't find the numbers when the monitor's columns don't line up`(body: String) async throws {
+        let asked = Asked()
+        let zai = try make(platform: "zhipu", body: body, asked: asked)
+        let usage = try #require(zai.defaultAccount.accountUsage)
+
+        await usage.read()
+
+        guard case .failed(let error, _) = usage.sync else { Issue.record("not failed"); return }
+        #expect(error.step == .mapping)
+    }
+
+    @Test func `should read an account that used nothing as empty days`() async throws {
+        let asked = Asked()
+        let zai = try make(platform: "zhipu", body: #"{"success":true,"data":{"x_time":["2026-12-10"],"modelDataList":[]}}"#, asked: asked)
+        let usage = try #require(zai.defaultAccount.accountUsage)
+
+        await usage.read()
+
+        #expect(usage.lastThirtyDays == nil)
+        #expect(usage.sync != .notRead)
+        if case .failed = usage.sync { Issue.record("an empty account is not a failure") }
     }
 
     @Test func `should say it couldn't find the numbers when the monitor refuses the range`() async throws {

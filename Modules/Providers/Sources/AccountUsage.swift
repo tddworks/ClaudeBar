@@ -44,20 +44,29 @@ public final class AccountUsage {
 
     private let ask: @MainActor () -> Series?
     private let now: () -> Date
+    /// The person's calendar: a vendor's day is drawn on the date it names.
+    private let personal: Calendar
+    /// When the vendor was last asked, whatever it answered — at most once a minute.
+    private var lastAsked: Date?
     /// The read under way: a page that opens while it runs waits for it
     /// rather than asking the vendor again.
     private var reading: Task<Void, Never>?
 
-    init(ask: @escaping @MainActor () -> Series?, now: @escaping () -> Date = Date.init) {
+    init(ask: @escaping @MainActor () -> Series?, now: @escaping () -> Date = Date.init,
+         personal: Calendar = .current) {
         self.ask = ask
         self.now = now
+        self.personal = personal
     }
 
     func series() -> Series? { ask() }
 
     /// Two asks — the last thirty days and the last two — at most once a
-    /// minute. A read that fails publishes nothing: what was last read stays,
-    /// and `sync` names the step. It is never filled with this Mac's numbers.
+    /// minute, whether the last one was answered or not. A read that fails
+    /// publishes nothing: what was last read stays, and `sync` names the
+    /// step. It is never filled with this Mac's numbers. A platform that
+    /// names no clock has nothing to read, and nothing of another platform's
+    /// stays on screen.
     public func read() async {
         if let reading { return await reading.value }
         let task = Task { await readFromTheVendor() }
@@ -68,8 +77,12 @@ public final class AccountUsage {
 
     private func readFromTheVendor() async {
         let now = now()
-        if case .read(let at) = sync, now.timeIntervalSince(at) < Self.fresh { return }
-        guard let series = ask() else { return }
+        if let lastAsked, now.timeIntervalSince(lastAsked) < Self.fresh { return }
+        guard let series = ask() else {
+            forget()
+            return
+        }
+        lastAsked = now
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = series.zone
         let month = DateRange.last(30, endingOn: now, calendar: calendar)
@@ -79,9 +92,10 @@ public final class AccountUsage {
             let hourly = try await series.source.series(from: twoDays.first, to: now, zone: series.zone)
             let days = Quotas.Days(periods: hourly, in: twoDays, calendar: calendar)
             let thirty = Quotas.Days(periods: daily, in: month, calendar: calendar)
-            let report = DailyUsageReport(today: days.stats[1], previous: days.stats[0])
+            let shown = onPersonsDates(days, from: calendar)
+            let report = DailyUsageReport(today: shown.stats[1], previous: shown.stats[0])
             self.report = report.today.isEmpty && report.previous.isEmpty ? nil : report
-            lastThirtyDays = thirty.isEmpty ? nil : thirty
+            lastThirtyDays = thirty.isEmpty ? nil : onPersonsDates(thirty, from: calendar)
             lastTwentyFourHours = RecentHours(of: days, endingAt: now, calendar: calendar)
             self.calendar = calendar
             sync = .read(at: now)
@@ -89,6 +103,24 @@ public final class AccountUsage {
             let failure = (error as? DataSourceError) ?? DataSourceError(.fetch, .executionFailed(error.localizedDescription))
             sync = .failed(failure, lastRead: lastRead)
         }
+    }
+
+    /// The vendor's days on the dates they name, on the person's calendar —
+    /// so a chart drawn in the person's zone puts each on its own date.
+    private func onPersonsDates(_ days: Quotas.Days, from vendor: Calendar) -> Quotas.Days {
+        Quotas.Days(days.stats.map { day in
+            personal.date(from: vendor.dateComponents([.year, .month, .day], from: day.date)).map { day.with(date: $0) } ?? day
+        }, knowsCost: days.knowsCost)
+    }
+
+    /// Nothing to read: what an earlier platform answered is not this one's.
+    private func forget() {
+        report = nil
+        lastThirtyDays = nil
+        lastTwentyFourHours = nil
+        calendar = nil
+        lastAsked = nil
+        sync = .notRead
     }
 
     private var lastRead: Date? {

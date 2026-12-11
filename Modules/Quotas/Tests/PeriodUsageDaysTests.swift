@@ -59,6 +59,18 @@ struct PeriodUsageDaysTests {
         #expect(days.stats[1].hours == .notKept)
     }
 
+    @Test func `should not take a short day for an hour when the clocks change`() {
+        var losAngeles = Calendar(identifier: .gregorian)
+        losAngeles.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let start = losAngeles.date(from: DateComponents(year: 2026, month: 3, day: 8))!
+        let end = losAngeles.date(from: DateComponents(year: 2026, month: 3, day: 9))!
+        let shortDay = PeriodUsage(period: DateInterval(start: start, end: end), model: "m", spend: Spend(totalTokens: 5))
+
+        let days = Days(periods: [shortDay], in: DateRange(first: start, last: start, calendar: losAngeles), calendar: losAngeles)
+
+        #expect(days.stats[0].hours == .notKept)
+    }
+
     @Test func `should leave out a period outside the range`() {
         let days = Days(periods: [aDay(8, "GLM-5.4", 300), aDay(11, "GLM-5.4", 300)], in: range, calendar: vendor)
 
