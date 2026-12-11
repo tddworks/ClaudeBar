@@ -129,6 +129,12 @@ public struct DataSourceDefinition: Sendable, Equatable, Codable {
         var identity: Identity?
     }
 
+    /// The same data source, reading with `credential` — another data
+    /// source's key, as an account's series reads with its quota's.
+    public func readingWith(_ credential: CredentialLookup?) -> DataSourceDefinition {
+        changing { $0.credential = credential }
+    }
+
     /// The same data source with those parts changed; everything else kept.
     func changing(_ change: (inout Parts) -> Void) -> DataSourceDefinition {
         var parts = Parts(credential: credential, fetch: fetch, context: context, recover: recover,

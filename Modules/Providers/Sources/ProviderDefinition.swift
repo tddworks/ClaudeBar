@@ -100,6 +100,9 @@ public struct ProviderDefinition: Sendable, Equatable, Codable {
     /// *TODAY'S USAGE* — how to extract a login's usage history from its
     /// tool's own logs; `nil` when the provider offers none.
     public let usageHistory: UsageLog.Definition?
+    /// *ACCOUNT USAGE* — how to ask the vendor what the whole account used,
+    /// day by day; `nil` when the provider offers none (account-usage design).
+    public let accountUsage: AccountUsage.Definition?
     /// What it takes to see this provider's limits, said where an error
     /// would otherwise be — `nil` when the error says enough.
     public let setup: Setup?
@@ -260,6 +263,7 @@ public struct ProviderDefinition: Sendable, Equatable, Codable {
         accounts: Accounts? = nil,
         settings: [Setting] = [],
         usageHistory: UsageLog.Definition? = nil,
+        accountUsage: AccountUsage.Definition? = nil,
         setup: Setup? = nil,
         order: Int? = nil,
         guestPassPlans: [String]? = nil
@@ -268,6 +272,7 @@ public struct ProviderDefinition: Sendable, Equatable, Codable {
         self.guestPassPlans = guestPassPlans
         self.together = together
         self.usageHistory = usageHistory
+        self.accountUsage = accountUsage
         self.setup = setup
         self.profile = profile
         self.cli = cli
@@ -310,6 +315,7 @@ public struct ProviderDefinition: Sendable, Equatable, Codable {
             accounts: accounts,
             settings: settings,
             usageHistory: try container.decodeIfPresent(UsageLog.Definition.self, forKey: .usageHistory),
+            accountUsage: try container.decodeIfPresent(AccountUsage.Definition.self, forKey: .accountUsage),
             setup: try container.decodeIfPresent(Setup.self, forKey: .setup),
             order: try container.decodeIfPresent(Int.self, forKey: .order),
             guestPassPlans: try container.decodeIfPresent(GuestPassesDeclaration.self, forKey: .guestPasses)?.plans
@@ -332,12 +338,13 @@ public struct ProviderDefinition: Sendable, Equatable, Codable {
         try container.encodeIfPresent(accounts, forKey: .accounts)
         if !settings.isEmpty { try container.encode(settings, forKey: .settings) }
         try container.encodeIfPresent(usageHistory, forKey: .usageHistory)
+        try container.encodeIfPresent(accountUsage, forKey: .accountUsage)
         try container.encodeIfPresent(setup, forKey: .setup)
         if let guestPassPlans { try container.encode(GuestPassesDeclaration(plans: guestPassPlans), forKey: .guestPasses) }
     }
 
     enum CodingKeys: String, CodingKey {
-        case profile, cli, enabledByDefault, order, guestPasses, dataSources, defaultDataSource, together, accounts, settings, usageHistory, setup
+        case profile, cli, enabledByDefault, order, guestPasses, dataSources, defaultDataSource, together, accounts, settings, usageHistory, accountUsage, setup
     }
 
     /// `"guestPasses": { "plans": [...] }` — no plans named, none can send passes.
@@ -505,6 +512,7 @@ public struct ProviderDefinition: Sendable, Equatable, Codable {
             accounts: accounts,
             settings: settings,
             usageHistory: usageHistory,
+            accountUsage: accountUsage,
             setup: setup
         )
     }

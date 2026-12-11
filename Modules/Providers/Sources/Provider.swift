@@ -84,6 +84,7 @@ public final class Provider {
         // holds it weakly (TARGET §2.1).
         accounts.start(plainHistory: usageHistory, guestPasses: guestPasses,
                        onChange: { [weak self] change in self?.follow(change) }, saved: saved)
+        for login in accounts.logins { offerAccountUsage(to: login) }
         if let loginsInUse, let cli = definition.cli, definition.accounts?.signIn != nil, definition.accounts?.folder != nil,
            let set = definition.accounts?.cli?.environment.set, !set.isEmpty {
             inUse = InUse(accounts: accounts, productId: definition.id, productName: definition.profile.name,
@@ -140,15 +141,42 @@ public final class Provider {
 
     private func follow(_ change: Accounts.Change) {
         switch change {
-        case .added(_, let byKey):
+        case .added(let account, let byKey):
+            offerAccountUsage(to: account)
             // Supplying a login's key opts its product in (an opt-in provider).
             if byKey { isEnabled = true }
         case .removed(let account):
+            account.accountUsage = nil
             inUse?.forget(account)
             bound[account.id] = nil
             refreshTasks[account.id]?.cancel()
             refreshTasks[account.id] = nil
         }
+    }
+
+    // MARK: - Account usage
+
+    /// The login's account usage, when the definition offers one. What it
+    /// asks is made at each read, so a changed platform or key is followed.
+    private func offerAccountUsage(to account: Account) {
+        guard definition.accountUsage != nil else { return }
+        account.accountUsage = AccountUsage(ask: { [weak self, weak account] in
+            guard let self, let account else { return nil }
+            return self.accountSeries(for: account)
+        })
+    }
+
+    /// The account series as this login's values and settings fill it now:
+    /// read with the key of its `same` data source, as this login finds it.
+    /// `nil` when the platform names no clock.
+    private func accountSeries(for account: Account) -> AccountUsage.Series? {
+        guard let declared = definition.accountUsage else { return nil }
+        let own = account.isDefault ? [:] : account.values
+        guard let filled = try? declared.filled(own, scope: "account")
+                .filled(configuration.settingFills(ownValues: own), scope: "setting"),
+              let zone = TimeZone(identifier: filled.zone) else { return nil }
+        let key = filled.sameKeyAs.flatMap { kind in dataSources(for: account).first { $0.kind == kind }?.definition.credential }
+        return AccountUsage.Series(source: makeDataSource(filled.dataSource.readingWith(key), account.id), zone: zone)
     }
 
     // MARK: - Data sources

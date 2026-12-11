@@ -21,8 +21,16 @@ extension ProviderDefinition {
     /// credential may call, with each setting's every option spelled out, so
     /// a region a person might pick later is listed too.
     public var keyDestinations: [String] {
-        let urls = dataSources.filter { $0.credential != nil }.flatMap(\.fetch.connection.urls)
+        let urls = dataSources.filter { $0.credential != nil }.flatMap(\.fetch.connection.urls) + accountUsageURLs
         return Array(Set(urls.flatMap(expandingSettings).map { URL(string: $0)?.host ?? $0 })).sorted()
+    }
+
+    /// The account series' urls, when its key is one of the provider's own:
+    /// that key goes there too (account-usage design §3).
+    private var accountUsageURLs: [String] {
+        guard let accountUsage, let kind = accountUsage.sameKeyAs,
+              dataSources.contains(where: { $0.kind == kind && $0.credential != nil }) else { return [] }
+        return accountUsage.dataSource.fetch.connection.urls
     }
 
     /// Every command it runs, as typed.
@@ -90,6 +98,7 @@ extension ProviderDefinition {
             accounts: accounts,
             settings: settings,
             usageHistory: usageHistory,
+            accountUsage: accountUsage,
             setup: setup
         )
     }

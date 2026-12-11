@@ -192,6 +192,7 @@ public final class Configuration {
         return ProviderDefinition(profile: running.profile, cli: running.cli, enabledByDefault: running.enabledByDefault,
                                   dataSources: sources, defaultDataSource: running.defaultDataSource, together: running.together,
                                   accounts: running.accounts, settings: running.settings, usageHistory: running.usageHistory,
+                                  accountUsage: running.accountUsage,
                                   setup: running.setup)
     }
 
