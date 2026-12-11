@@ -80,4 +80,21 @@ struct SpendTests {
         #expect(Spend(outputTokens: 20).cacheHitRateIfAsked == nil)
         #expect(Spend(outputTokens: 20).cacheHitRate == 0)
     }
+
+    @Test
+    func `should lay a day that read nothing on the kinds of a range that counts only totals`() {
+        let rangeKinds = Spend(totalTokens: 900).parts(in: .tokens).map(\.kind)
+
+        #expect(Spend.none.parts(in: .tokens, on: rangeKinds) == [Spend.Part(kind: .tokens, value: 0)])
+        #expect(Spend(totalTokens: 300).parts(in: .tokens, on: rangeKinds) == [Spend.Part(kind: .tokens, value: 300)])
+    }
+
+    @Test
+    func `should give a kind a day doesn't hold as zero when laid on its range's kinds`() {
+        let day = Spend(inputTokens: 100, totalTokens: 100)
+
+        #expect(day.parts(in: .tokens, on: [.input, .output, .tokens]) == [
+            Spend.Part(kind: .input, value: 100), Spend.Part(kind: .output, value: 0), Spend.Part(kind: .tokens, value: 0),
+        ])
+    }
 }
