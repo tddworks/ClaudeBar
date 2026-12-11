@@ -42,7 +42,16 @@ struct AccountsCardText {
         return (variables + [call.cli] + call.args.map(Self.shellQuoted)).joined(separator: " ")
     }
 
+    /// Whether the person can remove this login — every added one, and the
+    /// default of a provider with no CLI, whose "default" is its saved key.
+    func canRemove(_ account: Account) -> Bool {
+        provider.accounts.canRemove(account)
+    }
+
     func removeMessage(for account: Account) -> String {
+        if account.isDefault {
+            return "Forgets the key ClaudeBar saved for \(account.displayName). A key in your environment or in another app's settings stays where it is."
+        }
         if account.madeBy == .form, signedInFolder(of: account) == nil {
             return "Removes \(account.displayName) from ClaudeBar and deletes its saved keys."
         }

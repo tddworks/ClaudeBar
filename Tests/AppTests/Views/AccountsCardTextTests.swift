@@ -28,9 +28,11 @@ struct AccountsCardTextTests {
 
     @Test
     func `should offer Codex's ways to add an account, easiest first`() throws {
-        let text = AccountsCardText(provider: try codex())
+        let provider = try codex()
+        let text = AccountsCardText(provider: provider)
 
         #expect(text.ways.map(\.label) == ["Sign in with browser", "Choose Signed-in Folder"])
+        #expect(text.canRemove(provider.defaultAccount) == false)
     }
 
     @Test
@@ -54,6 +56,9 @@ struct AccountsCardTextTests {
                                           accounts: [ProviderAccountConfig(accountId: "work", label: "Work", probeConfig: [:], madeBy: .form)])
         let text = AccountsCardText(provider: provider)
         #expect(text.defaultLoginDescription == "Default account")
+        #expect(text.canRemove(provider.defaultAccount))
+        #expect(text.canRemove(provider.accounts[1]))
+        #expect(text.removeMessage(for: provider.defaultAccount) == "Forgets the key ClaudeBar saved for DeepSeek. A key in your environment or in another app's settings stays where it is.")
         #expect(text.reauthHelp(for: provider.defaultAccount) == "Update the default account's key in Settings, then refresh.")
         #expect(text.reauthHelp(for: provider.accounts[1]) == "Remove this account and add it again with a valid key.")
         #expect(text.removeMessage(for: provider.accounts[1]) == "Removes Work from ClaudeBar and deletes its saved keys.")

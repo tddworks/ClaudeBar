@@ -42,7 +42,7 @@ The data source choice (for example RPC or API) applies to every account of a pr
 - An account you added with **Sign in with browser** has its folder deleted too, since ClaudeBar made that folder and nothing else uses it.
 - An account added with a key has its key deleted from your Keychain.
 - A folder you chose stays exactly where it is.
-- Your usual login can't be removed.
+- Your usual Claude or Codex login can't be removed — it belongs to the CLI. A provider with no CLI (Z.ai, DeepSeek, OpenRouter, Cursor …) has no such login: its default account is the key you saved, so **Remove** forgets that key and leaves the account empty, ready for another. A key in your environment or another app's settings stays where it is.
 
 When a session expires, the account shows **Re-auth**:
 

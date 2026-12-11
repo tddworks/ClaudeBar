@@ -184,7 +184,7 @@ private struct AccountRow: View {
                 Button(account.isPaused ? "Resume" : "Pause") {
                     if account.isPaused { monitor.resume(account) } else { monitor.pause(account) }
                 }
-                if !account.isDefault {
+                if text.canRemove(account) {
                     Divider()
                     Button("Remove…", role: .destructive, action: onRemove)
                 }

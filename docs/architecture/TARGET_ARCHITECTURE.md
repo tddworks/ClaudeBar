@@ -109,7 +109,7 @@ Providers  ◆                    THE PROVIDERS YOU KEEP — the Providers pane:
 | a role never depends on the lifecycle, nor on a role above it: `Provider → Accounts → Configuration` | each role |
 | a login's data sources are made in one place, from `configuration.definitionAsRun(for:)` at its current revision | `Provider` |
 | a setting is saved where its definition says (vault for a secret); a CLI location must be a program; any change grows `revision` | `Configuration` |
-| the default login is first and can't be removed; an added login's folder or values are checked before it is kept | `Accounts` |
+| a default login a CLI owns is never removed; a provider with no CLI can remove its default login, which forgets the key ClaudeBar saved; an added login's folder or values are checked before it is kept | `Accounts` |
 | adding or removing a login is the product's, never the collection's or the Monitor's | `Provider` |
 
 - **The product's switch is its own setting**; each login's *Pause* is the

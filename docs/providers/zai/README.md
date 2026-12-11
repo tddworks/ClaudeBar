@@ -32,7 +32,7 @@ In this order:
 2. **Claude settings file** (`~/.claude/settings.json` unless you choose another): `env.ANTHROPIC_AUTH_TOKEN` with `env.ANTHROPIC_BASE_URL`, else the first `providers` entry's `api_key` with its `base_url`. The key is used only when that URL's host is `api.z.ai`, `open.bigmodel.cn` or `dev.bigmodel.cn`, so a key meant for Anthropic or another gateway is never sent to Z.ai.
 3. **Environment variable**: `ZAI_API_KEY`, or the name you set, sent to the chosen Platform. A name you set is also read from your login shell when the app's own environment lacks it ([#170](https://github.com/tddworks/ClaudeBar/issues/170)).
 
-**Accounts → Add Account** adds another Z.ai login with its own key and platform. An added account never reads the settings file or the environment.
+**Accounts → Add Account** adds another Z.ai login with its own key and platform. An added account never reads the settings file or the environment. The key you saved in Settings is the *Default account*: its **⋯ → Remove…** forgets that key (a key in the settings file or the environment stays where it is).
 
 ## Account usage
 

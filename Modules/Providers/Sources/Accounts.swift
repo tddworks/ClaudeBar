@@ -199,21 +199,35 @@ public final class Accounts {
         try await runner.signInAgain(call, in: folder.url)
     }
 
+    /// Whether the person can let this login go. Every added login; the
+    /// default login only when its product has no CLI to own it — then the
+    /// key is ClaudeBar's, and forgetting it leaves the login unconfigured.
+    public func canRemove(_ account: Account) -> Bool {
+        guard logins.contains(where: { $0 === account }) else { return false }
+        return !account.isDefault || definition.cli == nil
+    }
+
     /// *Remove* — forgets the login here and its saved settings, and deletes
     /// the folder only when ClaudeBar made it by signing in. A folder the
-    /// person chose is theirs and stays. The default login can't be removed.
+    /// person chose is theirs and stays. A default login a CLI owns can't be
+    /// removed; a key-only provider's default is its saved key, so removing
+    /// it forgets the key and leaves the login as the provider's empty slot.
     public func remove(_ account: Account) {
-        guard !account.isDefault, logins.contains(where: { $0 === account }) else { return }
-        if let folder = account.folder, folder.goesWithAccount {
-            folders.delete(folder.url)
+        guard canRemove(account) else { return }
+        if account.isDefault {
+            forgetDefaultLogin(account)
+        } else {
+            if let folder = account.folder, folder.goesWithAccount {
+                folders.delete(folder.url)
+            }
+            // Whatever of the form went to the vault goes with the login.
+            for setting in definition.accountSettings {
+                configuration.vault?.delete(setting.id, provider: account.id)
+            }
+            logins.removeAll { $0 === account }
+            settings.removeAccount(accountId: account.accountId, forProvider: id)
         }
-        // Whatever of the form went to the vault goes with the login.
-        for setting in definition.accountSettings {
-            configuration.vault?.delete(setting.id, provider: account.id)
-        }
-        logins.removeAll { $0 === account }
         account.usageHistory = nil
-        settings.removeAccount(accountId: account.accountId, forProvider: id)
         onChange(.removed(account))
     }
 
@@ -269,6 +283,29 @@ public final class Accounts {
                               madeBy: config.madeBy, usageHistory: history)
         logins.append(account)
         return account
+    }
+
+    /// A key-only provider's default login is the key ClaudeBar keeps, not a
+    /// login a CLI owns. Forgetting it clears every account setting and the
+    /// name the person gave it, so the login is as new; the slot stays, since
+    /// its product always has one login.
+    private func forgetDefaultLogin(_ account: Account) {
+        for setting in definition.accountSettings {
+            do {
+                try configuration.set(setting.id, to: nil)
+            } catch {
+                AppLog.providers.error("\(id): can't forget \(setting.id): \(error.localizedDescription)")
+            }
+        }
+        settings.setDefaultAccountLabel(nil, forProvider: id)
+        account.label = ""
+        account.snapshot = nil
+        account.lastError = nil
+        account.lastFailedStep = nil
+        account.answeredBy = nil
+        account.isSyncing = false
+        account.isPaused = false
+        AppLog.providers.info("\(id): forgot the default login's key")
     }
 
     /// Two logins never share a path setting — the default login's included.
