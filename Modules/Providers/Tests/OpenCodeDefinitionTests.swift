@@ -35,7 +35,7 @@ struct OpenCodeDefinitionTests {
     /// `home` (one with no database when nil).
     private func make(body: String = usage, status: Int = 200, key: String? = "personal",
                       home: URL? = nil, clock: Date = now, available: Bool = true,
-                      vault: MemoryVault = MemoryVault()) throws -> Provider {
+                      vault: MemoryVault = MemoryVault(), accepting keys: [String] = ["personal", "work", "file-key"], workspace: String? = nil) throws -> Provider {
         let home = try home ?? self.home(nil)
         let env = ["XDG_DATA_HOME": home.appendingPathComponent("data").path]
         let def = try ProviderFactory.builtIn("opencode-go")
@@ -43,7 +43,8 @@ struct OpenCodeDefinitionTests {
         given(net).request(.any).willProduce { @Sendable request in
             #expect(request.url?.absoluteString == "https://opencode.ai/zen/go/v1/usage")
             #expect(request.timeoutInterval == 15)
-            #expect(["Bearer personal", "Bearer work", "Bearer file-key"].contains(request.value(forHTTPHeaderField:"Authorization") ?? ""))
+            #expect(keys.map { "Bearer \($0)" }.contains(request.value(forHTTPHeaderField:"Authorization") ?? ""))
+            #expect(request.value(forHTTPHeaderField:"x-opencode-org-id") == workspace)
             return (Data(body.utf8), HTTPURLResponse(url:request.url!,statusCode:status,httpVersion:nil,headerFields:nil)!)
         }
         let cli = MockCLIExecutor()
@@ -264,5 +265,69 @@ struct OpenCodeDefinitionTests {
         try Data(auth.utf8).write(to:data.appendingPathComponent("auth.json"))
         let p = try make(key:nil, home:home)
         #expect(try await p.refreshPlain().quotas.map(\.percentRemaining) == [99,83,0])
+    }
+
+    // MARK: - Where opencode keeps the key
+
+    /// A home as opencode leaves it: a store with `logins` (`nil` for one
+    /// opencode 1 wrote) and, when given, an `auth.json`.
+    private func home(logins: [OpenCodeStore.Login]?, auth: String? = nil) throws -> URL {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let data = home.appendingPathComponent("data/opencode")
+        try OpenCodeStore.make(at: data.appendingPathComponent("opencode.db"),
+                               places: logins == nil ? [.message] : [.sessionMessage], [], logins: logins)
+        if let auth { try Data(auth.utf8).write(to: data.appendingPathComponent("auth.json")) }
+        return home
+    }
+
+    private static let authFile = #"{"opencode-go":{"type":"api","key":"file-key"}}"#
+
+    /// The usage API answered with the one key it was expected with.
+    private func expectUsage(with key: String, workspace: String? = nil, in home: URL) async throws {
+        defer { try? FileManager.default.removeItem(at: home) }
+        let quotas = try await make(key: nil, home: home, accepting: [key], workspace: workspace).refreshPlain().quotas
+        #expect(quotas.map(\.percentRemaining) == [99, 83, 0])
+    }
+
+    @Test func `should use the key opencode 2 keeps in its database (#768)`() async throws {
+        try await expectUsage(with: "db-key", in: home(logins: [.key("db-key", for: "opencode-go")]))
+    }
+
+    @Test func `should use the database's key over one left in the auth file after an upgrade`() async throws {
+        try await expectUsage(with: "db-key", in: home(logins: [.key("db-key", for: "opencode-go")], auth: Self.authFile))
+    }
+
+    @Test func `should use the auth file's key when opencode 1 wrote the database`() async throws {
+        try await expectUsage(with: "file-key", in: home(logins: nil, auth: Self.authFile))
+    }
+
+    @Test func `should use the auth file's key when the database has no OpenCode key`() async throws {
+        try await expectUsage(with: "file-key", in: home(logins: [.key("other", for: "openai")], auth: Self.authFile))
+    }
+
+    @Test func `should use the OpenCode Go key over the shared one, and the active one of several`() async throws {
+        try await expectUsage(with: "active", in: home(logins: [
+            .key("shared", for: "opencode", at: 9),
+            .key("newer", for: "opencode-go", active: false, at: 5),
+            .key("active", for: "opencode-go", at: 1),
+        ]))
+    }
+
+    @Test func `should use the shared OpenCode key when there is none for OpenCode Go`() async throws {
+        try await expectUsage(with: "shared", in: home(logins: [.key("shared", for: "opencode")]))
+    }
+
+    @Test func `should use the account signed in to opencode, in its workspace, over a stored key`() async throws {
+        try await expectUsage(with: "signed-in", workspace: "wrk_1", in: home(logins: [
+            .key("expired-key", for: "opencode-go", at: 9), .signIn("signed-in"),
+        ]))
+    }
+
+    @Test func `should use the stored key when the sign-in has run out`() async throws {
+        try await expectUsage(with: "db-key", in: home(logins: [.signIn("old", expires: 1), .key("db-key", for: "opencode-go")]))
+    }
+
+    @Test func `should never send a sign-in to another Console to opencode.ai`() async throws {
+        try await expectUsage(with: "file-key", in: home(logins: [.signIn("elsewhere", server: "https://console.acme.test")], auth: Self.authFile))
     }
 }

@@ -85,6 +85,15 @@
             "environment": "OPENCODE_API_KEY"
           },
           {
+            "sqlite": {
+              "path": "${XDG_DATA_HOME:-~/.local/share}/opencode/opencode.db",
+              "queries": [
+                { "requires": ["credential"], "query": "WITH logins AS ( SELECT id, integration_id, active, time_created, json_extract(value, '$.type') AS type, json_extract(value, '$.key') AS key, json_extract(value, '$.access') AS access, CAST(COALESCE(json_extract(value, '$.expires'), 0) AS INTEGER) AS expires, json_extract(value, '$.metadata.orgID') AS workspace, rtrim(COALESCE(json_extract(value, '$.metadata.server'), 'https://opencode.ai/console'), '/') AS server FROM credential WHERE integration_id IN ('opencode', 'opencode-go') AND json_valid(value) ) SELECT CASE type WHEN 'oauth' THEN access ELSE key END AS token, workspace FROM logins WHERE server IN ('https://opencode.ai/console', 'https://console.opencode.ai') AND ( type = 'key' OR ( type = 'oauth' AND integration_id = 'opencode' AND (expires = 0 OR expires > CAST(strftime('%s', 'now') AS INTEGER) * 1000) ) ) ORDER BY type = 'oauth' DESC, integration_id = 'opencode-go' DESC, active DESC, time_created DESC, id DESC LIMIT 1" }
+              ],
+              "fields": { "token": "$.token", "workspace": "$.workspace" }
+            }
+          },
+          {
             "jsonFile": {
               "path": "${XDG_DATA_HOME:-~/.local/share}/opencode/auth.json",
               "token": "$.opencode-go.key"
@@ -107,6 +116,7 @@
           "timeout": 15,
           "headers": {
             "Authorization": "Bearer {{token}}",
+            "x-opencode-org-id": "{{workspace}}",
             "Accept": "application/json"
           }
         }
