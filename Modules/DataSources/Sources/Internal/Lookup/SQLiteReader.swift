@@ -2,7 +2,8 @@ import Quotas
 import Foundation
 
 /// `sqlite` — the first row of a read-only query against another app's own
-/// database, read through `ReadOnlyQuery`, the one SQLite.
+/// database, read through `ReadOnlyQuery`, the one SQLite. No database, or
+/// none of the tables its queries read, is no key.
 struct SQLiteReader: CredentialFinding {
     let file: SQLiteCredential
     let homeDirectory: URL
@@ -10,8 +11,8 @@ struct SQLiteReader: CredentialFinding {
 
     func find() throws -> FoundCredential? {
         let path = Paths.resolve(file.path, homeDirectory: homeDirectory, environment: environment)
-        guard FileManager.default.fileExists(atPath: path) else { return nil }
-        guard let row = try ReadOnlyQuery.rows(at: path, query: file.query, name: file.path.description).first else { return nil }
+        guard FileManager.default.fileExists(atPath: path), let query = try file.call.query(at: path) else { return nil }
+        guard let row = try ReadOnlyQuery.rows(at: path, query: query, name: file.path.description).first else { return nil }
         let values = CredentialDocument.values(file.fields, in: row)
         guard values["token"] != nil else { return nil }
         return FoundCredential(credential: Credential(values), save: nil)
