@@ -18,6 +18,19 @@ struct KimiExecutionTests {
       ╰──────────────────────────────────────────────────────────────────╯
     """
 
+    /// Kimi Code 2.10's panel as its terminal gets it: each row is put in
+    /// place by a cursor move, with no line break between them (#767).
+    nonisolated static let placedRows: String = [
+        "╭ Usage ────────────────────────────────────────────────────────────────╮",
+        "│ Session usage                                                         │",
+        "│   No token usage recorded yet.                                        │",
+        "│ Plan usage                                                            │",
+        "│   5h limit       ████████░░░░░░░░░░░░  40% used  resets in 2h 35m     │",
+        "│   Monthly limit  ██░░░░░░░░░░░░░░░░░░  10% used  resets in 25d 2h 56m │",
+        "│                  kimi 0% · code 10%                                   │",
+        "╰───────────────────────────────────────────────────────────────────────╯",
+    ].enumerated().map { row, text in "\u{1B}[\(row + 20);1H\u{1B}[2K   \u{1B}[38;2;79;168;255m\(text)\u{1B}[39m\u{1B}[0m" }.joined()
+
     final class Seen: @unchecked Sendable {
         var host: String?
         var cookie: String?
@@ -28,7 +41,7 @@ struct KimiExecutionTests {
     /// Kimi with its old card's settings where it kept them: `kimi.region`
     /// and `kimi.probeMode`.
     private func make(region: String? = nil, mode: String? = nil, status: Int = 200, vault: MemoryVault = MemoryVault(),
-                      cookies: [String: String] = [:], environment: [String: String] = [:], seen: Seen = Seen()) -> Provider {
+                      cookies: [String: String] = [:], environment: [String: String] = [:], screen: String = screen, seen: Seen = Seen()) -> Provider {
         let network = MockNetworkClient()
         given(network).request(.any).willProduce { @Sendable request in
             seen.host = request.url?.host
@@ -48,7 +61,7 @@ struct KimiExecutionTests {
         let cli = MockCLIExecutor()
         given(cli).locate(.any).willReturn("/opt/homebrew/bin/kimi")
         given(cli).execute(binary: .any, args: .any, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
-            .willReturn(CLIResult(output: Self.screen))
+            .willReturn(CLIResult(output: screen))
         let settings = InMemoryProviderSettings()
         settings.setValue(region, "region", forProvider: "kimi")
         if let mode { settings.setDataSourceKind(mode, forProvider: "kimi") }
@@ -79,6 +92,13 @@ struct KimiExecutionTests {
         #expect(call.inputDelay == 1.5)
         #expect(call.workingDirectory == .dedicated)
         #expect(call.autoResponses["context:"] == "/usage\r")
+    }
+
+    @Test func `should read each limit from its own row when Kimi draws its panel by moving the cursor`() async throws {
+        let quotas = try await make(screen: Self.placedRows).refreshPlain().quotas
+        #expect(quotas.map(\.quotaType) == [.session, .timeLimit("Monthly")])
+        #expect(quotas.map(\.percentRemaining) == [60, 90])
+        #expect(quotas.map(\.resetText) == ["Resets in 2h 35m", "Resets in 25d 2h 56m"])
     }
 
     @Test func `should answer both the old and current trust prompts before asking for usage`() async throws {

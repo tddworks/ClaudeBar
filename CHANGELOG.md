@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- **Kimi shows your quotas however ClaudeBar was started**: its installer puts `kimi` on the PATH only for terminal windows, so ClaudeBar opened from Finder or at login showed no data. It now also looks where the installer puts it. ([#767](https://github.com/tddworks/ClaudeBar/issues/767))
+- **Kimi shows your quotas again**: ClaudeBar opened from Finder or at login couldn't find `kimi` where its installer puts it, and showed no data. With Kimi Code 2.10 it also showed the 5-hour limit as the monthly one; each now has its own numbers. ([#767](https://github.com/tddworks/ClaudeBar/issues/767))
 
 ---
 
