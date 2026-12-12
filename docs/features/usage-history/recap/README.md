@@ -11,6 +11,7 @@ the same local logs as the daily usage cards, but as a whole range:
 | Line | Shows |
 |---|---|
 | **The total** | The week or month across every provider — estimated cost, or tokens when a provider's logs can't be priced — with the tokens beside it |
+| **The money line** | When one provider can't be priced and the card reads in tokens: what the priced providers spent, and who was counted — *$186.42 via Claude — OpenCode Go unpriced* — with its own change when both ranges count the same providers |
 | **The split** | Each provider's total, share and change, largest first — *Claude 62% +14% · Codex 38% −6%* |
 | **Top model** | The model that did the most in the range, across every provider |
 | **Biggest day** | The day that added up to the most, written in your own language |
@@ -45,7 +46,7 @@ It carries the card's numbers and then the detail the card only summarises:
 
 | In the report | What it says |
 |---|---|
-| **The week / month** | the total, the change, tokens, time worked, sessions |
+| **The week / month** | the total, the change, the money line when the range is partly priced, tokens, time worked, sessions |
 | **Day by day** | a bar for every day; point at one for that day's cost, tokens, sessions, time worked, cache savings and top models |
 | **Hour by hour** | a row for every day and a cell for every hour, shaded by what that hour spent — when in the day you work; the **All** row adds the days up. Point at a cell for that hour in every unit, click a row to pick its day |
 | **Where it went · Models · Projects** | a row for every provider, every named model and every named project, each with its value, its share and its change against the period before |
@@ -91,7 +92,9 @@ background.
 - **One unit for the whole card.** The recap reads in dollars only when every
   provider you used in the range or the one before can be priced. If one can't
   (OpenCode Go, a local model), the whole card — total, split, top model,
-  biggest day and change — reads in **tokens**, so nothing counts as $0.
+  biggest day and change — reads in **tokens**, so nothing counts as $0. The
+  money line under the total still tells what the priced side spent, and says
+  who was counted.
 - **Tokens are the chart's tokens**: input and output. Cache reads and writes
   are not added in.
 - **Working time** adds up the stretches between your first and last message,
@@ -121,7 +124,9 @@ background.
   progress. Compare them with the last full one for a fair picture.
 - **The card reads in tokens, not dollars**: one provider you used in the
   range or the one before prices nothing. Expected — a sum in dollars would
-  count it as $0.
+  count it as $0. The money line under the total still says what the priced
+  side spent, and names who was counted; it shows no change when the two
+  ranges don't count the same providers.
 - **A second login of the same provider is added in**, not shown apart: the
   split is by provider, so *Personal* and *Work* Claude read as one **Claude**.
 - **Nothing leaves the Mac by itself.** The recap is read and drawn here. The
