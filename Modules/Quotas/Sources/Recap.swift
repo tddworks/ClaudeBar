@@ -41,9 +41,33 @@ public struct Recap: Sendable, Equatable {
         case points(Double)
     }
 
+    /// The priced side of a partly priced range — the money line's value and
+    /// its people. The caption is the App's words; the kernel holds the sum
+    /// and who it counted (recap design §3).
+    public struct Cost: Sendable, Equatable {
+        /// The priced providers' cost over the range.
+        public let value: Decimal
+        /// The providers whose days hold cost, in the split's order — the
+        /// caption's *via Claude*.
+        public let pricedBy: [String]
+        /// The providers that used something without pricing it — the
+        /// caption's *OpenCode Go unpriced*.
+        public let unpricedBy: [String]
+        /// Against the same point before, when both sides name the same
+        /// providers — nil when the coverage differs or nothing was priced
+        /// before: a change over unlike sums is no change.
+        public let change: Double?
+
+        public init(value: Decimal, pricedBy: [String], unpricedBy: [String], change: Double? = nil) {
+            self.value = value
+            self.pricedBy = pricedBy
+            self.unpricedBy = unpricedBy
+            self.change = change
+        }
+    }
+
     /// The amounts a range says, read once from its days in one unit.
-    public struct Figures: Sendable, Equatable {
-        /// The range's total in the unit.
+    public struct Figures: Sendable, Equatable {        /// The range's total in the unit.
         public let total: Double
         public let sessions: Int
         public let workingTime: TimeInterval
@@ -91,6 +115,10 @@ public struct Recap: Sendable, Equatable {
     /// used anything, this range or the one before, offers cost — an unpriced
     /// provider would otherwise count as nothing — and tokens when not.
     public let unit: Days.Unit
+    /// What the priced side of a partly priced range spent — the money line
+    /// under a tokens total. Nil when the recap reads in cost (the total is
+    /// dollars already) or nothing priced (the line would be empty).
+    public let cost: Cost?
     /// The range's total in `unit`.
     public let total: Double
     /// The change against the range before, as a fraction (0.2 is 20% more) —
@@ -166,6 +194,12 @@ public struct Recap: Sendable, Equatable {
         let mix = ModelMix(of: week, in: unit)
         let split = ByProject(of: week, in: unit)
         let activity = DayActivity(of: week, in: unit)
+        let parts: [Part] = this
+            .map { (provider: $0.key, value: $0.value.total(in: unit)) }
+            .filter { $0.value > 0 }
+            .map { Part(provider: $0.provider, value: $0.value, share: $0.value / total,
+                        change: Self.change(from: before[$0.provider]?.total(in: unit) ?? 0, to: $0.value)) }
+            .sorted { $0.value == $1.value ? $0.provider < $1.provider : $0.value > $1.value }
 
         self.range = range
         self.unit = unit
@@ -175,12 +209,7 @@ public struct Recap: Sendable, Equatable {
         whole = week
         wholeBefore = Days.merged(Array(before.values))
         change = Self.change(from: earlier, to: total)
-        providers = this
-            .map { (provider: $0.key, value: $0.value.total(in: unit)) }
-            .filter { $0.value > 0 }
-            .map { Part(provider: $0.provider, value: $0.value, share: $0.value / total,
-                        change: Self.change(from: before[$0.provider]?.total(in: unit) ?? 0, to: $0.value)) }
-            .sorted { $0.value == $1.value ? $0.provider < $1.provider : $0.value > $1.value }
+        providers = parts
         topModel = mix.top
         models = mix.parts
         projects = split.isEmpty ? [] : split.parts
@@ -190,6 +219,7 @@ public struct Recap: Sendable, Equatable {
         workingTime = week.workingTime
         sessions = week.sessions
         tokens = unit == .tokens ? nil : week.total(in: .tokens)
+        cost = Self.cost(this: this, before: before, unit: unit, parts: parts)
         isEmpty = week.isEmpty
         activeDays = week.activeDays
         hours = HourActivity(of: week, in: unit)
@@ -261,5 +291,30 @@ public struct Recap: Sendable, Equatable {
     private static func unit(of ranges: [Days]) -> Days.Unit {
         let used = ranges.filter { !$0.isEmpty }
         return !used.isEmpty && used.allSatisfy { $0.units.contains(.cost) } ? .cost : .tokens
+    }
+
+    /// The money line: what the providers whose days price it spent, beside a
+    /// tokens total, with its people named (recap design §3). A provider whose
+    /// logs write cost zero everywhere is unpriced, not free — never a $0.00.
+    /// The money moves only when both sides name the same providers: a change
+    /// over unlike sums is no change.
+    private static func cost(this: [String: Days], before: [String: Days], unit: Days.Unit,
+                             parts: [Part]) -> Cost? {
+        guard unit != .cost else { return nil }
+        let priced = parts.map(\.provider).filter { this[$0]?.hasCost == true }
+        guard !priced.isEmpty else { return nil }
+        let counted = Set(priced)
+        let unpriced = parts.map(\.provider).filter { !counted.contains($0) }
+        let beforePriced = before.filter { $0.value.hasCost }
+        let value = priced.reduce(Decimal(0)) { $0 + (this[$1]?.spend.cost ?? 0) }
+        let change: Double?
+        if Set(beforePriced.keys) == counted {
+            let earlier = beforePriced.values.reduce(Decimal(0)) { $0 + $1.spend.cost }
+            change = Self.change(from: NSDecimalNumber(decimal: earlier).doubleValue,
+                                 to: NSDecimalNumber(decimal: value).doubleValue)
+        } else {
+            change = nil
+        }
+        return Cost(value: value, pricedBy: priced, unpricedBy: unpriced, change: change)
     }
 }

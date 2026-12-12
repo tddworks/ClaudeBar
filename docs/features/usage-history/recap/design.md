@@ -7,8 +7,9 @@
 > `DayActivity`: [insights](../insights/design.md).
 
 > **Status: BUILT**, including **§1a — the same point before, and every figure's
-> change.** Mockups: [design-concept/recap](../../../../design-concept/recap/index.html),
-> [the comparison](../../../../design-concept/recap/comparison.html).
+> change**, and **the money line.** Mockups: [design-concept/recap](../../../../design-concept/recap/index.html),
+> [the comparison](../../../../design-concept/recap/comparison.html),
+> [the money line](../../../../design-concept/recap/money.html).
 
 ## 1 · What a person asks, and what is true
 
@@ -58,6 +59,9 @@ recap.topModel      // ModelMix(of: merged, in: unit).top
 recap.biggestDay    // DayActivity(of: merged, in: unit).busiest
 recap.projects      // ByProject(of: merged, in: unit).parts
 recap.units         // its own unit, then the others every provider offers — never cost beside a token recap
+recap.cost          // what the priced providers spent, beside a tokens total — nil when the unit is
+                    //   cost or nothing priced; `.pricedBy` and `.unpricedBy` name the caption's
+                    //   people, `.change` moves only when both sides name the same providers
 recap.read(in: .tokens)   // the same range in another unit it offers: every figure follows
 ```
 
@@ -120,6 +124,7 @@ the signed text, so colour is never the only signal.
 | the **change** | the range against the period before it, as a fraction | a change against a range with nothing in it |
 | **tokens** | what `Days` and the chart count: input and output, never the cache | `totalTokensWithCache` |
 | a **read in another unit** | the same recap in a unit it offers besides its own: tokens beside dollars, the cache when the range holds any (`Recap.units`, `read(in:)`) | dollars beside a token recap; a unit per provider |
+| the **money line** | what the providers whose days price it spent, said beside a tokens total and naming its people — *via Claude — OpenCode Go unpriced* — with its own change when both sides count the same providers (`Recap.cost`) | a total in dollars; a unit switch; $0.00 for an unpriced provider; a change over unlike sums |
 | a part's **change** | one provider's, model's or project's value against its own in the period before | a change for a part that used nothing before |
 | a **day's part** | a provider's, model's or project's value on one day, and its share of that day — the range's rows, each with its part | a list rebuilt per day in another order |
 | a day's **hours** | the day split by the hour of the day its records were written in, 0…23 in the log's own calendar: an hour line each, adding up to the day's tokens and cost (`DailyUsageStat.hours`, `HourUsageLine`) | sessions or working time by hour — they span hours and stay the day's |
@@ -167,6 +172,9 @@ Recap(range: DateRange, this: [String: Days], before: [String: Days])           
  ├ activeDays · dailyAverage · perSession    the days that held anything; the total over them, and over the sessions
  ├ cacheSavings · workingTime · sessions      plain sums of merged
  ├ tokens      the week in tokens beside a total in another unit; nil when the unit is tokens
+ ├ cost        what the priced providers spent, beside a tokens total — nil when the unit is cost
+ │             or nothing priced; `pricedBy` · `unpricedBy` the caption's people, in the split's
+ │             order; `change` moves only when both sides name the same providers
  ├ figures · figuresBefore   Figures(of: days, in: unit) — this range's and the range before's, one unit
  ├ change(of: Figure) → Change?   .relative(fraction) for an amount · .points(Δ) for a rate; nil when none before
  └ isEmpty     no provider used anything
@@ -198,6 +206,17 @@ this week or the week before — offers cost (`Days.units`), and in tokens
 otherwise. A priced provider that sat idle has nothing to say and takes no
 vote. The week and the week before are read in the same unit, so the change
 compares like with like.
+
+**The money line says what the priced side spent.** When the recap reads in
+tokens because one provider prices nothing, the priced providers' dollars are
+still known — they are just not a total. `Recap.cost` says them beside the
+tokens total and names its people: who was counted (*via Claude*), and who the
+card can't count (*OpenCode Go unpriced*) — never a bare dollar figure, and
+never a $0.00 for the unpriced. It moves only when both sides count the same
+providers: a change over unlike sums is said as no change. It is absent when
+the recap reads in cost (the total is dollars already) and when nothing priced
+(the line would be empty) — the mirror of `tokens`, which stands beside a
+dollar total and is gone beside a token one.
 
 **The merged days answer the cross-provider questions.** The top model and the
 biggest day are about the week, not a provider, so the recap merges every
@@ -237,6 +256,7 @@ word (*week*, *month*) are the App's words for them.
 | a day whose hours are still to read starts a re-read of the logs from that day on. **No kept day is replaced by a read that says less**, whatever it knows of its hours: when a tool has cleared its logs the kept day stays, and one whose hours were to read is marked not kept and never asked again. A re-read never loses a day | `UsageHistory` (`settled`) · `DailyUsageStat.needsHoursRead` |
 | an hour's shading band is the heatmap's: five bands by its share, the App's beside its legend | `UsageHeatmap` (App) |
 | a recap can be read in the units every provider offers and the range holds something in: its own, tokens, the cache — never cost when it reads in tokens. Another unit is the same recap read again, so the total, the change, the order and every part follow | `Recap.units` · `Recap.read(in:)` |
+| the money line is the priced side's cost: said beside a tokens total, naming who was counted and who the card can't count; it moves only when both sides name the same providers; absent when the recap reads in cost or nothing priced — never a $0.00 for an unpriced provider | `Recap` (`cost`) · `RecapCardView` · `RecapReportPage` |
 | a part's change is its value against its own in the period before, by the recap's one rule; none when it used nothing before | `Recap` (`Part.change`, `change(of:)`) |
 | a day's parts are the range's rows, each with its part of the day — nothing for one the day didn't hold — so a day's part always names a row of the range and keeps its colour | `Recap` (`providers(on:)`, `parts(of:on:)`) |
 | a picked day lists only what that day held, largest first; the page writes a day's parts only for the rows it used, so a range that names two hundred projects stays a small file | `RecapReportPage` · `RecapReportScript` (App) |
@@ -257,11 +277,11 @@ word (*week*, *month*) are the App's words for them.
 | `RecapPeriod` | *week* / *month*: the period holding a day, and the period before it | `Modules/Monitoring/Sources/` |
 | `RecapRange` | `.this(period)` / `.last(period)`: the range it names, the one it is read against, and its `period` | `Modules/Monitoring/Sources/` |
 | `RecapRange` words | the chip's name, what it is compared with (*vs same point last week* for an open range), its empty note, the period's word | `Sources/App/UsageHistory/RecapRange+Words.swift` |
-| `RecapCardView` | renders a recap and tells: the range chips, the total in `recap.unit`, the change and what it is against, each provider's part and its change, the highlights and each figure's change — and offers the report when the chosen recap holds something, telling `ReportSaver` to save it and showing a save that failed | `Sources/App/UsageHistory/` |
+| `RecapCardView` | renders a recap and tells: the range chips, the total in `recap.unit`, the change and what it is against, the money line when the recap is partly priced, each provider's part and its change, the highlights and each figure's change — and offers the report when the chosen recap holds something, telling `ReportSaver` to save it and showing a save that failed | `Sources/App/UsageHistory/` |
 | `ModelColors` | the App's one list of hues: a model's by its place among the range's models, a provider's by its place in the split, and each as hex for the report | `Sources/App/UsageHistory/` |
 | the All page (`MenuContentView`) | shows the card while the person shows the **Recap** section (`UsageSection.weeklyRecap`, a key kept from when it held weeks only; on by default, through `AppSettingsRepository.isShown`), and tells `Recaps` to read if stale when the card appears and after the logins' usage is read | `Sources/App/Views/` |
 | `UsageFormat` | a value in a unit, a share, a change, a duration | `Sources/App/UsageHistory/` |
-| `RecapReportPage` | what the report shows, read once from the recap for every unit it offers and written in the card's words (`UsageFormat`, `RecapRange`'s): the total and change, each split's rows with their change, every day's value, its part of every split and its own figures, the highlights, the tokens by kind. It is the page's data; it counts nothing the recap doesn't say | `Sources/App/UsageHistory/` |
+| `RecapReportPage` | what the report shows, read once from the recap for every unit it offers and written in the card's words (`UsageFormat`, `RecapRange`'s): the total and change, the money line when the view reads in another unit, each split's rows with their change, every day's value, its part of every split and its own figures, the highlights, the tokens by kind. It is the page's data; it counts nothing the recap doesn't say | `Sources/App/UsageHistory/` |
 | `DayAggregator` | sums a day's records by hour beside its models and projects | `Modules/DataSources/Sources/Internal/Logs/` |
 | `UsageHistory.days(in:)` | reads a day kept without hours again, once, and settles it against the kept one | `Modules/Providers/Sources/` |
 | `RecapHTMLReport` | the page as one self-contained HTML file: the plain markup in the recap's unit, the page's data, the stylesheet and the script, the system's light or dark, everything escaped. Mocked up at [design-concept/recap/report.html](../../../../design-concept/recap/report.html) | `Sources/App/UsageHistory/` |
@@ -358,3 +378,10 @@ which is offered from two providers.
 - **Insights beyond the changes** — movers, new and gone models or projects, a
   pace for the open range, when in the day the work falls — are left for a
   later change; each is a value read from `Days`, never a count in a view.
+- **Cost per row** — each split row naming its own cost, mocked beside the
+  money line at [design-concept/recap/money.html](../../../../design-concept/recap/money.html)
+  — is deferred. A login's own chart, mix and heatmap already answer
+  per-provider money (their `defaultUnit` is cost when the days have it); a
+  mixed lineup would render the row's cost column mostly dashes, and money
+  can't be summed or compared across rows. The recap adds only the money
+  line: the covered sum, with its people named.

@@ -98,11 +98,22 @@ struct RecapReportPage: Encodable {
         let peak: String
     }
 
+    /// The money line, when the view reads in another unit and part of the
+    /// range priced: the covered sum, who was counted, and the move.
+    struct Money: Encodable {
+        let value: String
+        let caption: String
+        let change: Change?
+    }
+
     /// The whole recap read in one unit.
     struct View: Encodable {
         let total: String
         let caption: String
         let change: Change?
+        /// Nil when the total is dollars or nothing priced — never beside its
+        /// own repeat, never a $0.00 for an unpriced provider.
+        let money: Money?
         let subline: [String]
         let tiles: [Fact]
         let splits: [Split]
@@ -183,6 +194,10 @@ struct RecapReportPage: Encodable {
             total: UsageFormat.value(recap.total, in: unit),
             caption: unit.caption,
             change: recap.change.map(change),
+            money: recap.cost.map {
+                Money(value: UsageFormat.money($0.value), caption: $0.caption(name),
+                      change: $0.change.map(Self.change))
+            },
             subline: subline,
             tiles: tiles(of: recap),
             splits: [byProvider, byModel, byProject].filter { !$0.rows.isEmpty },

@@ -92,6 +92,38 @@ struct RecapHTMLReportTests {
         #expect(html.contains("4 sessions"))
     }
 
+    // MARK: - The money line
+
+    /// A partly priced range reads in tokens, and the report says what the
+    /// priced side spent — naming who was counted and who it can't count.
+    @Test func `should tell the money line beside a tokens total, naming who was counted`() {
+        let unpriced = Days([day(monday, cost: 0, tokens: 900)], knowsCost: true)
+        let recap = read(this: ["a": priced(day(monday, cost: 12, tokens: 100)), "b": unpriced],
+                         before: ["a": priced(day(monday, cost: 10, tokens: 50)), "b": unpriced])
+        let html = report(recap).html
+
+        #expect(html.contains("$12.00"))
+        #expect(html.contains("via a — b unpriced"))
+        #expect(html.contains("+20%"))
+    }
+
+    /// The line is the mirror of the tokens: gone beside a dollar total.
+    @Test func `should have no money line when the report reads in dollars`() {
+        let html = report(twoProviders).html
+
+        #expect(!html.contains("unpriced"))
+        #expect(!html.contains(#"class="money""#))
+    }
+
+    /// A name read from a log is text to the page, never markup.
+    @Test func `should escape the money line's names`() {
+        let unpriced = Days([day(monday, cost: 0, tokens: 900)], knowsCost: true)
+        let recap = read(this: ["<i>b</i>": unpriced, "a": priced(day(monday, cost: 12, tokens: 100))])
+        let html = report(recap).html
+
+        #expect(html.contains("via a — &lt;i&gt;b&lt;/i&gt; unpriced"))
+    }
+
     @Test func `should write the days the recap sums`() {
         let october = DateRange.week(containing: calendar.date(from: DateComponents(year: 2026, month: 10, day: 19))!,
                                      calendar: calendar)

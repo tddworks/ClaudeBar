@@ -129,6 +129,15 @@ struct RecapHTMLReport {
             lead += #"<span class="change"><b class="\#(direction)">\#(arrow) \#(change.text)</b><span>\#(Self.escape(range.comparedWith))</span></span>"#
         }
         lead += "</div>"
+        if let money = view.money {
+            lead += #"<div class="money"><span class="v">\#(money.value)</span><span class="cap">\#(Self.escape(money.caption))</span>"#
+            if let change = money.change {
+                let direction = change.up ? "up" : "down"
+                let arrow = change.up ? "▲" : "▼"
+                lead += #"<b class="\#(direction)">\#(arrow) \#(change.text)</b>"#
+            }
+            lead += "</div>"
+        }
         if !view.subline.isEmpty {
             lead += #"<div class="subline">\#(view.subline.joined(separator: " <i>·</i> "))</div>"#
         }
@@ -292,6 +301,12 @@ struct RecapHTMLReport {
         .change span{display:block;font-size:11px;color:var(--faint)}
         .subline{margin-top:10px;color:var(--muted);font-size:13px}
         .subline i{font-style:normal;color:var(--faint);padding:0 6px}
+        .money{margin-top:10px;display:flex;align-items:baseline;gap:10px;font-variant-numeric:tabular-nums}
+        .money .v{font:700 20px/1 "SF Pro Rounded","SF Pro Display",-apple-system,system-ui}
+        .money .cap{color:var(--faint);font-size:12px}
+        .money b{margin-left:auto;font-size:13px;font-weight:700}
+        .money b.up{color:var(--up)}
+        .money b.down{color:var(--down)}
         .lead .total.small{font-size:28px}
         .sort{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:11.5px;color:var(--faint)}
         .sort button{color:var(--muted)}

@@ -43,6 +43,9 @@ struct RecapCardView: View {
                     .foregroundStyle(theme.textTertiary)
             } else {
                 lead(recap)
+                if let cost = recap.cost {
+                    money(cost)
+                }
                 split(recap)
                 highlights(recap)
                 figures(recap)
@@ -146,6 +149,26 @@ struct RecapCardView: View {
             if let change = recap.change {
                 changeBadge(UsageFormat.change(change), up: change > 0)
             }
+        }
+    }
+
+    /// The money line: what the priced providers spent, naming who was
+    /// counted and who the card can't count. The caption is part of the
+    /// value — always visible, never a bare dollar figure.
+    private func money(_ cost: Recap.Cost) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(UsageFormat.money(cost.value))
+                .popoverDisplayFont(13)
+                .foregroundStyle(theme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(cost.caption(name))
+                .popoverFont(9, weight: .medium)
+                .foregroundStyle(theme.textTertiary)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            changeText(cost.change.map(Recap.Change.relative), of: .total)
+                .popoverFont(8, weight: .semibold)
         }
     }
 

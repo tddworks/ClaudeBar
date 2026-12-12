@@ -71,6 +71,11 @@ enum RecapReportScript {
             el('span', null, data.compared)));
         }
         add(section, line);
+        if (view.money) {
+          var money = add(el('div', 'money'), el('span', 'v', view.money.value), el('span', 'cap', view.money.caption));
+          if (view.money.change) add(money, el('b', view.money.change.up ? 'up' : 'down', (view.money.change.up ? '▲ ' : '▼ ') + view.money.change.text));
+          add(section, money);
+        }
         if (view.subline.length) add(section, el('div', 'subline', view.subline.join('  ·  ')));
         return section;
       }

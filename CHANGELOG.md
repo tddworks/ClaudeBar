@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **Opening Z.ai no longer crashes ClaudeBar**: the account usage chart trapped on days the vendor reported nothing; it now draws only the kinds the account counts.
 
+### Added
+- **The recap's money line**: when one provider prices nothing and the card reads in tokens, it says what the priced side spent under the total — *$186.42 via Claude — OpenCode Go unpriced* — with its own change when both ranges count the same providers. → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/features/usage-history/recap/README.md)
+
 ---
 
 ## [0.5.37] - 2026-12-11

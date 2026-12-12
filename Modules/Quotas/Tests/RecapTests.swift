@@ -83,6 +83,88 @@ struct RecapTests {
         #expect(tokens.tokens == nil)
     }
 
+    // MARK: - The money line
+
+    /// A partly priced range reads in tokens, but the priced side's dollars
+    /// are still known — said in one line, with its people named.
+    @Test func `should tell what the priced providers spent beside a tokens total`() {
+        let recap = Recap(range: week, this: ["a": priced(day(monday, cost: 12, tokens: 100)),
+                                  "b": unpriced(day(monday, tokens: 900))], before: [:])
+
+        #expect(recap.unit == .tokens)
+        #expect(recap.cost?.value == 12)
+        #expect(recap.cost?.pricedBy == ["a"])
+        #expect(recap.cost?.unpricedBy == ["b"])
+    }
+
+    /// A provider whose logs write cost zero everywhere is unpriced, not free:
+    /// never a $0.00 in the money line.
+    @Test func `should leave a zero-cost provider out of the money line`() {
+        let recap = Recap(range: week, this: ["a": priced(day(monday, cost: 12, tokens: 100)),
+                                  "b": priced(day(monday, cost: 0, tokens: 900))], before: [:])
+
+        #expect(recap.cost?.pricedBy == ["a"])
+        #expect(recap.cost?.unpricedBy == ["b"])
+        #expect(recap.cost?.value == 12)
+    }
+
+    /// Beside a dollar total the line would repeat it, and with nothing priced
+    /// it would be empty — gone both times.
+    @Test func `should have no money line when the recap reads in cost or nothing priced`() {
+        let dollars = Recap(range: week, this: ["a": priced(day(monday, cost: 10, tokens: 100))], before: [:])
+        let tokens = Recap(range: week, this: ["a": unpriced(day(monday, tokens: 100))], before: [:])
+
+        #expect(dollars.cost == nil)
+        #expect(tokens.cost == nil)
+    }
+
+    /// A priced provider that sat idle this week counted nothing, so the line
+    /// has nothing to say either.
+    @Test func `should have no money line when the priced provider was idle this week`() {
+        let recap = Recap(range: week, this: ["a": priced(DailyUsageStat.empty(for: monday)),
+                                  "b": unpriced(day(monday, tokens: 900))], before: [:])
+
+        #expect(recap.cost == nil)
+    }
+
+    /// The money's change is read from the same two ranges as the total's,
+    /// when both sides count the same providers.
+    @Test func `should compare the money with the same point before when both sides count the same providers`() {
+        let recap = Recap(range: week, this: ["a": priced(day(tuesday, cost: 12, tokens: 100)),
+                                  "b": unpriced(day(tuesday, tokens: 900))],
+                          before: ["a": priced(day(monday, cost: 10, tokens: 50)),
+                                   "b": unpriced(day(monday, tokens: 400))])
+
+        #expect(recap.cost?.change == 0.2)
+    }
+
+    /// A provider that priced only one of the two ranges would make the
+    /// change one over unlike sums.
+    @Test func `should not compare the money when the counted providers differ`() {
+        let recap = Recap(range: week, this: ["a": priced(day(tuesday, cost: 12, tokens: 100))],
+                          before: ["a": priced(day(monday, cost: 10, tokens: 50)),
+                                   "c": priced(day(monday, cost: 5, tokens: 20))])
+
+        #expect(recap.cost?.change == nil)
+    }
+
+    @Test func `should have no money change when nothing was priced the range before`() {
+        let recap = Recap(range: week, this: ["a": priced(day(tuesday, cost: 12, tokens: 100)),
+                                  "b": unpriced(day(tuesday, tokens: 900))],
+                          before: ["b": unpriced(day(monday, tokens: 400))])
+
+        #expect(recap.cost?.change == nil)
+    }
+
+    /// The money line is the mirror of `tokens`: it stands beside any total
+    /// that isn't dollars, whatever unit the page reads in.
+    @Test func `should keep the money beside a total read in another unit`() {
+        let recap = Recap(range: week, this: ["a": priced(day(monday, cost: 12, tokens: 100)),
+                                  "b": unpriced(day(monday, tokens: 900))], before: [:])
+
+        #expect(recap.read(in: .cache).cost?.value == 12)
+    }
+
     // MARK: - The change
 
     @Test func `should compare the week with the one before it`() {
