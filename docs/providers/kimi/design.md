@@ -78,7 +78,7 @@ Parsing rules, line by line:
 - `N% left` is remaining; `N% used` is converted to `100 - N`, clamped at 0. The old format puts the reset in parentheses, the new one doesn't.
 - Reset durations combine `d`, `h`, `m` and `s` parts (`resets in 45s` appears in the new format).
 - **Keep the first line of each type.** The TUI redraws the panel on refresh and resize, which used to produce duplicate quotas.
-- The raw PTY output is parsed line by line; it isn't rendered through `TerminalRenderer` the way Claude's is, and ANSI codes aren't stripped. Stripping was added (`141a065`) and removed the same day (`ceebb1c`) without a recorded reason. If a CLI release starts colouring the percentage or reset text, look here first.
+- The **rendered** screen is parsed line by line: `TerminalRenderer` applies the cursor moves and drops the ANSI codes first, as for Claude ([Reading the screen](#reading-the-screen)), so a line here is a row as a person sees it. Until #767 the raw output was parsed. If a quota goes missing or takes another's numbers, compare the rendered rows with these rules first.
 
 ### Typing `/usage` without losing it
 
