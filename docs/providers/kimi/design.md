@@ -18,6 +18,10 @@ ClaudeBar starts `kimi` with no arguments in a PTY (the TUI needs a terminal), w
 
 The default login's folder is `${KIMI_CODE_HOME:-~/.kimi-code}`, the current Kimi Code data root. The archived Python CLI's `~/.kimi` remains available as an explicitly chosen folder; an existing saved folder is unchanged.
 
+### Finding the CLI
+
+`cli` lists `kimi`, then `~/.kimi-code/bin/kimi` ([ENGINE_DESIGN](../../architecture/ENGINE_DESIGN.md)'s other places). The official installer's default folder is `~/.kimi-code`, and for zsh it adds `bin` to `PATH` only in `~/.zshrc`, which the non-interactive login shell ClaudeBar asks never reads. Without the second place the CLI was found only when ClaudeBar itself started with a `PATH` that had it, such as from a terminal. `KIMI_INSTALL_DIR` moves the program and `KIMI_CODE_HOME` the data, independently, so the place doesn't follow `KIMI_CODE_HOME`; a custom install uses the CLI location setting.
+
 ### Ready markers
 
 | CLI | Marker | Why |
