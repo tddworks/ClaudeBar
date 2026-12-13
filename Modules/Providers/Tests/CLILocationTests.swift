@@ -79,6 +79,18 @@ struct CLILocationTests {
         #expect(ran.executable == Self.app)
     }
 
+    /// Kimi's installer adds its folder to `.zshrc`, which a login shell
+    /// never reads, so the PATH ClaudeBar asks for doesn't have it.
+    @Test
+    func `should run Kimi from its installer's folder when it isn't on the PATH`() throws {
+        let stub = try StubbedProvider(providerId: "kimi")
+        defer { stub.cleanUp() }
+        let installed = DataSources.expandPath("~/.kimi-code/bin/kimi")
+        let kimi = try stub.makeProvider("kimi", isExecutable: { $0 == installed }, locate: { _ in nil })
+
+        #expect(kimi.dataSources(for: kimi.defaultAccount).compactMap(cli) == [installed])
+    }
+
     private static func acme(cli: String) throws -> ProviderDefinition {
         try ProviderDefinition.parse(Data("""
         { "profile": { "id": "acme", "name": "Acme" }, "cli": \(cli), "enabledByDefault": true,

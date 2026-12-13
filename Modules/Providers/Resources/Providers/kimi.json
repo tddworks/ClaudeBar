@@ -10,7 +10,7 @@
       "gradientEnd": { "light": [0.1, 0.4, 0.7], "dark": [0.2, 0.5, 0.8] }
     }
   },
-  "cli": "kimi",
+  "cli": ["kimi", "~/.kimi-code/bin/kimi"],
   "enabledByDefault": true,
   "order": 90,
   "settings": [
@@ -35,6 +35,7 @@
           "inputDelay": 1.5,
           "timeout": 15,
           "workingDirectory": "dedicated",
+          "screen": "rendered",
           "autoResponses": {
             "💫": "/usage\r",
             "context:": "/usage\r",
