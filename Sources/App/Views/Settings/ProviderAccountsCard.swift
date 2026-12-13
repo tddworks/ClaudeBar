@@ -104,10 +104,24 @@ struct ProviderAccountsCard: View {
     }
 
     private func remove(_ account: Account) {
-        provider.accounts.remove(account)
         let settings = AppSettings.shared
-        let remaining = settings.menuBarProviderIds.filter { $0 != account.id }
-        settings.setMenuBarProviderIds(remaining.isEmpty ? [provider.id] : remaining)
+        let pinned = settings.menuBarProviderIds
+        let idsBefore = Set(provider.accounts.map(\.id))
+        let promoted = provider.accounts.remove(account)
+        if let promoted, promoted.isDefault {
+            // The login that took the default's place keeps its pin under the
+            // product's id — its old id is the one that vanished beside the
+            // removed default's.
+            let takenOver = idsBefore.subtracting(provider.accounts.map(\.id)).subtracting([account.id]).first
+            var remaining = pinned.filter { $0 != account.id && $0 != takenOver }
+            if let takenOver, pinned.contains(takenOver) {
+                remaining.append(provider.id)
+            }
+            settings.setMenuBarProviderIds(remaining.isEmpty ? [provider.id] : remaining)
+        } else {
+            let remaining = pinned.filter { $0 != account.id }
+            settings.setMenuBarProviderIds(remaining.isEmpty ? [provider.id] : remaining)
+        }
         if monitor.selectedProviderId == account.id { monitor.selectedProviderId = provider.id }
     }
 }

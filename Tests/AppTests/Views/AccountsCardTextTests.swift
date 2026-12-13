@@ -58,10 +58,19 @@ struct AccountsCardTextTests {
         #expect(text.defaultLoginDescription == "Default account")
         #expect(text.canRemove(provider.defaultAccount))
         #expect(text.canRemove(provider.accounts[1]))
-        #expect(text.removeMessage(for: provider.defaultAccount) == "Forgets the key ClaudeBar saved for DeepSeek. A key in your environment or in another app's settings stays where it is.")
+        #expect(text.removeMessage(for: provider.defaultAccount) == "Removes the key ClaudeBar saved for DeepSeek. Work becomes the default account.")
         #expect(text.reauthHelp(for: provider.defaultAccount) == "Update the default account's key in Settings, then refresh.")
         #expect(text.reauthHelp(for: provider.accounts[1]) == "Remove this account and add it again with a valid key.")
         #expect(text.removeMessage(for: provider.accounts[1]) == "Removes Work from ClaudeBar and deletes its saved keys.")
+    }
+
+    @Test
+    func `should say removing the default alone only forgets its key`() throws {
+        let settings = Storage.makeSettings(fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("accounts-card-\(UUID()).json"))
+        let provider = try ProviderFactory.make("deepseek", settings: settings)
+        let text = AccountsCardText(provider: provider)
+
+        #expect(text.removeMessage(for: provider.defaultAccount) == "Forgets the key ClaudeBar saved for DeepSeek. A key in your environment or in another app's settings stays where it is.")
     }
 
     @Test

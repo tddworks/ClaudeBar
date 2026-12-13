@@ -111,6 +111,66 @@ struct ProviderSettingsTests {
     }
 
     @Test
+    func `should promote the first added login when a provider without a CLI removes its default beside others`() async throws {
+        let acme = try provider()
+        try acme.configuration.set("apiKey", to: "sk-default")
+        let work = try acme.accounts.add(filling: ["region": "international", "apiKey": "sk-work", "home": "/Users/me/.acme-work"])
+        acme.accounts.rename(work, to: "work")
+
+        let promoted = acme.accounts.remove(acme.defaultAccount)
+
+        // The added login becomes the product's own: one default login, the row gone.
+        let takenOver = try #require(promoted)
+        #expect(acme.accounts.count == 1)
+        #expect(takenOver.isDefault)
+        #expect(takenOver.id == "acme")
+        #expect(takenOver.accountId == "default")
+        #expect(takenOver.displayName == "work")
+        #expect(settings.defaultAccountLabel(forProvider: "acme") == "work")
+        // Its key is the product's key now; the old corners are gone. A
+        // secret is never in the saved settings — only in the vault.
+        #expect(settings.value("apiKey", forProvider: "acme") == nil)
+        #expect(vault.secrets["acme.apiKey"] == "sk-work")
+        #expect(vault.secrets["acme.\(work.accountId).apiKey"] == nil)
+        #expect(settings.value("region", forProvider: "acme") == "international")
+
+        // A refresh runs with the promoted key.
+        sent.reset()
+        _ = try await acme.refresh(takenOver)
+        #expect(sent.authorizations == ["Bearer sk-work"])
+    }
+
+    @Test
+    func `should keep the promoted login after a relaunch when a provider without a CLI removes its default`() async throws {
+        let acme = try provider()
+        try acme.configuration.set("apiKey", to: "sk-default")
+        let work = try acme.accounts.add(filling: ["region": "china", "apiKey": "sk-work", "home": "/Users/me/.acme-work"])
+        work.pause()
+
+        _ = acme.accounts.remove(acme.defaultAccount)
+
+        #expect(acme.accounts.plain.isPaused)
+        #expect(settings.accounts(forProvider: "acme").isEmpty)
+
+        let relaunched = try provider()
+        #expect(relaunched.accounts.count == 1)
+        #expect(relaunched.defaultAccount.isDefault)
+        #expect(relaunched.defaultAccount.isPaused)
+        #expect(relaunched.hasKey(for: "api"))
+    }
+
+    @Test
+    func `should keep the promoted login's pause when it becomes the default`() async throws {
+        let acme = try provider()
+        let work = try acme.accounts.add(filling: ["region": "china", "apiKey": "sk-work", "home": "/Users/me/.acme-work"])
+        work.pause()
+
+        let promoted = try #require(acme.accounts.remove(acme.defaultAccount))
+
+        #expect(promoted.isPaused)
+    }
+
+    @Test
     func `should tell a key is saved without ever showing it`() throws {
         let acme = try provider()
         let key = try #require(acme.definition.setting("apiKey"))
@@ -240,4 +300,5 @@ private final class Requests: @unchecked Sendable {
     func record(_ request: URLRequest) { lock.withLock { requests.append(request) } }
     var hosts: [String] { lock.withLock { requests.compactMap { $0.url?.host } } }
     var authorizations: [String] { lock.withLock { requests.compactMap { $0.value(forHTTPHeaderField: "Authorization") } } }
+    func reset() { lock.withLock { requests.removeAll() } }
 }
