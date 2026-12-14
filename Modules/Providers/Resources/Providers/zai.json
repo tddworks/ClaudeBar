@@ -17,7 +17,7 @@
     { "id": "platform", "label": "Platform", "scope": "account", "default": "zai",
       "kind": { "choice": [
         { "id": "zai", "label": "Z.ai (api.z.ai)", "host": "api.z.ai" },
-        { "id": "zhipu", "label": "Zhipu (open.bigmodel.cn)", "host": "open.bigmodel.cn", "zone": "Asia/Shanghai" },
+        { "id": "zhipu", "label": "Zhipu (open.bigmodel.cn)", "host": "open.bigmodel.cn" },
         { "id": "dev", "label": "Zhipu dev (dev.bigmodel.cn)", "host": "dev.bigmodel.cn" }
       ] } },
     { "id": "configPath", "label": "Claude settings file", "default": "~/.claude/settings.json", "kind": "path" },
@@ -58,7 +58,7 @@
     }
   ],
   "accountUsage": {
-    "zone": "{{setting.platform.zone}}",
+    "zone": "Asia/Shanghai",
     "dataSource": {
       "kind": "accountUsage",
       "credential": { "same": "api" },

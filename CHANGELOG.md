@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Z.ai shows account usage on every platform**: account usage previously read only when Platform was set to Zhipu, leaving Z.ai (`api.z.ai`) and Claude Code settings blank. It now reads from whichever Z.ai or Zhipu host your key uses, on the same Shanghai clock.
 - **OpenCode Go shows your real usage with OpenCode 2**: it keeps your sign-in in its database, where ClaudeBar didn't look, so every quota read 100% left. ClaudeBar now uses that sign-in, and still reads OpenCode 1's `auth.json`. ([#768](https://github.com/tddworks/ClaudeBar/issues/768))
 
 ---

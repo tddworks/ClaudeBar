@@ -88,7 +88,7 @@ The account's usage is the same pipeline answering a second one:
 ```jsonc
 // zai.json
 "accountUsage": {
-  "zone": "{{setting.platform.zone}}",
+  "zone": "Asia/Shanghai",
   "dataSource": {
     "kind": "accountUsage",
     "credential": { "same": "api" },
@@ -100,10 +100,12 @@ The account's usage is the same pipeline answering a second one:
 }
 ```
 
-The `platform` setting gains `zone` on the platform that was probed
-(`zhipu`: `Asia/Shanghai`). A platform with none leaves `{{setting.platform.zone}}`
-unfilled, and the login's account usage reads nothing — asked again at each
-read, so a platform changed in Settings is followed without a restart.
+`zone` may be a fixed IANA zone (as in `zai.json`, where `api.z.ai` and
+`open.bigmodel.cn` share the same monitor service) or a setting placeholder
+such as `{{setting.platform.zone}}` when only some platforms of a provider have
+a known clock. A platform whose settings leave `zone` unfilled reads nothing —
+asked again at each read, so a platform changed in Settings is followed without
+a restart.
 
 ## 4 · Periods, days and hours
 
@@ -191,5 +193,4 @@ the leaderboard, the webhook, the local API.
 | adding the two counts in a recap or on the leaderboard | one request can be in both |
 | a ledger, window planning, a lookback | the vendor keeps the history; two asks cover 30 days |
 | a year heatmap for the account | twelve asks and a ledger, and nobody has asked |
-| Z.ai on `api.z.ai`, `dev.bigmodel.cn` | not probed: no known clock, no account usage |
 | DeepSeek, OpenAI, Anthropic | DeepSeek takes the web sign-in's token; the others an admin key |

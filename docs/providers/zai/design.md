@@ -66,7 +66,7 @@ History:
 
 ## Usage history: the monitor's usage series (research)
 
-Probed on 2026-12-10, read-only, on `open.bigmodel.cn` with the key of a credit-based `pro` plan (values redacted). It is the same key and host as the quota, and both `Authorization: Bearer <key>` and the bare key are accepted. Not probed: `api.z.ai`, `dev.bigmodel.cn`, a Team plan (`type=2`) and token-based plans. None of this is in Z.ai's API reference; ZCode, Z.ai's own client, reads it for its *Coding Plan* usage page.
+Probed on 2026-12-10, read-only, on `open.bigmodel.cn` with the key of a credit-based `pro` plan (values redacted). It is the same key and host as the quota, and both `Authorization: Bearer <key>` and the bare key are accepted. ZCode's [quota doc](https://github.com/zai-org/ZCode/blob/main/docs/bigmodel-coding-plan-usage-quota.md) and [provider](https://github.com/zai-org/ZCode/blob/main/packages/services/src/usage-stats/providers/bigmodelUsageQuotaProvider.ts) confirm that `api.z.ai` and `open.bigmodel.cn` share the same monitor service, paths and payload (and `zai-org/zai-coding-plugins`'s `query-usage.mjs` queries `/api/monitor/usage/model-usage` identically on both hosts), so `accountUsage` sets `zone: "Asia/Shanghai"` directly instead of gating on `platform`. Not probed live: a Team plan (`type=2`) and token-based plans. None of this is in Z.ai's API reference; ZCode, Z.ai's own client, reads it for its *Coding Plan* usage page.
 
 `GET <host>/api/monitor/usage/model-usage?startTime=…&endTime=…` answers what the account used, per model, as a series.
 
