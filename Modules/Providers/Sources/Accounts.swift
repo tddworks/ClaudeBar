@@ -20,6 +20,9 @@ public final class Accounts {
         /// opt-in to the product too.
         case added(Account, byKey: Bool)
         case removed(Account)
+        /// An added login became the product's own — the person removed the
+        /// default one beside it, and it took the default's place.
+        case promoted(Account)
     }
 
     /// The logins, in the person's order — never empty, one the default.
@@ -33,6 +36,10 @@ public final class Accounts {
     @ObservationIgnored private let makeUsageHistory: ((UsageLog.Definition, String) -> UsageHistory)?
     /// Where what happened goes — given once by the provider.
     @ObservationIgnored private var onChange: (Change) -> Void = { _ in }
+    /// The plain login's usage history and guest passes — handed to whoever
+    /// is the default, so a login promoted to it takes them over.
+    @ObservationIgnored private var plainHistory: UsageHistory?
+    @ObservationIgnored private var plainPasses: GuestPasses?
 
     init(definition: ProviderDefinition, settings: any MultiAccountSettingsRepository, configuration: Configuration,
          folders: any LoginFolders, makeDataSource: @escaping (DataSourceDefinition, String) -> DataSource,
@@ -53,6 +60,8 @@ public final class Accounts {
         let label = settings.defaultAccountLabel(forProvider: id) ?? ""
         logins = [Account(definition: definition, settings: settings, login: ProviderAccount(providerId: id, label: label),
                           values: [:], usageHistory: plainHistory, guestPasses: guestPasses)]
+        self.plainHistory = plainHistory
+        self.plainPasses = guestPasses
         for config in saved { attach(config) }
         let order = settings.accountOrder(forProvider: id)
         logins = logins.enumerated().sorted { lhs, rhs in
@@ -210,12 +219,22 @@ public final class Accounts {
     /// *Remove* — forgets the login here and its saved settings, and deletes
     /// the folder only when ClaudeBar made it by signing in. A folder the
     /// person chose is theirs and stays. A default login a CLI owns can't be
-    /// removed; a key-only provider's default is its saved key, so removing
-    /// it forgets the key and leaves the login as the provider's empty slot.
-    public func remove(_ account: Account) {
-        guard canRemove(account) else { return }
+    /// removed; a key-only provider's default is its saved key: removed
+    /// beside others, the first added login takes its place as the product's
+    /// own (returned); removed alone, the key is forgotten and the login
+    /// stays as the provider's empty slot.
+    @discardableResult
+    public func remove(_ account: Account) -> Account? {
+        guard canRemove(account) else { return nil }
+        var promoted: Account?
         if account.isDefault {
-            forgetDefaultLogin(account)
+            if let takingOver = logins.first(where: { !$0.isDefault }) {
+                forgetDefaultLogin(account)
+                logins.removeAll { $0 === account }
+                promoted = promote(takingOver)
+            } else {
+                forgetDefaultLogin(account)
+            }
         } else {
             if let folder = account.folder, folder.goesWithAccount {
                 folders.delete(folder.url)
@@ -229,6 +248,8 @@ public final class Accounts {
         }
         account.usageHistory = nil
         onChange(.removed(account))
+        if let promoted { onChange(.promoted(promoted)) }
+        return promoted
     }
 
     /// *Rename* — the name the person gives a login. Who it is, its values
@@ -306,6 +327,34 @@ public final class Accounts {
         account.isSyncing = false
         account.isPaused = false
         AppLog.providers.info("\(id): forgot the default login's key")
+    }
+
+    /// An added login becomes the product's own: its saved values move to the
+    /// product's settings, its secrets to the product's corner of the vault,
+    /// and a default Account replaces it where it sat — its name, its pause
+    /// and the plain login's history and passes coming with it.
+    private func promote(_ added: Account) -> Account {
+        for setting in definition.accountSettings {
+            let value = configuration.vault?.secret(setting.id, provider: added.id) ?? added.values[setting.id]
+            do {
+                try configuration.set(setting.id, to: value)
+            } catch {
+                AppLog.providers.error("\(id): can't move \(setting.id) to the default login: \(error.localizedDescription)")
+            }
+            configuration.vault?.delete(setting.id, provider: added.id)
+        }
+        settings.setDefaultAccountLabel(added.label.isEmpty ? nil : added.label, forProvider: id)
+        settings.removeAccount(accountId: added.accountId, forProvider: id)
+        let promoted = Account(definition: definition, settings: settings,
+                               login: ProviderAccount(providerId: id, label: added.label, email: added.email),
+                               values: [:], usageHistory: plainHistory, guestPasses: plainPasses)
+        promoted.isPaused = added.isPaused
+        if let index = logins.firstIndex(where: { $0 === added }) {
+            logins[index] = promoted
+        }
+        settings.setAccountOrder(logins.map(\.accountId), forProvider: id)
+        AppLog.providers.info("\(id): promoted an added login to the default")
+        return promoted
     }
 
     /// Two logins never share a path setting — the default login's included.

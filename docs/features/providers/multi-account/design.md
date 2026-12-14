@@ -261,7 +261,7 @@ diff:
 |---|---|---|
 | **Provider** | the product you pay; how to fetch, once for every login | an account |
 | **Account** | one login you pay for: who, its values, what we last saw | a data source; a provider |
-| **default account** | the plain login the CLI already uses; id = provider id. A CLI owns it, so it is never removed; a provider with no CLI has no such owner, and Remove forgets the key it saved | "the first added one" |
+| **default account** | the plain login the CLI already uses; id = provider id. A CLI owns it, so it is never removed. A provider with no CLI has no such owner: removed beside others, the first added login takes its place as the product's own; removed alone, Remove forgets the key it saved and the login stays as the empty slot | "the first added one" |
 | **added account** | a login beside it; id `<provider>.<acct>` | a copy of the provider |
 | **account values** | the account-scope settings that fill `{{account.x}}` — a folder, a login id, a region. The default login's folder is `folder.default` | secrets |
 | **signed in on this Mac** | the default account's sign-in: what every program on the Mac sees — the terminal's CLI, environment variables, fixed paths and Keychain names, browser cookies, local databases and logs. Never an added account's | the default login's folder, which is one of its values |
@@ -495,7 +495,10 @@ not again in `Provider` and not before the cache.
               account.label = "work"
 "Remove"  → provider.remove(account)                     added logins, and a key-only default
               added: settings.removeAccount · vault.delete(each secret field, "<id>.<acct>") · bound/refreshTasks dropped
-              key-only default (no CLI): forget its account settings, its name and its kept usage;
+              key-only default (no CLI) beside others: forget its account settings, its name and its kept usage,
+                and promote the first added login to the default — its values move to the product's settings,
+                its secrets to the product's vault corner; its label and pause stay, and the row is gone
+              key-only default (no CLI) alone: forget its account settings, its name and its kept usage;
                 the login stays as the provider's empty slot (a product always has one login)
               config.madeBy == .signIn → its folder is deleted too (ClaudeBar made it, nobody else uses it)
               a folder the person chose, and the CLI's own files, are never touched
@@ -695,7 +698,7 @@ on Add Account:       no listed login's identity isSame, or "already listed"
 | one refresh per account in flight; a failed refresh keeps the last usage; a **paused login is never fetched** — the lifecycle says so before it spends a CLI or a request, and answers `UsageError.paused` | `Provider.refresh` |
 | today's usage is read from one login's local logs — Claude's default login's — so only that login shows it; guest passes likewise | `UsageHistory` (keyed by lineup id) · `Account.guestPasses` |
 | removing deletes only what ClaudeBar made — the account's settings, its vault corner, and its folder when it goes with the account; never a folder the person chose or the CLI's files | `Provider.remove`, asking `SignedInFolder.goesWithAccount` |
-| a login a CLI owns is never removed; a provider with no CLI can remove its default login, which forgets the key and name ClaudeBar saved and leaves the login as the product's empty slot | `Accounts` (`remove(_:)` · `canRemove(_:)`) |
+| a login a CLI owns is never removed; a provider with no CLI can remove its default login — beside others, the first added login is promoted to the default and its values and secrets move to the product's scope; alone, the key and name are forgotten and the login stays as the product's empty slot | `Accounts` (`remove(_:)` · `canRemove(_:)`) |
 | a data source whose key lookup ClaudeBar cannot see (`fetch: script`) says whose `identity` it reads, or the definition is refused on load | `ProviderDefinition` validation (`DefinitionError`) |
 | the data source choice is the provider's; a login without it (an added login, where it reads only this Mac) uses the next on the fallback chain, and its usage says which | `Provider` |
 | a menu bar name is shortened for width and never widens to a full email | `MenuBarAccountName` (App) |
@@ -834,8 +837,10 @@ and *who owns the thing?* — never from what is easiest to build.
   That is ClaudeBar's word for the login the CLI already uses. *Rename* works
   on every account. A default login a CLI owns refuses *Remove*, because that
   login belongs to the CLI. A provider with no CLI has no such owner: its
-  default is the key ClaudeBar saved, so *Remove* forgets that key and leaves
-  the login as the product's empty slot. (§3.4)
+  default is the key ClaudeBar saved, so *Remove* forgets that key — and when
+  another login remains, that login becomes the default (its key the
+  product's own) and the row is gone; alone, the login stays as the product's
+  empty slot. (§3.4)
 - ~~**"Primary" account, for the menu bar icon?**~~ **No. The menu bar
   already says which accounts it shows, through pins.** The concept used
   *Primary* to mean *"this one drives the icon"*. Today the person picks up

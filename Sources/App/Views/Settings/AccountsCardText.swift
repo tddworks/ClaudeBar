@@ -50,6 +50,9 @@ struct AccountsCardText {
 
     func removeMessage(for account: Account) -> String {
         if account.isDefault {
+            if let next = provider.accounts.first(where: { !$0.isDefault }) {
+                return "Removes the key ClaudeBar saved for \(account.displayName). \(next.displayName) becomes the default account."
+            }
             return "Forgets the key ClaudeBar saved for \(account.displayName). A key in your environment or in another app's settings stays where it is."
         }
         if account.madeBy == .form, signedInFolder(of: account) == nil {
