@@ -191,5 +191,5 @@ the leaderboard, the webhook, the local API.
 | adding the two counts in a recap or on the leaderboard | one request can be in both |
 | a ledger, window planning, a lookback | the vendor keeps the history; two asks cover 30 days |
 | a year heatmap for the account | twelve asks and a ledger, and nobody has asked |
-| Z.ai on `api.z.ai`, `dev.bigmodel.cn` | not probed: no known clock, no account usage |
+| Z.ai on `api.z.ai` | not probed: no known clock, no account usage |
 | DeepSeek, OpenAI, Anthropic | DeepSeek takes the web sign-in's token; the others an admin key |

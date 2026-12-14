@@ -17,8 +17,7 @@
     { "id": "platform", "label": "Platform", "scope": "account", "default": "zai",
       "kind": { "choice": [
         { "id": "zai", "label": "Z.ai (api.z.ai)", "host": "api.z.ai" },
-        { "id": "zhipu", "label": "Zhipu (open.bigmodel.cn)", "host": "open.bigmodel.cn", "zone": "Asia/Shanghai" },
-        { "id": "dev", "label": "Zhipu dev (dev.bigmodel.cn)", "host": "dev.bigmodel.cn" }
+        { "id": "zhipu", "label": "Zhipu (open.bigmodel.cn)", "host": "open.bigmodel.cn", "zone": "Asia/Shanghai" }
       ] } },
     { "id": "configPath", "label": "Claude settings file", "default": "~/.claude/settings.json", "kind": "path" },
     { "id": "glmAuthEnvVar", "label": "Environment variable", "default": "ZAI_API_KEY" }
@@ -38,7 +37,7 @@
               "token": ["$.env.ANTHROPIC_AUTH_TOKEN", "$.providers.0.api_key", "$.api_key"],
               "baseURL": ["$.env.ANTHROPIC_BASE_URL", "$.providers.0.base_url"]
             },
-            "match": { "baseURL": "^https?://(api\\.z\\.ai|open\\.bigmodel\\.cn|dev\\.bigmodel\\.cn)(/|:|$)" }
+            "match": { "baseURL": "^https?://(api\\.z\\.ai|open\\.bigmodel\\.cn)(/|:|$)" }
           },
           { "environment": "{{setting.glmAuthEnvVar}}", "loginShell": true, "with": { "baseURL": "https://{{setting.platform.host}}" } }
         ]

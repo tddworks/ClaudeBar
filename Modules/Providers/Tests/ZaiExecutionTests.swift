@@ -67,11 +67,20 @@ struct ZaiExecutionTests {
         #expect(seen.key == "Bearer saved")
     }
 
-    @Test(arguments: [("zhipu", "open.bigmodel.cn"), ("dev", "dev.bigmodel.cn")])
-    func `should ask the chosen platform's host with the saved key`(_ platform: String, _ host: String) async throws {
+    @Test func `should offer only the public Z.ai and Zhipu platforms`() throws {
+        let definition = try ProviderFactory.builtIn("zai")
+        let platform = try #require(definition.settings.first { $0.id == "platform" })
+        guard case .choice(let options) = platform.kind else {
+            Issue.record("Expected platform to be a choice setting")
+            return
+        }
+        #expect(options.map(\.id) == ["zai", "zhipu"])
+    }
+
+    @Test func `should ask the chosen platform's host with the saved key`() async throws {
         let seen = Seen()
-        _ = try await make(platform: platform, vault: MemoryVault(["zai.apiKey": "saved"]), seen: seen).refreshPlain()
-        #expect(seen.host == host)
+        _ = try await make(platform: "zhipu", vault: MemoryVault(["zai.apiKey": "saved"]), seen: seen).refreshPlain()
+        #expect(seen.host == "open.bigmodel.cn")
     }
 
     @Test func `should use Claude Code's key and host when Claude Code's settings point at Z.ai`() async throws {
@@ -97,9 +106,10 @@ struct ZaiExecutionTests {
         #expect(seen.key == nil)
     }
 
-    @Test func `should never send the key when Claude Code points at a look-alike of Z.ai's host`() async throws {
+    @Test(arguments: ["https://api.z.ai.example.com", "https://dev.bigmodel.cn/api/anthropic"])
+    func `should never send the key when Claude Code points at a non-public or look-alike host`(_ baseURL: String) async throws {
         let seen = Seen()
-        let config = ["env": ["ANTHROPIC_AUTH_TOKEN": "key", "ANTHROPIC_BASE_URL": "https://api.z.ai.example.com"]]
+        let config = ["env": ["ANTHROPIC_AUTH_TOKEN": "key", "ANTHROPIC_BASE_URL": baseURL]]
         await #expect(throws: UsageError.self) { try await make(config: config, seen: seen).refreshPlain() }
         #expect(seen.key == nil)
     }
