@@ -169,6 +169,44 @@ struct DatabaseFetchTests {
         #expect(throws: DecodingError.self) { try JSONDecoder().decode(SQLiteCall.self, from: Data(json.utf8)) }
     }
 
+    // MARK: - A key whose table came with a newer version of the app
+
+    private static let keyInNewTable = #"{"path":"~/state.vscdb","queries":[{"requires":["keys"],"query":"SELECT key AS token FROM keys"}],"fields":{"token":"$.token"}}"#
+
+    private func reader(_ json: String) throws -> SQLiteReader {
+        SQLiteReader(file: try JSONDecoder().decode(SQLiteCredential.self, from: Data(json.utf8)),
+                     homeDirectory: root, environment: { _ in nil })
+    }
+
+    @Test
+    func `should find the key when the database has the table it is kept in`() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try database("CREATE TABLE keys(key TEXT); INSERT INTO keys VALUES ('new-key');")
+
+        #expect(try reader(Self.keyInNewTable).find()?.credential.token == "new-key")
+    }
+
+    @Test
+    func `should look for the key in the next place when the database has no table for it`() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try database("CREATE TABLE other(v TEXT); INSERT INTO other VALUES ('next-key');")
+        let next = #"{"path":"~/state.vscdb","query":"SELECT v AS token FROM other","fields":{"token":"$.token"}}"#
+
+        #expect(try reader(Self.keyInNewTable).find() == nil)
+        #expect(try FirstOfReader(readers: [reader(Self.keyInNewTable), reader(next)]).find()?.credential.token == "next-key")
+    }
+
+    @Test(arguments: [
+        keyInNewTable,
+        #"{"path":"~/a.db","query":"SELECT 1 AS token","fields":{"token":"$.token"},"hint":"Sign in again in Acme."}"#,
+    ])
+    func `should keep a key lookup in a database as it was written`(_ json: String) throws {
+        let lookup = try JSONDecoder().decode(SQLiteCredential.self, from: Data(json.utf8))
+        let written = try JSONSerialization.jsonObject(with: JSONEncoder().encode(lookup)) as? NSDictionary
+
+        #expect(written == (try JSONSerialization.jsonObject(with: Data(json.utf8)) as? NSDictionary))
+    }
+
     @Test
     func `should find a key an app stored as a UTF-16 BLOB`() throws {
         defer { try? FileManager.default.removeItem(at: root) }

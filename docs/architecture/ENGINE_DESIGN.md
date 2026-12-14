@@ -495,7 +495,10 @@ stays inside the fetch: the data source, its kind and the chain don't
 change when the app moves its tables again. It is
 never a version flag: the question is which tables this store has, not
 which release wrote it. A plain `query` is one query that requires
-nothing. It runs on the one SQLite
+nothing. The `sqlite` key lookup holds the same call, so an app that moved
+its keys to a new table says so the same way: a database with none of the
+tables has no key, and `firstOf` looks in the next place
+([#768](https://github.com/tddworks/ClaudeBar/issues/768)). It runs on the one SQLite
 vendored in `Vendor/CSQLite` ([#570](https://github.com/tddworks/ClaudeBar/issues/570)),
 built so a query reads as it did on the Mac's own SQLite: a double-quoted
 string is text (`SQLITE_DQS=3`) and the math functions are there.

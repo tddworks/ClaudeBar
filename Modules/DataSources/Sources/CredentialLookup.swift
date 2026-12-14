@@ -102,20 +102,39 @@ public struct BrowserStorageCredential: Sendable, Equatable, Codable {
 /// `{ "path": "~/…/state.vscdb", "query": "SELECT value AS token FROM …",
 /// "fields": { "token": "$.token" }, "hint": "Sign in again in Acme." }` — the
 /// first row's columns, read like a JSON object. The query must not change
-/// the database; one that would is refused.
+/// the database; one that would is refused. An app that moved its keys to a
+/// new table lists `queries` as a `sqlite` fetch does; a database with none
+/// of their tables has no key, and the next place is looked in (#768).
 public struct SQLiteCredential: Sendable, Equatable, Codable {
-    public let path: PathPattern
-    public let query: String
+    public let call: SQLiteCall
     public let fields: [String: String]
     /// What to do when no key answers — the app that owns the database.
     public let hint: String?
 
+    public var path: PathPattern { call.path }
+
     public init(path: PathPattern, query: String, fields: [String: String], hint: String? = nil) {
-        self.path = path
-        self.query = query
+        call = SQLiteCall(path: path, query: query)
         self.fields = fields
         self.hint = hint
     }
+
+    public init(from decoder: Decoder) throws {
+        call = try SQLiteCall(from: decoder)
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        fields = try container.decode([String: String].self, forKey: .fields)
+        hint = try container.decodeIfPresent(String.self, forKey: .hint)
+    }
+
+    /// The call is written flat, beside `fields` and `hint`.
+    public func encode(to encoder: Encoder) throws {
+        try call.encode(to: encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(fields, forKey: .fields)
+        try container.encodeIfPresent(hint, forKey: .hint)
+    }
+
+    private enum CodingKeys: String, CodingKey { case fields, hint }
 }
 
 /// `match`: a value must match its pattern, or the lookup has no key — a
