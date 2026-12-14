@@ -467,6 +467,28 @@ struct ClaudeUsageScreenTests {
         #expect(snapshot.weeklyQuota?.resetsAt == utc(2026, 12, 24, 20, 59))
     }
 
+    static let resetWithWindowProgressOutput = """
+    Current session
+    █████ 10% used
+    Resets 11:30am (America/Toronto) · 1h 49m of 5h
+
+    Current week (all models)
+    █████▌ 11% used
+    Resets Dec 18 at 10pm (America/Toronto) · day 2 of 7
+    """
+
+    @Test
+    func `should know the reset moment when the CLI prints how far into the window it is`() throws {
+        // 08:20 in Toronto, Dec 13: the session resets at 11:30 today, not 1h 49m from now.
+        let now = utc(2026, 12, 13, 13, 20)
+        let snapshot = try read(Self.resetWithWindowProgressOutput, now: now)
+
+        #expect(snapshot.sessionQuota?.resetsAt == utc(2026, 12, 13, 16, 30))
+        #expect(snapshot.sessionQuota?.resetText == "Resets 11:30am (America/Toronto)")
+        #expect(snapshot.weeklyQuota?.resetsAt == utc(2026, 12, 19, 3, 0))
+        #expect(snapshot.weeklyQuota?.resetText == "Resets Dec 18 at 10pm (America/Toronto)")
+    }
+
     @Test
     func `should place a reset date already past this year in next year`() throws {
         // "Resets Jan 15, 3:30pm (America/Los_Angeles)" — past this year, so next year

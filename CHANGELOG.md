@@ -12,6 +12,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.5.39] - 2026-12-14
+
+### Fixed
+- **Claude's weekly card shows its pace marker again**: newer Claude Code CLIs print how far into each window you are after the reset time, so ClaudeBar lost the weekly reset and read the session's time used as its time left. Both now count down to the real reset. ([#771](https://github.com/tddworks/ClaudeBar/pull/771))
+- **A key-only product's Default account goes away when you remove it**: Remove… beside other logins now deletes the row — the first added login becomes the Default account, its key the product's own. Removed alone, the empty slot stays. ([#763](https://github.com/tddworks/ClaudeBar/issues/763))
+- **Kimi shows your quotas again**: ClaudeBar opened from Finder or at login couldn't find `kimi` where its installer puts it, and showed no data. With Kimi Code 2.10 it also showed the 5-hour limit as the monthly one; each now has its own numbers. ([#767](https://github.com/tddworks/ClaudeBar/issues/767))
+
+---
+
 ## [0.5.38] - 2026-12-12
 
 ### Fixed
@@ -557,7 +566,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [0.4](docs/changelog/0.4.md) · [0.3](docs/changelog/0.3.md) · [0.2](docs/changelog/0.2.md) · [0.1](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.38...HEAD
+[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.39...HEAD
+[0.5.39]: https://github.com/tddworks/ClaudeBar/compare/v0.5.38...v0.5.39
 [0.5.38]: https://github.com/tddworks/ClaudeBar/compare/v0.5.37...v0.5.38
 [0.5.37]: https://github.com/tddworks/ClaudeBar/compare/v0.5.36...v0.5.37
 [0.5.36]: https://github.com/tddworks/ClaudeBar/compare/v0.5.35...v0.5.36

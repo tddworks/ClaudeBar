@@ -245,6 +245,14 @@ function deduplicate(text) {
   return text;
 }
 
+// Newer CLIs follow the reset with how far into the window it is: "Resets
+// 11:30am (America/Toronto) · 1h 49m of 5h", "… · day 2 of 7". That count is
+// time already gone, not time left, so it is cut before the reset is read.
+function withoutWindowProgress(text) {
+  if (text === null || text === undefined) return text;
+  return text.replace(/(resets[^·]*?)\s*·.*$/i, "$1");
+}
+
 function cleanResetText(text) {
   if (text === null || text === undefined) return null;
   var trimmed = text.trim();
@@ -260,6 +268,7 @@ function quota(type, name, percentLeft, reset) {
   var q = { type: type, percentRemaining: percentLeft };
   q.windowSeconds = type === "session" ? SESSION_SECONDS : WEEK_SECONDS;
   if (name) q.name = name;
+  reset = withoutWindowProgress(reset);
   var cleaned = cleanResetText(reset);
   if (cleaned !== null) q.resetText = cleaned;
   if (reset !== null && reset !== undefined) {

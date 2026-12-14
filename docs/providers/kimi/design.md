@@ -18,6 +18,14 @@ ClaudeBar starts `kimi` with no arguments in a PTY (the TUI needs a terminal), w
 
 The default login's folder is `${KIMI_CODE_HOME:-~/.kimi-code}`, the current Kimi Code data root. The archived Python CLI's `~/.kimi` remains available as an explicitly chosen folder; an existing saved folder is unchanged.
 
+### Reading the screen
+
+The fetch asks for a `rendered` screen: a terminal emulator draws the output before `kimi-cli.js` reads it. Checked live with Kimi Code 2.10.0, which puts each row in place with a cursor move and prints no line break between them. Read raw, the whole panel is one line, so *Monthly limit* took the 5-hour limit's percentage and reset, and the 5-hour limit was missing (#767).
+
+### Finding the CLI
+
+`cli` lists `kimi`, then `~/.kimi-code/bin/kimi` ([ENGINE_DESIGN](../../architecture/ENGINE_DESIGN.md)'s other places). The official installer's default folder is `~/.kimi-code`, and for zsh it adds `bin` to `PATH` only in `~/.zshrc`, which the non-interactive login shell ClaudeBar asks never reads. Without the second place the CLI was found only when ClaudeBar itself started with a `PATH` that had it, such as from a terminal. `KIMI_INSTALL_DIR` moves the program and `KIMI_CODE_HOME` the data, independently, so the place doesn't follow `KIMI_CODE_HOME`; a custom install uses the CLI location setting.
+
 ### Ready markers
 
 | CLI | Marker | Why |
@@ -70,7 +78,7 @@ Parsing rules, line by line:
 - `N% left` is remaining; `N% used` is converted to `100 - N`, clamped at 0. The old format puts the reset in parentheses, the new one doesn't.
 - Reset durations combine `d`, `h`, `m` and `s` parts (`resets in 45s` appears in the new format).
 - **Keep the first line of each type.** The TUI redraws the panel on refresh and resize, which used to produce duplicate quotas.
-- The raw PTY output is parsed line by line; it isn't rendered through `TerminalRenderer` the way Claude's is, and ANSI codes aren't stripped. Stripping was added (`141a065`) and removed the same day (`ceebb1c`) without a recorded reason. If a CLI release starts colouring the percentage or reset text, look here first.
+- The **rendered** screen is parsed line by line: `TerminalRenderer` applies the cursor moves and drops the ANSI codes first, as for Claude ([Reading the screen](#reading-the-screen)), so a line here is a row as a person sees it. Until #767 the raw output was parsed. If a quota goes missing or takes another's numbers, compare the rendered rows with these rules first.
 
 ### Typing `/usage` without losing it
 

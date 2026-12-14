@@ -147,8 +147,8 @@ public final class Provider {
             if byKey { isEnabled = true }
         case .removed(let account):
             // The default login stays as its product's empty slot when its key
-            // is forgotten, so what it asks for a usage is re-read with the key
-            // the person saves next; an added one is gone with its usage.
+            // is forgotten alone, so what it asks for a usage is re-read with
+            // the key the person saves next; an added one is gone with its usage.
             if !account.isDefault {
                 account.accountUsage = nil
                 inUse?.forget(account)
@@ -156,6 +156,16 @@ public final class Provider {
             bound[account.id] = nil
             refreshTasks[account.id]?.cancel()
             refreshTasks[account.id] = nil
+        case .promoted(let account):
+            // The login that took the default's place is offered what the
+            // default carries (its account usage), and what the login it
+            // replaced kept under its old id is dropped.
+            offerAccountUsage(to: account)
+            for key in bound.keys where !accounts.contains(where: { $0.id == key }) { bound[key] = nil }
+            for key in refreshTasks.keys where !accounts.contains(where: { $0.id == key }) {
+                refreshTasks[key]?.cancel()
+                refreshTasks[key] = nil
+            }
         }
     }
 

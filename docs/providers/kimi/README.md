@@ -16,7 +16,7 @@ Shows your Kimi Code plan quota and 5-hour limit, with reset times. The CLI name
 
 | Mode | Needs | Pick it when |
 |---|---|---|
-| CLI (default) | `kimi` on your login shell's `PATH`, signed in | Almost always |
+| CLI (default) | `kimi` on your login shell's `PATH` or in `~/.kimi-code/bin`, where its installer puts it; signed in | Almost always |
 | API | A browser signed in to the same platform as your account (Full Disk Access), or `KIMI_AUTH_TOKEN` | You don't want to run the CLI, or want request counts and the plan name |
 
 There is no fallback between modes: the one you pick is the only one that runs.
@@ -42,7 +42,8 @@ Kimi runs two separate platforms: **kimi.com** (China) and **kimi.ai** (internat
 - **`KIMI_AUTH_TOKEN` must be in ClaudeBar's own environment.** It's read from the app process, so a variable exported only in `~/.zshrc` isn't seen when ClaudeBar starts from Finder or at login.
 - **"Run `kimi` and sign in with /login"** means the CLI answered `/usage` with "Authorization failed". Sign in again in a terminal.
 - **"No quota data found in Kimi CLI output"** means `/usage` didn't print a quota line within 15 seconds. Run `kimi` in a terminal and check that you're signed in and `/usage` works there. The `/usage` layout changed twice since the probe shipped (kimi CLI 0.36, then 2.x); current ClaudeBar reads all three layouts, and runs the CLI in its own folder so the one-time "Trust this folder?" or "Trust this project?" prompt can't eat the typed `/usage` — update ClaudeBar if you're on an older version.
-- **A newly installed CLI can take up to two minutes to be noticed**, because ClaudeBar caches a "not found" result for that long.
+- **Kimi shows nothing, with no error, when its CLI isn't found.** The installer adds its folder to `PATH` only in `~/.zshrc` for zsh, which ClaudeBar's login-shell lookup doesn't read, so ClaudeBar also looks in `~/.kimi-code/bin`. If you installed it elsewhere (`KIMI_INSTALL_DIR`), set the CLI location in Kimi's settings.
+- **A newly installed CLI can take up to two minutes to be noticed**, because ClaudeBar caches a "not found" result for that long. If its folder is only on the `PATH` in `~/.zshrc`, restart ClaudeBar after installing: it looks in `~/.kimi-code/bin` when it starts.
 - **"Key needed" on the API** means the platform rejected the cookie (HTTP 401/403). Sign in to the matching platform again in your browser (kimi.com or kimi.ai, per your Region setting).
 - **An added login needs a folder of its own.** The default login's folder and another listed login's are refused, `~` included. A path you type with `~` is saved as the full folder, because the CLI can't expand it.
 
