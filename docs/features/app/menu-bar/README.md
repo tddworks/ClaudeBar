@@ -28,7 +28,7 @@ The Providers card only appears once percentage or duration is on. Only provider
 | With a secondary quota | `5h 62% · 4:40 \| 7d 34% · 2d` |
 
 - **Quota Display** (top of the pane) picks what the percentage means: remaining or used. The third, gauge-icon choice is Pace: popover cards show "Running hot" / "On track" / "Room to spare", and the menu bar shows the remaining percentage.
-- With two windows, each one starts with a short name: `5h` for a session window, `7d` for a weekly one, or the quota's own name (`Fable`, `Opus`) — see [Name your own label](#name-your-own-label). The label takes the worse of the two statuses, and **Stack in Menu Bar** draws them as two smaller lines with their own colors. Stacked text comes in Small, Medium or Large.
+- With two windows, each one starts with a short name: `5h` for a session window, `7d` for a weekly one, or the quota's own name (`Fable`, `Opus`) — see [Name your own label](#name-your-own-label). Each window is tinted by **its own status** in both forms — the one-line `5h 98% \| 7d 20%` and **Stack in Menu Bar**'s two smaller lines — so a healthy window keeps its colour beside a worse one. The readout's overall status stays the worse of the two: that is what the `\|` separators take. Stacked text comes in Small, Medium or Large.
 - With more than one provider, each readout starts with that provider's logo, separated by `|`. Hover the item to see a tooltip with the provider names.
 - With a single provider and a single account there's nothing to tell apart, so by default the readout has no logo, only the numbers. Turn on **Show Provider Logo** (Settings → Menu Bar) to start it with the logo anyway. A logo always appears with a second provider, or when the provider has several enabled accounts (with the account's short name when **Show Names for Multiple Accounts** is on). [Native menu bar icons](#native-menu-bar-icons) changes which logo is drawn, not whether one is.
 - **Show Names for Multiple Accounts** shows short account names beside provider icons when the same provider has more than one enabled account. Turn it off to hide those names and save space. Single accounts never show an account name, regardless of this setting. The hover tooltip shows provider names and quota information; it does not identify a single account.
@@ -56,11 +56,11 @@ A few built-in providers give a window a clearer name of their own (Antigravity 
 - **Add Provider** (a JSON definition): each quota's `type` (`session`, `weekly`, `model`, `time`) and, for `model` and `time`, its `name`.
 - **An extension**: each quota's `type` — `session`, `weekly`, `model:<name>`, or any other text, which becomes its own time-limited quota ([manifest](../../providers/extensions/manifest.md)).
 
-The colour follows each quota's status; the label as a whole takes the worse of its two windows.
+The colour follows each quota's own status, in the single-line and the stacked form alike; the readout as a whole still takes the worse of its two windows — that is what the `\|` separators are tinted with, and what a [Pop chip](#under-the-pop-theme) fills with.
 
 ## Under the Pop theme
 
-With the [Pop theme](../themes/README.md), each provider's readout is drawn as a **candy chip**: a pill in its status colour (mint, butter, coral) with an ink outline and ink text, readable on a light or a dark menu bar. Chips stand on their own, so there's no `|` between providers. A stacked (two-line) readout has no room for a chip and stays as text.
+With the [Pop theme](../themes/README.md), each provider's readout is drawn as a **candy chip**: a pill in its status colour (mint, butter, coral) with an ink outline and ink text, readable on a light or a dark menu bar. Chips stand on their own, so there's no `|` between providers. A chip is one pill per readout, so a dual-window chip keeps the worse of its two windows' statuses as its fill. A stacked (two-line) readout has no room for a chip and stays as text.
 
 ## Native menu bar icons
 
