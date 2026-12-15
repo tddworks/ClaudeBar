@@ -14,7 +14,7 @@ last 24 hours**.
 
 | Provider | Reads |
 |---|---|
-| Z.ai | Z.ai's usage monitor on the **Zhipu** platform (`open.bigmodel.cn`), with the key the quota uses. Other platforms aren't supported yet. See [Z.ai](../../../providers/zai/README.md#account-usage) |
+| Z.ai | Z.ai's usage monitor on both **Z.ai** (`api.z.ai`) and **Zhipu** (`open.bigmodel.cn`), with the key and host the quota uses. See [Z.ai](../../../providers/zai/README.md#account-usage) |
 
 ## Account usage and This Mac
 

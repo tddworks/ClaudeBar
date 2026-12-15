@@ -379,15 +379,35 @@ final class StatusItemLabelDriver {
         if theme.isOutlined {
             // A printed theme's quota is a candy chip: its status colour,
             // inked, ink text — readable on a light or dark menu bar alike.
+            // One pill per readout, so a dual-window chip keeps the worse of
+            // its two windows' statuses as its fill.
             let text = StatusBarPercentageImageRenderer.image(
                 text: label.text, color: theme.textOnStatus, colonVisible: colonVisible
             )
             return StatusBarChipRenderer.chip(text, fill: theme.statusColor(for: label.status),
                                               ink: theme.glassBorder, shadow: theme.cardShadow != nil)
         }
-        return StatusBarPercentageImageRenderer.image(
-            text: label.text, color: theme.menuBarStatusColor(for: label.status, darkMenuBar: dark), colonVisible: colonVisible
-        )
+        // Each window keeps its own status colour here too, as in the stack:
+        // painting the joined text with the label's overall (worse) status
+        // read a healthy window as warning beside a worse one. The " | "
+        // between windows belongs to neither, so it takes the overall status —
+        // the same rule the between-providers separator in `compose` follows.
+        var parts: [NSImage] = []
+        for segment in label.segments {
+            if !parts.isEmpty {
+                parts.append(StatusBarPercentageImageRenderer.image(
+                    text: " | ",
+                    color: theme.menuBarStatusColor(for: label.status, darkMenuBar: dark),
+                    colonVisible: colonVisible
+                ))
+            }
+            parts.append(StatusBarPercentageImageRenderer.image(
+                text: segment.text,
+                color: theme.menuBarStatusColor(for: segment.status, darkMenuBar: dark),
+                colonVisible: colonVisible
+            ))
+        }
+        return hStack(parts, spacing: 0)
     }
 
     /// Template assets contain only the mark, never the colored tile. Custom or
