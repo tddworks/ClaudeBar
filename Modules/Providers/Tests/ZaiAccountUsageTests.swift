@@ -9,8 +9,8 @@ import Quotas
 import Testing
 
 /// Z.ai's account usage, the shipped definition on stubbed connections: the
-/// monitor's `model-usage` series on the Zhipu platform, with the quota's own
-/// key, on Shanghai's clock ([Z.ai design](../../../docs/providers/zai/design.md)).
+/// monitor's `model-usage` series on any Z.ai / Zhipu platform, with the
+/// quota's own key, on Shanghai's clock ([Z.ai design](../../../docs/providers/zai/design.md)).
 @MainActor @Suite
 struct ZaiAccountUsageTests {
     /// The monitor's answer, columns: yesterday and today on Shanghai's
@@ -39,8 +39,20 @@ struct ZaiAccountUsageTests {
         var usage: [URLRequest] { lock.withLock { made.filter { $0.url?.path == "/api/monitor/usage/model-usage" } } }
     }
 
-    private func make(platform: String, body: String? = nil, asked: Asked) throws -> Provider {
+    private func make(
+        platform: String,
+        body: String? = nil,
+        config: [String: Any]? = nil,
+        vault: MemoryVault = MemoryVault(["zai.apiKey": "saved"]),
+        asked: Asked
+    ) throws -> Provider {
         let body = body ?? Self.daily
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        if let config {
+            let folder = home.appendingPathComponent(".claude")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: config).write(to: folder.appendingPathComponent("settings.json"))
+        }
         let network = MockNetworkClient()
         given(network).request(.any).willProduce { @Sendable request in
             asked.record(request)
@@ -48,25 +60,25 @@ struct ZaiAccountUsageTests {
         }
         let settings = InMemoryProviderSettings()
         settings.setValue(platform, "platform", forProvider: "zai")
-        let vault = MemoryVault(["zai.apiKey": "saved"])
         let definition = try ProviderFactory.builtIn("zai")
         return Provider(definition: definition, settings: settings, makeDataSource: { source, login in
             DataSources.make(source, providerId: definition.id, cliExecutor: MockCLIExecutor(), network: network,
                              makeTransport: { _, _, _, _ in MockRPCTransport() }, scripts: ProviderFactory.builtInScripts,
                              secrets: vault.scoped(to: login), environment: { _ in nil },
-                             homeDirectory: FileManager.default.temporaryDirectory, now: { Date() })
+                             homeDirectory: home, now: { Date() })
         }, vault: vault)
     }
 
-    @Test func `should read the account's usage from the Zhipu monitor with the quota's key, on Shanghai's clock`() async throws {
+    @Test(arguments: [("zai", "api.z.ai"), ("zhipu", "open.bigmodel.cn")])
+    func `should read the account's usage from the chosen platform's monitor with the quota's key, on Shanghai's clock`(_ platform: String, _ host: String) async throws {
         let asked = Asked()
-        let zai = try make(platform: "zhipu", asked: asked)
+        let zai = try make(platform: platform, asked: asked)
         let usage = try #require(zai.defaultAccount.accountUsage)
 
         await usage.read()
 
         let request = try #require(asked.usage.first)
-        #expect(request.url?.host == "open.bigmodel.cn")
+        #expect(request.url?.host == host)
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer saved")
         #expect(request.url?.query?.contains("startTime=") == true)
         #expect(usage.calendar?.timeZone.identifier == "Asia/Shanghai")
@@ -125,15 +137,19 @@ struct ZaiAccountUsageTests {
         #expect(error.step == .mapping)
     }
 
-    @Test func `should ask nothing on a platform whose monitor isn't probed`() async throws {
+    @Test func `should read the account's usage from Claude Code's host even when Platform is left at Z.ai`() async throws {
         let asked = Asked()
-        let zai = try make(platform: "zai", asked: asked)
+        let config = ["env": ["ANTHROPIC_AUTH_TOKEN": "from-config", "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic"]]
+        let zai = try make(platform: "zai", config: config, vault: MemoryVault(), asked: asked)
         let usage = try #require(zai.defaultAccount.accountUsage)
 
         await usage.read()
 
-        #expect(asked.usage.isEmpty)
-        #expect(usage.sync == .notRead)
+        let request = try #require(asked.usage.first)
+        #expect(request.url?.host == "open.bigmodel.cn")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer from-config")
+        #expect(usage.calendar?.timeZone.identifier == "Asia/Shanghai")
+        #expect(usage.sync != .notRead)
     }
 
 }
