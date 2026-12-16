@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.5.40] - 2026-12-16
+
 ### Removed
 - **Breaking:** Z.ai's `Zhipu dev (dev.bigmodel.cn)` platform and settings-file match were removed (it is an unreachable private host). Pick **Z.ai** (`api.z.ai`) or **Zhipu** (`open.bigmodel.cn`) in Settings and update `~/.claude/settings.json` if it points there. ([#775](https://github.com/tddworks/ClaudeBar/pull/775))
 
@@ -572,7 +576,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [0.4](docs/changelog/0.4.md) · [0.3](docs/changelog/0.3.md) · [0.2](docs/changelog/0.2.md) · [0.1](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.39...HEAD
+[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.40...HEAD
+[0.5.40]: https://github.com/tddworks/ClaudeBar/compare/v0.5.39...v0.5.40
 [0.5.39]: https://github.com/tddworks/ClaudeBar/compare/v0.5.38...v0.5.39
 [0.5.38]: https://github.com/tddworks/ClaudeBar/compare/v0.5.37...v0.5.38
 [0.5.37]: https://github.com/tddworks/ClaudeBar/compare/v0.5.36...v0.5.37
