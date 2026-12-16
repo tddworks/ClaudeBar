@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- **Breaking:** Z.ai's `Zhipu dev (dev.bigmodel.cn)` platform and settings-file match were removed (it is an unreachable private host). Pick **Z.ai** (`api.z.ai`) or **Zhipu** (`open.bigmodel.cn`) in Settings and update `~/.claude/settings.json` if it points there. ([#775](https://github.com/tddworks/ClaudeBar/pull/775))
+
 ### Fixed
 - **Z.ai shows account usage on every platform**: account usage previously read only when Platform was set to Zhipu, leaving Z.ai (`api.z.ai`) and Claude Code settings blank. It now reads from whichever Z.ai or Zhipu host your key uses, on the same Shanghai clock. ([#774](https://github.com/tddworks/ClaudeBar/pull/774))
 - **The single-line menu bar readout gives each window its own colour**: with two quota windows on one line, a healthy window was painted in the worse window's colour; only the stacked form tinted per window. Both forms do now. ([#773](https://github.com/tddworks/ClaudeBar/pull/773))

@@ -10,14 +10,13 @@ Research notes for Z.ai (GLM Coding Plan), from the code, [#22](https://github.c
 |---|---|
 | `api.z.ai` | `https://api.z.ai` |
 | `open.bigmodel.cn` | `https://open.bigmodel.cn` (Zhipu) |
-| `dev.bigmodel.cn` | `https://dev.bigmodel.cn` |
 
 ## As data
 
 Z.ai is `Modules/Providers/Resources/Providers/zai.json` and `zai-usage.js`, run by the generic [engine](../../architecture/ENGINE_DESIGN.md); no Swift names it. Ported from #392.
 
 - **The key and its host travel together.** The credential is a `firstOf`: the saved `apiKey` setting, Claude Code's settings file, then an environment variable. Each one yields a `token` and a `baseURL`, and the request goes to `https://{{baseURL#host}}/api/monitor/usage/quota/limit`. A saved key or an environment key gets its `baseURL` from the `platform` choice setting (`with`); the file gives its own.
-- **A file key is used only for a Z.ai host.** `jsonFile` reads `env.ANTHROPIC_AUTH_TOKEN`/`env.ANTHROPIC_BASE_URL`, then `providers[0].api_key`/`base_url`, then top-level `api_key`; `match` refuses the record unless `baseURL` is on `api.z.ai`, `open.bigmodel.cn` or `dev.bigmodel.cn` (anchored, so `api.z.ai.example.com` is not one). The old probe also searched the whole file for a host, which could pair one entry's key with another's URL; that's gone, as is the `claude`-on-PATH check, which the quota API never needed.
+- **A file key is used only for a Z.ai host.** `jsonFile` reads `env.ANTHROPIC_AUTH_TOKEN`/`env.ANTHROPIC_BASE_URL`, then `providers[0].api_key`/`base_url`, then top-level `api_key`; `match` refuses the record unless `baseURL` is on `api.z.ai` or `open.bigmodel.cn` (anchored, so `api.z.ai.example.com` is not one). The old probe also searched the whole file for a host, which could pair one entry's key with another's URL; that's gone, as is the `claude`-on-PATH check, which the quota API never needed.
 - **Environment.** `glmAuthEnvVar` defaults to `ZAI_API_KEY`. The lookup says `"loginShell": true`, so the engine's login-shell port reads it: the app's environment first, then the login shell through `ShellEnvironment` and `LoginShellEnvironment`, whose name check and markers are unchanged (#170). Only this lookup asks the shell — availability checks run the same lookup, and no other provider's lookup waits for a shell.
 - **Errors.** 401 and 403 are *Key needed*; no key anywhere is *Key needed*.
 - **Accounts.** An added account is a key and a platform; the file and the environment are this Mac's, so it never reads them (#577).
