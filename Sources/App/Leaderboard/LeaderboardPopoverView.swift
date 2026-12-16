@@ -449,33 +449,10 @@ struct LeaderboardStandingsView: View {
                     .help("Share your rank as an image")
                 }
             }
-            HStack(alignment: .center, spacing: 12) {
-                OutlinedNumber(text: you.map { "#\($0.rank)" } ?? "–", size: 42, color: theme.accentPrimary)
-                    .accessibilityLabel(you.map { "Rank \($0.rank)" } ?? "Not ranked yet")
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Text(membership.username.map { leaderboardName($0.value, hidden: settings.hideLeaderboardName) } ?? "")
-                            .font(theme.font(size: 15, weight: .bold))
-                            .foregroundStyle(theme.textPrimary)
-                            .lineLimit(1)
-                        // Like every eye in the popover: masks the text beside it on screen.
-                        PrivacyEyeBadge(isHidden: $settings.hideLeaderboardName, what: "your username")
-                    }
-                    Text(tokensLine)
-                        .font(theme.font(size: 12, weight: .semibold))
-                        .foregroundStyle(theme.textSecondary)
-                    if let gap = gapLine {
-                        Text(gap)
-                            .font(theme.font(size: 11, weight: .medium))
-                            .foregroundStyle(theme.textTertiary)
-                    }
-                }
-                Spacer(minLength: 8)
-                if let you, !you.byProvider.isEmpty {
-                    YourMix(byProvider: you.byProvider, monitor: monitor)
-                        .frame(width: 112)
-                }
-            }
+            YourRankLine(you: you,
+                         name: membership.username.map { leaderboardName($0.value, hidden: settings.hideLeaderboardName) } ?? "",
+                         hidesName: $settings.hideLeaderboardName,
+                         tokensLine: tokensLine, gapLine: gapLine, monitor: monitor)
         }
     }
 
@@ -566,6 +543,59 @@ struct LeaderboardStandingsView: View {
         case 1_000_000...: String(format: "%.1fM", Double(count) / 1e6)
         case 1_000...: String(format: "%.1fK", Double(count) / 1e3)
         default: "\(count)"
+        }
+    }
+}
+
+/// *Your rank*'s big line: your place, your name with its eye, your tokens
+/// and the gap to the place above, and *YOUR MIX* beside them. The rank reads
+/// whole on one line, "#122" as much as "#7": the lines beside it give way,
+/// the name cut short and the other two shrunk a little.
+struct YourRankLine: View {
+    /// You on this board, when ranked.
+    let you: Board.Member?
+    /// Your username as the popover prints it, masked when hidden.
+    let name: String
+    /// The eye beside your name: hides it on screen.
+    @Binding var hidesName: Bool
+    let tokensLine: String
+    let gapLine: String?
+    let monitor: QuotaMonitor
+
+    @Environment(\.appTheme) private var theme
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            OutlinedNumber(text: you.map { "#\($0.rank)" } ?? "–", size: 42, color: theme.accentPrimary)
+                .lineLimit(1).fixedSize()
+                .accessibilityLabel(you.map { "Rank \($0.rank)" } ?? "Not ranked yet")
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(name)
+                        .font(theme.font(size: 15, weight: .bold))
+                        .foregroundStyle(theme.textPrimary)
+                        .lineLimit(1)
+                    // Like every eye in the popover: masks the text beside it on screen.
+                    PrivacyEyeBadge(isHidden: $hidesName, what: "your username")
+                }
+                Text(tokensLine)
+                    .font(theme.font(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.textSecondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                if let gap = gapLine {
+                    Text(gap)
+                        .font(theme.font(size: 11, weight: .medium))
+                        .foregroundStyle(theme.textTertiary)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
+            }
+            .layoutPriority(1)
+            // The stack's spacing still keeps the columns apart.
+            Spacer(minLength: 0)
+            if let you, !you.byProvider.isEmpty {
+                YourMix(byProvider: you.byProvider, monitor: monitor)
+                    .frame(width: 112)
+            }
         }
     }
 }

@@ -31,7 +31,8 @@ struct LeaderboardBoardCard: View {
 
     /// Rows visible before the list scrolls; the card keeps this height.
     static let visibleRows = 7
-    private static let rowHeight: CGFloat = 30
+    /// Each row's height.
+    static let rowHeight: CGFloat = 30
     private static let rowSpacing: CGFloat = 6
     /// Room round each row for its outline, inside the list's clip.
     private static let inset: CGFloat = 2
@@ -174,8 +175,7 @@ struct LeaderboardBoardCard: View {
         let fraction = min(1, max(0, Double(member.total) / Double(leader)))
         let shape = RoundedRectangle(cornerRadius: 8)
         return HStack(spacing: 8) {
-            OutlinedNumber(text: "\(member.rank)", size: 15, color: member.rank <= 3 ? theme.statusWarning : nil)
-                .frame(width: 22)
+            PlaceNumber(rank: member.rank)
             Text(isMe ? leaderboardName(member.username, hidden: hidesMyName) : "@" + member.username)
                 .font(theme.font(size: 12, weight: .bold))
                 .foregroundStyle(theme.textPrimary)
@@ -229,6 +229,21 @@ struct LeaderboardBoardCard: View {
     private func mix(of member: Board.Member) -> [(provider: String, share: Double)] {
         let total = max(1, member.byProvider.values.reduce(0, +))
         return member.byProvider.sorted { $0.value > $1.value }.map { ($0.key, Double($0.value) / Double(total)) }
+    }
+}
+
+/// A row's place on the board, in a column of the same width on every row;
+/// the top three in the warning colour. A place of three digits shrinks to
+/// fit the column, so 122 reads "122", never "1…".
+struct PlaceNumber: View {
+    let rank: Int
+
+    @Environment(\.appTheme) private var theme
+
+    var body: some View {
+        OutlinedNumber(text: "\(rank)", size: 15, color: rank <= 3 ? theme.statusWarning : nil)
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .frame(width: 22)
     }
 }
 
