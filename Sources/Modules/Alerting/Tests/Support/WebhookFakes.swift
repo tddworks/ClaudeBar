@@ -40,7 +40,8 @@ final class RecordingWebhookSender: WebhookSending, @unchecked Sendable {
 
     var posts: [Post] { lock.withLock { kept } }
 
-    func post(_ body: Data, to address: WebhookAddress, webhook id: String) async -> WebhookPost {
+    func post(_ body: Data, to address: WebhookAddress, webhook id: String,
+              channel: WebhookChannel) async -> WebhookPost {
         lock.withLock { kept.append(Post(body: body, address: address, webhookId: id)) }
         return answers[address.host] ?? .sent
     }

@@ -94,4 +94,13 @@ struct JSONSettingsRepositoryWebhookTests {
 
         #expect(repository().webhooks().isEmpty)
     }
+
+    @Test func `should round-trip a Lark webhook`() throws {
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let lark = Webhook(id: "8B4D", name: "lark", channel: .lark, scope: .everyLogin,
+                           sends: Webhook.Sends(quotaAlerts: true, statusAlerts: false), isOn: true)
+        repository().setWebhooks([lark])
+
+        #expect(try #require(repository().webhooks().first) == lark)
+    }
 }

@@ -226,6 +226,101 @@ struct WebhooksTests {
         #expect(webhooks.list.first?.delivery == .failed(.noURL, at: now))
     }
 
+    // MARK: - Lark
+
+    private let larkURL = "https://open.feishu.cn/open-apis/bot/v2/hook/abc"
+
+    @discardableResult
+    private func addLark(_ webhooks: Webhooks, signKey: String? = nil) throws -> Webhook {
+        try webhooks.add(url: larkURL, name: "lark", channel: .lark, scope: .everyLogin, sends: both, signKey: signKey)
+    }
+
+    @Test func `should keep a Lark sign key a secret and mark the webhook as signing`() throws {
+        let webhooks = webhooks()
+
+        let webhook = try addLark(webhooks, signKey: "sign-secret")
+
+        #expect(webhook.signs)
+        #expect(secrets.get(forKey: Webhooks.signKey(for: webhook.id)) == "sign-secret")
+    }
+
+    @Test func `should add a Lark webhook without a key unsigned`() throws {
+        let webhooks = webhooks()
+
+        let webhook = try addLark(webhooks)
+
+        #expect(!webhook.signs)
+        #expect(secrets.get(forKey: Webhooks.signKey(for: webhook.id)) == nil)
+    }
+
+    @Test func `should keep the sign key when an edit leaves the field empty`() throws {
+        let webhooks = webhooks()
+        let webhook = try addLark(webhooks, signKey: "sign-secret")
+
+        try webhooks.edit(webhook.id, url: nil, name: "lark", channel: .lark, scope: .everyLogin,
+                          sends: both, signKey: nil)
+
+        #expect(webhooks.list.first?.signs == true)
+        #expect(secrets.get(forKey: Webhooks.signKey(for: webhook.id)) == "sign-secret")
+    }
+
+    @Test func `should replace the sign key when an edit pastes a new one`() throws {
+        let webhooks = webhooks()
+        let webhook = try addLark(webhooks, signKey: "sign-secret")
+
+        try webhooks.edit(webhook.id, url: nil, name: "lark", channel: .lark, scope: .everyLogin,
+                          sends: both, signKey: "new-key")
+
+        #expect(webhooks.list.first?.signs == true)
+        #expect(secrets.get(forKey: Webhooks.signKey(for: webhook.id)) == "new-key")
+    }
+
+    @Test func `should drop the sign key when an edit asks to`() throws {
+        let webhooks = webhooks()
+        let webhook = try addLark(webhooks, signKey: "sign-secret")
+
+        try webhooks.edit(webhook.id, url: nil, name: "lark", channel: .lark, scope: .everyLogin,
+                          sends: both, signKey: "")
+
+        #expect(webhooks.list.first?.signs == false)
+        #expect(secrets.get(forKey: Webhooks.signKey(for: webhook.id)) == nil)
+    }
+
+    @Test func `should remove the sign key with the webhook`() throws {
+        let webhooks = webhooks()
+        let webhook = try addLark(webhooks, signKey: "sign-secret")
+
+        webhooks.remove(webhook.id)
+
+        #expect(secrets.get(forKey: Webhooks.signKey(for: webhook.id)) == nil)
+    }
+
+    @Test func `should sign the Lark body it sends, from the send's moment`() async throws {
+        let sender = RecordingWebhookSender()
+        let webhooks = webhooks(sender: sender)
+        let webhook = try addLark(webhooks, signKey: "demo-secret")
+
+        await webhooks.sendTest(webhook.id)
+
+        let post = try #require(sender.posts.first)
+        let body = try #require(try JSONSerialization.jsonObject(with: post.body) as? [String: Any])
+        #expect(body["timestamp"] as? String == "1792662060")
+        #expect(body["sign"] as? String == "sddTP6H17rT4KXJEeIfzM7eM7wp+fwVcxTltti77+bo=")
+    }
+
+    @Test func `should send a Lark webhook without a key unsigned`() async throws {
+        let sender = RecordingWebhookSender()
+        let webhooks = webhooks(sender: sender)
+        let webhook = try addLark(webhooks)
+
+        await webhooks.sendTest(webhook.id)
+
+        let post = try #require(sender.posts.first)
+        let body = try #require(try JSONSerialization.jsonObject(with: post.body) as? [String: Any])
+        #expect(body["timestamp"] == nil)
+        #expect(body["sign"] == nil)
+    }
+
     // MARK: - The recap
 
     @Test func `should send the recap to every webhook that wants recaps, and no other`() async throws {

@@ -23,7 +23,8 @@ struct WebhookClient: WebhookSending, Sendable {
         self.timeout = timeout
     }
 
-    func post(_ body: Data, to address: WebhookAddress, webhook id: String) async -> WebhookPost {
+    func post(_ body: Data, to address: WebhookAddress, webhook id: String,
+              channel: WebhookChannel) async -> WebhookPost {
         var request = URLRequest(url: address.url)
         request.httpMethod = "POST"
         request.timeoutInterval = timeout
@@ -33,9 +34,10 @@ struct WebhookClient: WebhookSending, Sendable {
         // a cached answer would write the secret to disk.
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
 
+        let data: Data
         let response: URLResponse
         do {
-            (_, response) = try await networkClient.request(request)
+            (data, response) = try await networkClient.request(request)
         } catch {
             let failure = Self.failure(error)
             AppLog.network.error("Webhook \(id) failed: \(Self.code(failure)) (\((error as NSError).domain) \((error as NSError).code))")
@@ -47,6 +49,12 @@ struct WebhookClient: WebhookSending, Sendable {
         }
         switch http.statusCode {
         case 200..<300:
+            // A Lark body can fail inside an HTTP 200: it answers the code it
+            // was judged by, non-zero when refused.
+            if channel == .lark, let code = Self.larkCode(data) {
+                AppLog.network.error("Webhook \(id) failed: Lark code \(code) (HTTP \(http.statusCode))")
+                return .failed(.lark(code))
+            }
             AppLog.network.info("Webhook \(id) sent: HTTP \(http.statusCode)")
             return .sent
         case 300..<400:
@@ -56,6 +64,14 @@ struct WebhookClient: WebhookSending, Sendable {
             AppLog.network.error("Webhook \(id) failed: HTTP \(http.statusCode)")
             return .failed(.status(http.statusCode))
         }
+    }
+
+    /// The non-zero code a Lark body answers, or nil when the body answers
+    /// none, or answers zero — a success.
+    private static func larkCode(_ data: Data) -> Int? {
+        guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let code = body["code"] as? Int, code != 0 else { return nil }
+        return code
     }
 
     /// A transport error, as a code the pane can print.
@@ -68,6 +84,7 @@ struct WebhookClient: WebhookSending, Sendable {
     private static func code(_ failure: WebhookFailure) -> String {
         switch failure {
         case .status(let code): "HTTP \(code)"
+        case .lark(let code): "Lark code \(code)"
         case .timedOut: "timed out"
         case .unreachable: "unreachable"
         case .redirectedAway: "redirected away"

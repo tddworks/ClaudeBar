@@ -32,6 +32,8 @@ struct WebhookForm: View {
     @State private var url = ""
     @State private var name = ""
     @State private var channel = WebhookChannel.slack
+    @State private var signKey = ""
+    @State private var signKeyRemoved = false
     @State private var scope = Webhook.Scope.everyLogin
     @State private var quotaAlerts = true
     @State private var statusAlerts = false
@@ -93,6 +95,31 @@ struct WebhookForm: View {
                     SettingsSegmentedControl(options: WebhookChannel.allCases, label: WebhookWords.channel, selection: $channel)
                 }
 
+                if channel == .lark {
+                    field(WebhookWords.signKeyLabel) {
+                        SettingsTextField(placeholder: signKeyPlaceholder, text: $signKey)
+                            .onChange(of: signKey) { if !signKey.isEmpty { signKeyRemoved = false } }
+                        if editing?.signs == true {
+                            HStack {
+                                Text(signKeyRemoved ? WebhookWords.signKeyRemoved : WebhookWords.signKeyStored)
+                                    .font(theme.font(size: 11, weight: .medium))
+                                    .foregroundStyle(theme.textSecondary)
+                                Spacer()
+                                if !signKeyRemoved {
+                                    SettingsActionButton(title: WebhookWords.signKeyRemove, iconName: "trash",
+                                                         style: .secondary) {
+                                        signKey = ""
+                                        signKeyRemoved = true
+                                    }
+                                }
+                            }
+                        }
+                        Text(WebhookWords.signKeyHint)
+                            .font(theme.font(size: 11, weight: .medium))
+                            .foregroundStyle(theme.textSecondary)
+                    }
+                }
+
                 field(WebhookWords.scopeLabel) {
                     WebhookScopePicker(scope: $scope, providers: providers)
                 }
@@ -127,17 +154,26 @@ struct WebhookForm: View {
     private func save() {
         let sends = Webhook.Sends(quotaAlerts: quotaAlerts, statusAlerts: statusAlerts, recap: recap,
                                   signedOutAlerts: signedOutAlerts)
+        // nil keeps the sign key there is, "" drops it, a typed one replaces it.
+        let signKeyEdit: String? = signKeyRemoved ? "" : (signKey.isEmpty ? nil : signKey)
         do {
             if let editing {
                 try webhooks.edit(editing.id, url: url.isEmpty ? nil : url, name: name, channel: channel,
-                                  scope: scope, sends: sends)
+                                  scope: scope, sends: sends, signKey: signKeyEdit)
             } else {
-                try webhooks.add(url: url, name: name, channel: channel, scope: scope, sends: sends)
+                try webhooks.add(url: url, name: name, channel: channel, scope: scope, sends: sends,
+                                 signKey: signKeyEdit)
             }
             close()
         } catch {
             refusal = error
         }
+    }
+
+    /// The field's words: what to type, what is kept, what will be dropped.
+    private var signKeyPlaceholder: String {
+        guard let editing, editing.signs else { return WebhookWords.signKeyPlaceholder }
+        return signKeyRemoved ? WebhookWords.signKeyRemoved : WebhookWords.signKeyStored
     }
 
     private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
