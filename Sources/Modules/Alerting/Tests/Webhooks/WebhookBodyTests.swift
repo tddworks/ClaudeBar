@@ -109,6 +109,37 @@ struct WebhookBodyTests {
                 ["type", "provider", "login", "below", "left", "status", "was", "hint", "sentAt"])
     }
 
+    // MARK: - Lark
+
+    private func lark(_ message: WebhookBody.Message, signKey: String? = nil) throws -> [String: Any] {
+        let data = WebhookBody(message, channel: .lark, signKey: signKey, sentAt: sentAt).encoded()
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func `should say in Lark the same line Slack gets, unsigned when no key is kept`() throws {
+        let body = try lark(.alert(quota))
+
+        #expect(body["msg_type"] as? String == "text")
+        #expect((body["content"] as? [String: Any])?["text"] as? String == "Claude · work is below 35% — 34% left")
+        #expect(body["timestamp"] == nil)
+        #expect(body["sign"] == nil)
+    }
+
+    @Test func `should sign a Lark send with the send's timestamp and the key`() throws {
+        let body = try lark(.alert(quota), signKey: "demo-secret")
+
+        #expect(body["timestamp"] as? String == "1792662060")
+        #expect(body["sign"] as? String == "sddTP6H17rT4KXJEeIfzM7eM7wp+fwVcxTltti77+bo=")
+        #expect((body["content"] as? [String: Any])?["text"] as? String == "Claude · work is below 35% — 34% left")
+    }
+
+    @Test func `should label a test as a test in Lark`() throws {
+        let body = try lark(.test)
+
+        #expect((body["content"] as? [String: Any])?["text"] as? String
+                == "ClaudeBar test — this webhook works. No quota was judged.")
+    }
+
     // MARK: - The recap
 
     /// The test's person's calendar: Gregorian, UTC, weeks from Monday.

@@ -22,11 +22,15 @@ public struct WebhookBody: Sendable, Equatable {
 
     public let message: Message
     public let channel: WebhookChannel
+    /// The Lark sign key, when the webhook keeps one: it is cut into the body
+    /// at the send's moment. Never kept by the body beyond the send.
+    private let signKey: String?
     public let sentAt: Date
 
-    public init(_ message: Message, channel: WebhookChannel, sentAt: Date) {
+    public init(_ message: Message, channel: WebhookChannel, signKey: String? = nil, sentAt: Date) {
         self.message = message
         self.channel = channel
+        self.signKey = signKey
         self.sentAt = sentAt
     }
 
@@ -38,8 +42,17 @@ public struct WebhookBody: Sendable, Equatable {
         // Every payload is plain strings, numbers and nulls: encoding can't fail.
         return switch channel {
         case .slack: (try? encoder.encode(["text": line])) ?? Data()
+        case .lark: (try? encoder.encode(larkPayload)) ?? Data()
         case .json: (try? encoder.encode(jsonPayload)) ?? Data()
         }
+    }
+
+    /// The Lark body: the same line wrapped for a custom bot, signed when the
+    /// webhook keeps a sign key.
+    private var larkPayload: LarkPayload {
+        guard let signKey else { return LarkPayload(timestamp: nil, sign: nil, text: line) }
+        let (timestamp, sign) = LarkSign.sign(secret: signKey, at: sentAt)
+        return LarkPayload(timestamp: timestamp, sign: sign, text: line)
     }
 
     /// The JSON body, as the message decides: one switch, and each payload a
@@ -75,6 +88,25 @@ public struct WebhookBody: Sendable, Equatable {
         case .test: "ClaudeBar test — this webhook works. No quota was judged."
         }
     }
+}
+
+/// The Lark custom bot's body: the same line a Slack webhook gets, plain
+/// text — and the signature fields only when the webhook keeps a sign key
+/// (`timestamp` and `sign` absent otherwise, the way the bot guide shows an
+/// unsigned send).
+private struct LarkPayload: Encodable {
+    let timestamp: String?
+    let sign: String?
+    let msgType = "text"
+    let content: [String: String]
+
+    init(timestamp: String?, sign: String?, text: String) {
+        self.timestamp = timestamp
+        self.sign = sign
+        self.content = ["text": text]
+    }
+
+    enum CodingKeys: String, CodingKey { case timestamp, sign, msgType = "msg_type", content }
 }
 
 /// The alerts' and the test's JSON body. Every key is written on every send

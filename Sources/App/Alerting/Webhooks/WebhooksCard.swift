@@ -158,17 +158,29 @@ private struct WebhookRow: View {
         .opacity(webhook.isOn ? 1 : 0.6)
     }
 
-    /// `#` for Slack, `{}` for JSON.
+    /// `#` for Slack, a paper plane for Lark, `{}` for JSON.
+    @ViewBuilder
     private var mark: some View {
-        Text(webhook.channel == .slack ? "#" : "{}")
-            .font(.system(size: 14, weight: .heavy, design: .monospaced))
-            .foregroundStyle(theme.textOnAccent)
-            .frame(width: 32, height: 32)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(webhook.channel == .slack ? theme.statusWarning : theme.statusHealthy)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth))
-            )
+        let tint = switch webhook.channel {
+        case .slack: theme.statusWarning
+        case .lark: theme.accentPrimary
+        case .json: theme.statusHealthy
+        }
+        Group {
+            switch webhook.channel {
+            case .slack: Text("#")
+            case .lark: Image(systemName: "paperplane.fill").font(.system(size: 13, weight: .heavy))
+            case .json: Text("{}")
+            }
+        }
+        .font(.system(size: 14, weight: .heavy, design: .monospaced))
+        .foregroundStyle(theme.textOnAccent)
+        .frame(width: 32, height: 32)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(tint)
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(theme.glassBorder, lineWidth: theme.cardBorderWidth))
+        )
     }
 }
 

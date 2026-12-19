@@ -5,10 +5,10 @@ import Alerting
 /// with cases; what the person reads is here.
 enum WebhookWords {
     static let title = "Webhooks"
-    static let subtitle = "Send these alerts to Slack or a URL you own, as well as this Mac."
+    static let subtitle = "Send these alerts to Slack, Lark or a URL you own, as well as this Mac."
     static let add = "Add Webhook"
     static let emptyTitle = "No webhooks yet"
-    static let emptyHint = "Add a Slack or JSON URL, and your quota alerts go there too."
+    static let emptyHint = "Add a Slack, Lark or JSON URL, and your quota alerts go there too."
     static let sendTest = "Send a test"
     static let edit = "Edit"
     static let cancel = "Cancel"
@@ -20,6 +20,12 @@ enum WebhookWords {
     static let nameLabel = "NAME"
     static let namePlaceholder = "the URL's host"
     static let channelLabel = "CHANNEL"
+    static let signKeyLabel = "SIGN KEY"
+    static let signKeyPlaceholder = "Optional — the Lark bot's sign key"
+    static let signKeyStored = "Stored — leave empty to keep it, paste a new one to replace it"
+    static let signKeyRemoved = "Removed on save"
+    static let signKeyRemove = "Remove sign key"
+    static let signKeyHint = "Needed only when the bot has signature verification on"
     static let scopeLabel = "FOR"
     static let sendsLabel = "SENDS"
     static let quotaAlerts = "Quota alerts"
@@ -29,7 +35,7 @@ enum WebhookWords {
     static let recapHint = "When your week turns: the week that closed, across every provider"
     static let signedOutAlerts = "Signed-out alerts"
     static let signedOutAlertsHint = "When a login's sign-in ends: sign in again"
-    static let inKeychain = "Stored in the Keychain — a Slack URL carries a token. Never written to settings.json or a log."
+    static let inKeychain = "Stored in the Keychain — a Slack or Lark URL carries a token. Never written to settings.json or a log."
     static let outsideKeychain = "This build can’t use the Keychain, so the URL is kept in ClaudeBar’s app credential store instead — not encrypted beyond your account’s file protection. A release build keeps it in the Keychain."
     static let listOutsideKeychain = "This build can’t use the Keychain, so these URLs are kept in the app credential store."
 
@@ -43,6 +49,7 @@ enum WebhookWords {
     static func channel(_ channel: WebhookChannel) -> String {
         switch channel {
         case .slack: "Slack"
+        case .lark: "Lark"
         case .json: "JSON"
         }
     }
@@ -73,6 +80,7 @@ enum WebhookWords {
     static func code(_ failure: WebhookFailure) -> String {
         switch failure {
         case .status(let status): "\(status)"
+        case .lark(let code): "lark \(code)"
         case .timedOut: "timed out"
         case .unreachable: "unreachable"
         case .redirectedAway: "redirected"
@@ -84,6 +92,7 @@ enum WebhookWords {
         switch failure {
         case .status(404), .status(410): "The URL wasn’t found — it may be wrong or revoked."
         case .status(401), .status(403): "The URL refused it — its token may be revoked."
+        case .lark: "Lark refused the send — check the URL and the sign key."
         case .timedOut: "No answer within 10 seconds."
         case .unreachable: "The host couldn’t be reached."
         case .redirectedAway: "The URL sent it to another site, which ClaudeBar never follows."
