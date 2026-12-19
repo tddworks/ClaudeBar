@@ -22,8 +22,8 @@ description: Contributor design for Webhooks — a destination that POSTs the al
 **Mia** runs Claude Code for a small team. She already gets a notification
 when *Claude · work* falls below 35% ([quota alerts](../quota-alerts/README.md)),
 but the team doesn't: they find out when a run stops. She wants the same
-alert in the team's Slack channel, and Lin wants it as JSON on a script that
-pauses the overnight jobs.
+alert in the team's Slack channel, Wei's team watches a Lark (Feishu) group,
+and Lin wants it as JSON on a script that pauses the overnight jobs.
 
 Neither wants a second set of percentages. *Below 35%* is already the
 person's line; the question is only **who else hears it**.
@@ -48,7 +48,8 @@ wants it.
 | *Webhook* | one URL the person owns, with how and what it is sent |
 | *Name* | what the list shows; the URL's host until the person types one |
 | *URL* | where it is sent — a secret |
-| *Slack* · *JSON* | the channel: a Slack incoming-webhook message, or a JSON body |
+| *Slack* · *Lark* · *JSON* | the channel: a Slack incoming-webhook message, a Lark (Feishu) custom-bot message, or a JSON body |
+| *Sign key* | the Lark bot's signature secret, when the bot verifies signatures — a secret like the URL |
 | *Every login* · a provider's name | the scope: every login, or every login of one product |
 | *Quota alerts* · *Status alerts* · *Weekly recap* · *Signed-out alerts* | what it sends: the person's percents, a status that got worse, the week that closed each week turn ([recap alerts](../recap-alerts/design.md)), and a login that signed out ([signed out](../signed-out/design.md)) |
 | *Send a test* | POST a message labelled as a test, never an alert |
@@ -67,19 +68,21 @@ AlertDestinations([…]).announce(_ alert) ◄───────────�
    ├─► Notifications                 this Mac; today's wording
    └─► Webhooks  ◆                   the person's list, @Observable, in Alerting
          └─ Webhook ◇
-              id · name · channel (slack | json) · scope (everyLogin | provider(id))
+              id · name · channel (slack | lark | json) · scope (everyLogin | provider(id))
               sends (quotaAlerts, statusAlerts, recap, signedOutAlerts) · isOn
               wants(alert) → Bool · wants(recap) → Bool
-              host · delivery: neverSent | sending | sent(at) | failed(Failure, at)
+              host · signs (a Lark sign key is kept; never saved)
+              delivery: neverSent | sending | sent(at) | failed(Failure, at)
               │
-              ├─ WebhookBody(alert | recap | test, channel) → bytes
+              ├─ WebhookBody(alert | recap | test, channel, signKey?) → bytes
+              │     └─ LarkSign   timestamp + "\n" + secret is the HMAC-SHA256 key over an empty message, Base64
               └─ WebhookAddress ◇   the URL; https, or http to loopback / LAN only
                     │
                     ▼
               WebhookClient   one POST: same-origin redirects, a timeout, nothing secret logged
 
 Saved:   settings.json  alerts.webhooks         ← WebhookSettingsRepository (JSONSettingsRepository)
-Secrets: DestinationSecrets  webhook-url-<id>  ← one Keychain-with-fallback, shared with Notify!
+Secrets: DestinationSecrets  webhook-url-<id> · webhook-sign-<id>   ← one Keychain-with-fallback, shared with Notify!
 ```
 
 ## The laws, one owner each
@@ -93,11 +96,13 @@ Secrets: DestinationSecrets  webhook-url-<id>  ← one Keychain-with-fallback, s
 | a webhook wants an alert when it is on, the alert's kind is one it sends, and the alert's provider is in its scope | `Webhook.wants(_:)` |
 | a webhook wants the week's recap when it is on and sends recaps — scope is never judged, the recap is one read across every provider ([recap alerts](../recap-alerts/design.md)) | `Webhook.wants(_:)` |
 | a webhook that is off keeps its place, its URL and its last delivery; turning off is not removing | `Webhook` · `Webhooks` |
-| how an alert, a recap or a test reads in Slack and as JSON; a test is labelled a test and is never shaped like an alert or a recap | `WebhookBody` |
+| how an alert, a recap or a test reads in Slack, in Lark and as JSON; a test is labelled a test and is never shaped like an alert or a recap | `WebhookBody` |
+| a Lark send is signed when the webhook keeps a sign key: `timestamp + "\n" + secret` is the HMAC-SHA256 key over an empty message, Base64, cut at the send's moment; without a key the signature fields are absent | `WebhookBody` (shapes it) · `LarkSign` (the arithmetic) |
+| a Lark body that answers a non-zero code inside a 2xx fails the send with that code; no code, or zero, is success | `WebhookClient` |
 | a URL is https, or http only to a loopback or LAN host (`localhost`, `127.0.0.0/8`, `::1`, `10/8`, `172.16/12`, `192.168/16`, `*.local`); anything else is refused when it is added | `WebhookAddress` |
 | one POST per alert, no retry, a 10 s timeout; a redirect is followed only on the URL's own origin; a 2xx is *sent*, anything else *failed* with its code; nothing that could carry the URL reaches a log or the pane | `WebhookClient` |
 | the last delivery — an alert's or a test's — is the webhook's, kept in memory, shown in the pane | `Webhook.delivery` |
-| a webhook's URL is a secret: in `DestinationSecrets`, never in `settings.json`, never in a log | `Webhooks` (writes it) · `DestinationSecrets` (keeps it) |
+| a webhook's URL is a secret: in `DestinationSecrets`, never in `settings.json`, never in a log — and a Lark webhook's sign key the same, under `webhook-sign-<id>` | `Webhooks` (writes it) · `DestinationSecrets` (keeps it) |
 | a secret the Keychain refuses falls back to the app credential store, and the pane says so | `DestinationSecrets` |
 
 ## The pieces
@@ -112,10 +117,11 @@ Secrets: DestinationSecrets  webhook-url-<id>  ← one Keychain-with-fallback, s
 | `AlertDestination` (port, `@Mockable`) · `AlertDestinations` | `Domain/Alerting` | `announce(_ alert: Alert) async`; `AlertDestinations` tells each destination in turn, and is what `QuotaAlerts` and `StatusAlerts` are handed | **built** |
 | `RecapDestination` (port, `@Mockable`) | `Domain/Alerting/RecapAlerts` | `announce(_ recap: RecapAlert) async` — the recap's own door, beside `AlertDestination`, as In use's announcer is | **built** |
 | `Notifications` | `Infrastructure/Alerting/Notifications` | the Mac's notifications for both kinds, today's words; `requestPermission()` | **built** |
-| `Webhooks` ◆ `@Observable` | `Domain/Alerting/Webhooks` | the list: `add(url:name:channel:scope:sends:) throws(Refusal)`, `edit(_:url:name:channel:scope:sends:)` (`url` nil keeps it), `remove(_:)`, `turn(_:on:)`, `sendTest(_:)`, `urlsAreOutsideKeychain`; an `AlertDestination` and a `RecapDestination` | **built** |
-| `Webhook` ◇ | `Domain/Alerting/Webhooks` | one webhook's data and `wants(_:)`; its `host` and `delivery`, never saved | **built** |
+| `Webhooks` ◆ `@Observable` | `Domain/Alerting/Webhooks` | the list: `add(url:name:channel:scope:sends:signKey:)`, `edit(_:url:name:channel:scope:sends:signKey:)` (`url` nil keeps it; `signKey` nil keeps, `""` drops, a new one replaces), `remove(_:)`, `turn(_:on:)`, `sendTest(_:)`, `urlsAreOutsideKeychain`; an `AlertDestination` and a `RecapDestination` | **built** |
+| `Webhook` ◇ | `Domain/Alerting/Webhooks` | one webhook's data and `wants(_:)`; its `host`, `signs` and `delivery`, never saved | **built** |
 | `WebhookAddress` ◇ | `Domain/Alerting/Webhooks` | parses the URL, refuses what isn't https or a local host, answers `host` | **built** |
-| `WebhookBody` ◇ | `Domain/Alerting/Webhooks` | `WebhookBody(.alert(_)` \| `.recap(_)` \| `.test, channel:, sentAt:).encoded() → Data` | **built** |
+| `WebhookBody` ◇ | `Domain/Alerting/Webhooks` | `WebhookBody(.alert(_)` \| `.recap(_)` \| `.test, channel:, signKey:, sentAt:).encoded() → Data` | **built** |
+| `LarkSign` ◇ | `Domain/Alerting/Webhooks` | `sign(secret:, at:) → (timestamp, sign)` — the Feishu custom bot's signature arithmetic | **built** |
 | `WebhookSending` (port) · `WebhookClient` | `Domain` · `Infrastructure/Alerting/Webhooks` | `post(_:to:webhook:) → WebhookPost` (`.sent` \| `.failed(WebhookFailure)`): one POST | **built** |
 | `WebhookSettingsRepository` (port) · `JSONSettingsRepository` | `Domain` · `Infrastructure/Settings` | `alerts.webhooks` in `settings.json` — a destination's own repository, like `NotifySettingsRepository` | **built** |
 | `DestinationSecrets` (port) · `KeychainDestinationSecrets` | `Domain/Settings` · `Infrastructure/Settings/Storage` | a destination's secret (Notify!'s token, a webhook's URL): `save` (verified read-back, else the fallback), `get`, `delete`, `isInKeychain(key)`. Notify! and Webhooks both use the one `JSONSettingsRepository.destinationSecrets`. Not the provider vault (`SecretVault`), which keeps provider keys and has no fallback | **built** |
@@ -155,8 +161,9 @@ onRefreshed(login)
 
 Webhooks.announce(alert)
   for webhook in list where webhook.wants(alert):          (concurrently; each with a 10 s timeout)
-     body = WebhookBody(alert, webhook.channel)
-     webhook.delivery = await client.post(body, to: secrets.address(webhook.id), webhook: id)   // .sending meanwhile
+     signKey = webhook.channel == .lark ? secrets.signKey(webhook.id) : nil
+     body = WebhookBody(alert, webhook.channel, signKey: signKey)
+     webhook.delivery = await client.post(body, to: secrets.address(webhook.id), webhook: id, channel: webhook.channel)   // .sending meanwhile
 ```
 
 A paused login is never refreshed, so it never reaches either decider, and no
@@ -165,7 +172,8 @@ webhook hears of it.
 ### Send a test
 
 `Webhooks.sendTest(id)` posts `WebhookBody(.test, channel)` — in Slack
-*ClaudeBar test — this webhook works. No quota was judged.*, as JSON
+*ClaudeBar test — this webhook works. No quota was judged.*, in Lark the same
+line, signed like any send, as JSON
 `{"type":"test", …}` — and records the delivery like any other. It works
 on a webhook that is off, since it is how the person checks one before
 turning it on.
@@ -173,7 +181,8 @@ turning it on.
 ### Failing
 
 One attempt, no retry, no queue. `delivery` becomes `failed(Failure, at:)`:
-`.status(404)`, `.timedOut`, `.unreachable`, `.redirectedAway`, or `.noURL`
+`.status(404)`, `.lark(19021)` — Lark's own code, carried inside an HTTP 200 —
+`.timedOut`, `.unreachable`, `.redirectedAway`, or `.noURL`
 when the webhook's URL is no longer kept (nothing is sent). The card
 prints it with a *Send a test* button beside it; the log names the webhook's
 id and the failure, never the URL. The alert is not sent again; the next
@@ -197,7 +206,14 @@ alert is.
 Every key on every send *of its kind*, `null` where there is no value. Slack
 gets one line, the same words the Mac's notification uses: *Claude · work is
 below 35% — 34% left*, *Claude · work is critical — was warning*, *Claude · work signed out: sign in again — Run `claude` …* — and the
-recap its own message, built from the same `Recap` the card reads.
+recap its own message, built from the same `Recap` the card reads. Lark gets
+the same line, wrapped the way a Lark (Feishu) custom bot takes it — plain
+text, no markdown, and signed when the webhook carries a sign key:
+
+```json
+{ "timestamp": "1599360473", "sign": "…",
+  "msg_type": "text", "content": { "text": "Claude · work is below 35% — 34% left" } }
+```
 
 Nothing else leaves the Mac: no email, no prompt, no path, no session.
 

@@ -9,6 +9,9 @@ import Monitoring
 public enum WebhookChannel: String, Sendable, Equatable, Codable, CaseIterable {
     /// A Slack incoming webhook: `{"text": …}`.
     case slack
+    /// A Lark (Feishu) custom bot: `{"msg_type": "text", "content": {"text": …}}`,
+    /// signed when the webhook keeps a sign key.
+    case lark
     /// A JSON body, for a script or a service of the person's own.
     case json
 }
@@ -17,6 +20,9 @@ public enum WebhookChannel: String, Sendable, Equatable, Codable, CaseIterable {
 public enum WebhookFailure: Sendable, Equatable {
     /// The URL answered outside 2xx.
     case status(Int)
+    /// The URL answered HTTP 200, but the Lark body named a non-zero code —
+    /// a signature that didn't match, for one.
+    case lark(Int)
     /// No answer within the client's timeout.
     case timedOut
     /// The host couldn't be reached.
@@ -81,6 +87,9 @@ public struct Webhook: Sendable, Equatable, Identifiable {
     /// What the list shows.
     public var name: String
     public var channel: WebhookChannel
+    /// Whether a Lark sign key is kept. Never saved: read from the secrets at
+    /// launch, and kept up as keys come and go.
+    public internal(set) var signs: Bool
     public var scope: Scope
     public var sends: Sends
     /// A webhook turned off keeps its place, its URL and its last delivery.
@@ -91,10 +100,11 @@ public struct Webhook: Sendable, Equatable, Identifiable {
     public internal(set) var delivery: WebhookDelivery
 
     public init(id: String, name: String, channel: WebhookChannel, scope: Scope, sends: Sends, isOn: Bool,
-                host: String = "", delivery: WebhookDelivery = .neverSent) {
+                host: String = "", delivery: WebhookDelivery = .neverSent, signs: Bool = false) {
         self.id = id
         self.name = name
         self.channel = channel
+        self.signs = signs
         self.scope = scope
         self.sends = sends
         self.isOn = isOn

@@ -23,6 +23,10 @@ public final class Webhooks: AlertDestination, RecapDestination {
     /// The key a webhook's URL is kept under in `DestinationSecrets`.
     nonisolated public static func secretKey(for id: String) -> String { "webhook-url-\(id)" }
 
+    /// The key a Lark webhook's sign key is kept under — a secret like the
+    /// URL, never in `settings.json`.
+    nonisolated public static func signKey(for id: String) -> String { "webhook-sign-\(id)" }
+
     /// The webhooks, in the order they were added.
     public private(set) var list: [Webhook]
 
@@ -52,6 +56,7 @@ public final class Webhooks: AlertDestination, RecapDestination {
             var webhook = saved
             webhook.host = secrets.get(forKey: Self.secretKey(for: saved.id))
                 .flatMap { try? WebhookAddress($0) }?.host ?? ""
+            webhook.signs = secrets.get(forKey: Self.signKey(for: saved.id)) != nil
             webhook.delivery = .neverSent
             return webhook
         }
@@ -61,22 +66,26 @@ public final class Webhooks: AlertDestination, RecapDestination {
     // MARK: - The list
 
     /// Adds a webhook, switched on. `name` empty means the URL's host.
+    /// `signKey` — for a Lark webhook whose bot verifies signatures — is a
+    /// secret like the URL; empty or absent means none.
     @discardableResult
     public func add(url: String, name: String, channel: WebhookChannel, scope: Webhook.Scope,
-                    sends: Webhook.Sends) throws(Refusal) -> Webhook {
+                    sends: Webhook.Sends, signKey: String? = nil) throws(Refusal) -> Webhook {
         let address = try Self.address(url)
         guard !sends.isNothing else { throw .sendsNothing }
-        let webhook = Webhook(id: makeId(), name: Self.name(name, or: address), channel: channel, scope: scope,
+        var webhook = Webhook(id: makeId(), name: Self.name(name, or: address), channel: channel, scope: scope,
                               sends: sends, isOn: true, host: address.host)
         secrets.save(address.url.absoluteString, forKey: Self.secretKey(for: webhook.id))
+        setSignKey(signKey, for: webhook.id, on: &webhook)
         keep(list + [webhook])
         return webhook
     }
 
     /// Changes a webhook. `url` nil keeps the URL it has; a new one replaces
     /// it, and the last delivery, which was to the old one, is forgotten.
+    /// `signKey` nil keeps it, `""` drops it, a new one replaces it.
     public func edit(_ id: String, url: String?, name: String, channel: WebhookChannel, scope: Webhook.Scope,
-                     sends: Webhook.Sends) throws(Refusal) {
+                     sends: Webhook.Sends, signKey: String? = nil) throws(Refusal) {
         guard let index = list.firstIndex(where: { $0.id == id }) else { return }
         let address = try url.map { text throws(Refusal) in try Self.address(text) }
         guard !sends.isNothing else { throw .sendsNothing }
@@ -90,6 +99,7 @@ public final class Webhooks: AlertDestination, RecapDestination {
         webhook.channel = channel
         webhook.scope = scope
         webhook.sends = sends
+        setSignKey(signKey, for: id, on: &webhook)
         var list = list
         list[index] = webhook
         keep(list)
@@ -101,9 +111,10 @@ public final class Webhooks: AlertDestination, RecapDestination {
         settings.setWebhooks(list)
     }
 
-    /// Removes a webhook and its URL.
+    /// Removes a webhook, its URL and its sign key.
     public func remove(_ id: String) {
         secrets.delete(forKey: Self.secretKey(for: id))
+        secrets.delete(forKey: Self.signKey(for: id))
         keep(list.filter { $0.id != id })
     }
 
@@ -132,17 +143,19 @@ public final class Webhooks: AlertDestination, RecapDestination {
         guard !webhooks.isEmpty else { return }
         let sentAt = now()
         let sends = webhooks.map { webhook in
-            (webhook.id,
-             WebhookBody(message, channel: webhook.channel, sentAt: sentAt).encoded(),
+            (webhook.id, webhook.channel,
+             WebhookBody(message, channel: webhook.channel,
+                         signKey: webhook.channel == .lark ? secrets.get(forKey: Self.signKey(for: webhook.id)) : nil,
+                         sentAt: sentAt).encoded(),
              secrets.get(forKey: Self.secretKey(for: webhook.id)).flatMap { try? WebhookAddress($0) })
         }
         for webhook in webhooks { update(webhook.id) { $0.delivery = .sending } }
         let sender = sender
         let posts = await withTaskGroup(of: (String, WebhookPost).self) { group in
-            for (id, body, address) in sends {
+            for (id, channel, body, address) in sends {
                 group.addTask {
                     guard let address else { return (id, .failed(.noURL)) }
-                    return (id, await sender.post(body, to: address, webhook: id))
+                    return (id, await sender.post(body, to: address, webhook: id, channel: channel))
                 }
             }
             var posts: [String: WebhookPost] = [:]
@@ -178,6 +191,20 @@ public final class Webhooks: AlertDestination, RecapDestination {
             let key = Self.secretKey(for: webhook.id)
             return secrets.get(forKey: key) != nil && !secrets.isInKeychain(key)
         }
+    }
+
+    /// Keeps the sign key the edit names: nil keeps what there is, `""` drops
+    /// it, a new one replaces it — trimmed, as a secret like the URL.
+    private func setSignKey(_ typed: String?, for id: String, on webhook: inout Webhook) {
+        guard let typed else { return }
+        let key = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else {
+            secrets.delete(forKey: Self.signKey(for: id))
+            webhook.signs = false
+            return
+        }
+        secrets.save(key, forKey: Self.signKey(for: id))
+        webhook.signs = true
     }
 
     private static func address(_ text: String) throws(Refusal) -> WebhookAddress {

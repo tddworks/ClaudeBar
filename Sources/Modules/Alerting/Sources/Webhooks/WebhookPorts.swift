@@ -15,10 +15,12 @@ public protocol WebhookSettingsRepository: Sendable {
     func setWebhooks(_ webhooks: [Webhook])
 }
 
-/// One POST of a body to a webhook's URL. Infrastructure builds the request;
-/// nothing that could carry the URL reaches a log. `id` names the webhook in
-/// the log instead.
+/// One POST of a body to a webhook's URL. Infrastructure builds the request
+/// and judges the answer, which the channel shapes: a Lark body can fail
+/// inside an HTTP 200, by the code it carries. Nothing that could carry the
+/// URL reaches a log. `id` names the webhook in the log instead.
 @Mockable
 public protocol WebhookSending: Sendable {
-    func post(_ body: Data, to address: WebhookAddress, webhook id: String) async -> WebhookPost
+    func post(_ body: Data, to address: WebhookAddress, webhook id: String,
+              channel: WebhookChannel) async -> WebhookPost
 }
