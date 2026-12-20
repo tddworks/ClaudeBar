@@ -1,0 +1,71 @@
+{
+  "profile": {
+    "id": "codebuddy",
+    "name": "CodeBuddy",
+    "links": { "dashboard": "{{setting.site.dashboard}}", "status": "https://www.codebuddy.ai/docs/cli" },
+    "look": {
+      "symbol": "chevron.left.forwardslash.chevron.right",
+      "icon": "CodeBuddyIcon",
+      "color": { "light": [0.13, 0.27, 0.55], "dark": [0.24, 0.42, 0.72] },
+      "gradientEnd": { "light": [0.08, 0.18, 0.4], "dark": [0.14, 0.28, 0.54] }
+    }
+  },
+  "cli": "codebuddy",
+  "enabledByDefault": true,
+  "order": 330,
+  "settings": [
+    { "id": "apiKey", "label": "API token", "kind": "secret", "scope": "account", "for": ["api"] },
+    { "id": "site", "label": "Site", "scope": "account", "default": "china",
+      "kind": { "choice": [
+        { "id": "china", "label": "China (codebuddy.cn)", "host": "www.codebuddy.cn", "dashboard": "https://www.codebuddy.cn" },
+        { "id": "global", "label": "International (workbuddy.ai)", "host": "www.workbuddy.ai", "dashboard": "https://www.workbuddy.ai" }
+      ] } },
+    { "id": "authEnvVar", "label": "Environment variable", "default": "CODEBUDDY_AUTH_TOKEN" }
+  ],
+  "defaultDataSource": "api",
+  "dataSources": [
+    {
+      "kind": "api",
+      "label": "API",
+      "summary": "Reads your CodeBuddy credits from the site's packages and credits page",
+      "credential": {
+        "firstOf": [
+          {
+            "jsonFile": {
+              "path": [
+                "${CODEBUDDY_CLI_AUTH_FILE:-~/Library/Application Support/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info}",
+                "~/.local/share/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info",
+                "${XDG_DATA_HOME:-~/.local/share}/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info",
+                "{{platform.appData}}/CodeBuddyExtension/Data/Public/auth/Tencent-Cloud.coding-copilot.info"
+              ],
+              "token": "$.auth.accessToken",
+              "domain": "$.auth.domain"
+            },
+            "match": { "domain": "^(www\\.codebuddy\\.cn|www\\.codebuddy\\.ai|www\\.workbuddy\\.cn|www\\.workbuddy\\.ai|copilot\\.tencent\\.com)$" }
+          },
+          { "environment": "{{setting.authEnvVar}}", "with": { "domain": "{{setting.site.host}}" } },
+          { "setting": "apiKey", "with": { "domain": "{{setting.site.host}}" } }
+        ]
+      },
+      "fetch": {
+        "http": {
+          "url": "https://{{domain}}/billing/meter/get-user-resource-summary",
+          "method": "POST",
+          "body": "{\"PageNumber\":1,\"PageSize\":100,\"ProductCode\":\"p_tcaca\",\"Status\":[0,3],\"PackageEndTimeRangeBegin\":\"2026-01-01 00:00:00\",\"PackageEndTimeRangeEnd\":\"2027-12-31 23:59:59\",\"OnlyValidPeriod\":true}",
+          "timeout": 15,
+          "headers": {
+            "Authorization": "Bearer {{token}}",
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+          }
+        }
+      },
+      "mapping": { "script": { "file": "codebuddy-credits.js" } },
+      "errors": {
+        "http.401": { "sessionExpired": "Run `codebuddy login` or set CODEBUDDY_AUTH_TOKEN." },
+        "http.403": { "sessionExpired": "Run `codebuddy login` or set CODEBUDDY_AUTH_TOKEN." }
+      },
+      "cache": { "ttl": 1800 }
+    }
+  ]
+}
