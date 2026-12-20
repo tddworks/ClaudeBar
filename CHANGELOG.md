@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **CodeBuddy credits in the menu bar**: see the credits left on your plan, read from the CLI sign-in already on this Mac — nothing to copy. ([#782](https://github.com/tddworks/ClaudeBar/pull/782)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/codebuddy/README.md)
 - **Webhooks can target a Lark (Feishu) group**: pick **Lark** as the channel and paste the bot's URL; with 签名校验 on, paste its sign key and every send is signed. A signature Lark refuses shows as *Failed — lark 19021*. ([#780](https://github.com/tddworks/ClaudeBar/pull/780)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/features/alerting/webhooks/README.md)
 
 ---
