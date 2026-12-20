@@ -22,6 +22,8 @@ The CLI has no public "balance" command: `/cost` and `stream-json`'s `usage_upda
 
 A `/v2/` prefix on the summary path answers `404` on the China site; the non-`/v2` path is the one used. The equivalent resource-detail endpoint is `/v2/billing/meter/get-user-resource` (China) and `/billing/meter/get-user-resource` (International) — the summary endpoint is the same on both.
 
+The request needs a non-default `User-Agent`: the site answers `403` (`code 10085`) to a request without one (including the default Python/URLSession agent). The definition sends `User-Agent: ClaudeBar`, which the site accepts.
+
 Request body (fixed):
 
 ```json

@@ -107,6 +107,7 @@ struct CodebuddyDefinitionTests {
             #expect(request.url?.host == "www.workbuddy.ai")
             #expect(request.url?.path == "/billing/meter/get-user-resource-summary")
             #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token")
+            #expect(request.value(forHTTPHeaderField: "User-Agent") == "ClaudeBar")
         }
 
         #expect(try await make(stub).refreshPlain().quotas.count == 1)
