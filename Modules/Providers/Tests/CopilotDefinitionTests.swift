@@ -195,6 +195,21 @@ struct CopilotDefinitionTests {
         let account = product.defaultAccount
         let snapshot = try await product.refresh(account)
         #expect(snapshot.quotas.isEmpty)
+        #expect(snapshot.extensionMetrics == nil)
+    }
+
+    @Test(arguments: [(3293, "3,293"), (0, "0")])
+    func `should show the AI credits used when an unlimited Business seat reports credits_used`(_ used: Int, _ shown: String) async throws {
+        let body = #"""
+        {"login":"octocat","copilot_plan":"business","token_based_billing":true,"quota_reset_date":"2027-01-01",
+         "quota_snapshots":{"premium_interactions":{"unlimited":true,"entitlement":0,"remaining":0,"percent_remaining":100.0,"overage_permitted":true,"token_based_billing":true,"credits_used":\#(used)}}}
+        """#
+        let snapshot = try await make(mode: "copilotAPI", body: body).refreshPlain()
+        #expect(snapshot.quotas.isEmpty)
+        #expect(snapshot.extensionMetrics == [ExtensionMetric(label: "Monthly", value: shown, unit: "AI credits used")])
+        #expect(!snapshot.hasNoQuotaData)
+        #expect(snapshot.accountEmail == "octocat")
+        #expect(snapshot.accountTier == .custom("business"))
     }
 
     @Test func `should read the Copilot API with the GitHub CLI's login when no token is saved`() async throws {

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Copilot Business seats with unlimited overage show AI credits used**: when GitHub's Copilot API returned `unlimited: true` alongside `credits_used` (token-based billing), ClaudeBar showed *No usage data*. It now shows the AI credits used this month without a made-up limit. ([#785](https://github.com/tddworks/ClaudeBar/issues/785))
 - **The ⚠ on the account card means a missed update, and says so**: it appeared 5 minutes after every refresh, even with a 15-minute Refresh Interval. It now waits until two refreshes are overdue, and hovering it says how old the numbers are and why. ([#787](https://github.com/tddworks/ClaudeBar/pull/787))
 
 ### Added

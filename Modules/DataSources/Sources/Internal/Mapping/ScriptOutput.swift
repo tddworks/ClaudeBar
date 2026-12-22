@@ -94,12 +94,34 @@ struct ScriptOutput: Decodable {
         }
     }
 
-    /// A line under a group with nothing to measure — "No usage reported".
+    /// A metric card or a line under a group with nothing to measure —
+    /// "3,293 AI credits used", or "No usage reported".
     struct Note: Decodable {
-        let group: String
+        let group: String?
         let text: String
-        /// The row's own name, unique in the report — the group's, unless said.
+        /// The card's or row's own name — required when `group` is absent;
+        /// defaults to `group` otherwise.
         let label: String?
+        let unit: String?
+
+        private enum CodingKeys: String, CodingKey {
+            case group, text, label, unit
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            group = try container.decodeIfPresent(String.self, forKey: .group)
+            text = try container.decode(String.self, forKey: .text)
+            label = try container.decodeIfPresent(String.self, forKey: .label)
+            unit = try container.decodeIfPresent(String.self, forKey: .unit)
+            guard (label ?? group)?.isEmpty == false else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .label,
+                    in: container,
+                    debugDescription: "A note must contain a non-empty label or group"
+                )
+            }
+        }
     }
 
     let quotas: [Quota]?
@@ -146,7 +168,14 @@ struct ScriptOutput: Decodable {
             accountTier: plan.map(Self.tier),
             costUsage: costUsage,
             extensionMetrics: notes.flatMap { notes in
-                notes.isEmpty ? nil : notes.map { ExtensionMetric(label: $0.label ?? $0.group, value: $0.text, unit: "", group: $0.group) }
+                notes.isEmpty ? nil : notes.map {
+                    ExtensionMetric(
+                        label: $0.label ?? $0.group ?? "",
+                        value: $0.text,
+                        unit: $0.unit ?? "",
+                        group: $0.group
+                    )
+                }
             }
         )
     }
