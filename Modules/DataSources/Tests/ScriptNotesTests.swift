@@ -33,6 +33,15 @@ struct ScriptNotesTests {
         #expect(snapshot.extensionMetrics == [ExtensionMetric(label: "Work", value: "No usage reported", unit: "", group: "Work")])
     }
 
+    @Test func `should fall back to the group name when a grouped note has an empty label`() throws {
+        let snapshot = try read("""
+        function read() {
+            return {quotas: [], notes: [{group: 'Work', label: '', text: 'No usage reported'}]};
+        }
+        """)
+        #expect(snapshot.extensionMetrics == [ExtensionMetric(label: "Work", value: "No usage reported", unit: "", group: "Work")])
+    }
+
     @Test func `should reject a script note that names neither a label nor a group`() throws {
         #expect(throws: UsageError.self) {
             try read("""

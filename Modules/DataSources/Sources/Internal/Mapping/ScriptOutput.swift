@@ -104,6 +104,12 @@ struct ScriptOutput: Decodable {
         let label: String?
         let unit: String?
 
+        /// Non-empty `label` if provided, otherwise non-empty `group`.
+        var resolvedLabel: String {
+            if let label, !label.isEmpty { return label }
+            return group ?? ""
+        }
+
         private enum CodingKeys: String, CodingKey {
             case group, text, label, unit
         }
@@ -114,7 +120,9 @@ struct ScriptOutput: Decodable {
             text = try container.decode(String.self, forKey: .text)
             label = try container.decodeIfPresent(String.self, forKey: .label)
             unit = try container.decodeIfPresent(String.self, forKey: .unit)
-            guard (label ?? group)?.isEmpty == false else {
+            let hasLabel = label.map { !$0.isEmpty } ?? false
+            let hasGroup = group.map { !$0.isEmpty } ?? false
+            guard hasLabel || hasGroup else {
                 throw DecodingError.dataCorruptedError(
                     forKey: .label,
                     in: container,
@@ -170,7 +178,7 @@ struct ScriptOutput: Decodable {
             extensionMetrics: notes.flatMap { notes in
                 notes.isEmpty ? nil : notes.map {
                     ExtensionMetric(
-                        label: $0.label ?? $0.group ?? "",
+                        label: $0.resolvedLabel,
                         value: $0.text,
                         unit: $0.unit ?? "",
                         group: $0.group

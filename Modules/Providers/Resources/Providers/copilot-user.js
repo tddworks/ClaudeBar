@@ -9,7 +9,7 @@ function read(response) {
     const account = typeof json.login === 'string' && json.login ? {email: json.login} : undefined;
     if (!premium) return {quotas: [], plan, account};
     if (premium.unlimited === true) {
-        const notes = creditsUsedNote(premium);
+        const notes = creditsUsedNotes(premium, json);
         return notes ? {quotas: [], notes, plan, account} : {quotas: [], plan, account};
     }
 
@@ -18,7 +18,7 @@ function read(response) {
     const percent = typeof premium.percent_remaining === 'number' ? premium.percent_remaining
         : entitlement > 0 ? remaining / entitlement * 100 : null;
     if (percent == null) {
-        const notes = creditsUsedNote(premium);
+        const notes = creditsUsedNotes(premium, json);
         return notes ? {quotas: [], notes, plan, account} : {quotas: [], plan, account};
     }
 
@@ -35,11 +35,29 @@ function read(response) {
     return {quotas: [quota], plan, account};
 }
 
-function creditsUsedNote(premium) {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function creditsUsedNotes(premium, json) {
     if (typeof premium.credits_used !== 'number' || !Number.isFinite(premium.credits_used) || premium.credits_used < 0) {
         return null;
     }
-    const rounded = String(Math.round(premium.credits_used));
-    const formatted = rounded.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    return [{label: 'Monthly', text: formatted, unit: 'AI credits used'}];
+    const rounded = Math.round(premium.credits_used);
+    const digits = BigInt(rounded).toString();
+    const formatted = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const notes = [{label: 'Monthly', text: formatted, unit: 'AI credits used'}];
+    const resetDate = formatResetDate(json.quota_reset_date_utc || json.quota_reset_date);
+    if (resetDate) {
+        notes.push({label: 'Resets', text: resetDate});
+    }
+    return notes;
+}
+
+function formatResetDate(value) {
+    if (typeof value !== 'string' || !value) return null;
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return null;
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    return MONTHS[month - 1] + ' ' + day;
 }
