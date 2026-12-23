@@ -195,6 +195,17 @@ struct ClaudeProviderTests {
         #expect(provider.defaultAccount.answeredBy == "cli")
     }
 
+    @Test
+    func `should say usage is still refreshing, not ask to sign in, when the API finds no login and Claude Code is mid-refresh`() async throws {
+        let claude = try ClaudeHarness()
+        defer { claude.cleanUp() }
+        failCLI(claude, .unfinished)
+        let provider = try claude.provider()
+
+        await #expect(throws: UsageError.unfinished) { try await provider.refreshPlain() }
+        #expect(provider.defaultAccount.lastError as? UsageError == .unfinished)
+    }
+
     @Test(.needsTerminal)
     func `should fall back from the API to the CLI unless the person turns the fallback off`() async throws {
         let claude = try ClaudeHarness()

@@ -385,8 +385,10 @@ public final class Provider {
                 if reason == .unfinished {
                     // The source works and is mid-refresh: keep the last usage
                     // and ask it again next time, not another endpoint.
+                    // This is what the person waits on, so it is reported even
+                    // over the failure that led here, such as a missing key.
                     AppLog.probes.warning("\(account.id) \(current.kind): usage was still refreshing, keeping the last usage")
-                    reported = reported ?? error
+                    reported = error
                     break
                 }
                 if let tag = reason?.tag, let next = current.definition.fallbackOn[tag],
