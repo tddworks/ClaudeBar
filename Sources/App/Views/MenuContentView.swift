@@ -712,7 +712,8 @@ struct MenuContentView: View {
                 if let displayName = snapshot.accountEmail ?? snapshot.accountOrganization {
                     AccountCardView(
                         providerId: selectedProviderId, displayName: displayName, snapshot: snapshot,
-                        freshness: report.freshness ?? "Updated \(snapshot.ageDescription)"
+                        freshness: report.freshness ?? "Updated \(snapshot.ageDescription)",
+                        refreshedEvery: monitor.backgroundWait(of: provider)
                     )
                 } else if let freshness = report.freshness {
                     freshnessLine(freshness)

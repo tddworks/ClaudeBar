@@ -188,7 +188,7 @@ struct UsageSnapshotTests {
         let snapshot = UsageSnapshot(providerId: "claude", quotas: [], capturedAt: capturedAt)
 
         // When & Then
-        #expect(snapshot.isStale == true)
+        #expect(snapshot.isStale())
     }
 
     @Test
@@ -198,7 +198,22 @@ struct UsageSnapshotTests {
         let snapshot = UsageSnapshot(providerId: "claude", quotas: [], capturedAt: capturedAt)
 
         // When & Then
-        #expect(snapshot.isStale == false)
+        #expect(!snapshot.isStale())
+    }
+
+    @Test(arguments: [
+        // (minutes since it was read, minutes between refreshes, stale)
+        (6, 15, false), (29, 15, false), (31, 15, true),
+        (4, 1, false), (6, 1, true),
+    ])
+    func `should call the usage stale only when a scheduled refresh was missed, and never within 5 minutes`(
+        minutesAgo: Int, wait: Int, stale: Bool
+    ) {
+        let snapshot = UsageSnapshot(
+            providerId: "claude", quotas: [], capturedAt: Date().addingTimeInterval(-Double(minutesAgo) * 60)
+        )
+
+        #expect(snapshot.isStale(refreshedEvery: .seconds(wait * 60)) == stale)
     }
 
     // MARK: - Finding Lowest Quota
