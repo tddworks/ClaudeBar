@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- **The ⚠ on the account card means a missed update, and says so**: it appeared 5 minutes after every refresh, even with a 15-minute Refresh Interval. It now waits until two refreshes are overdue, and hovering it says how old the numbers are and why. ([#PRNUM](https://github.com/tddworks/ClaudeBar/pull/PRNUM))
+- **The ⚠ on the account card means a missed update, and says so**: it appeared 5 minutes after every refresh, even with a 15-minute Refresh Interval. It now waits until two refreshes are overdue, and hovering it says how old the numbers are and why. ([#787](https://github.com/tddworks/ClaudeBar/pull/787))
 
 ### Added
 - **CodeBuddy credits in the menu bar**: see the credits left on your plan, read from the CLI sign-in already on this Mac — nothing to copy. ([#782](https://github.com/tddworks/ClaudeBar/pull/782)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/codebuddy/README.md)
