@@ -111,7 +111,7 @@ extension CLICall: Connection {
     func running(_ binary: String) -> CLICall {
         CLICall(cli: binary, args: args, input: input, timeout: timeout, workingDirectory: workingDirectory,
                         autoResponses: autoResponses, environment: environment, readyWhen: readyWhen,
-                        screen: screen, session: session, inputDelay: inputDelay)
+                        unfinishedWhile: unfinishedWhile, screen: screen, session: session, inputDelay: inputDelay)
     }
 }
 

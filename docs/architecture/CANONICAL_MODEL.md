@@ -503,6 +503,7 @@ definition.missingSettings           → [Setting]    Import: "Key needed"
 | a product asked to *rest when empty* rests while its status is depleted: dimmed and labelled *RESTING*, never hidden and never switched off. Where it is (watching, resting since a moment, shown anyway) is one saved value, moved only by an observed refresh or by the person: a failed fetch neither rests nor wakes it, and *Show anyway* holds until it has had room ([design](../features/monitoring/rest-when-empty/design.md)) | `WhenEmpty.after` · `RestWhenEmpty` |
 | a product whose every login is paused reads *PAUSED*, never *NO DATA* — it stopped looking, which is not the same as having nothing to show | `ProviderBadgeState.paused` |
 | a failed refresh keeps the last usage and records the error beside it — what we saw is never erased by failing to look again | `Account.sync` |
+| numbers a provider is still replacing are never read as its usage: the read is *unfinished*, the last usage stays, and no fallback is asked, since the source works and is asked again next time | `CLICall.unfinishedWhile` · `Provider.refresh` |
 | at most one refresh per account is in flight | `Provider` |
 | exactly one data source is active per provider; switching never loses settings the other one needs | `Provider.dataSources` |
 | a data source reads settings only through its form; it never writes settings and never reads another provider's | `DataSource` · `SettingsForm` |

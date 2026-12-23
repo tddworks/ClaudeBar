@@ -91,6 +91,8 @@ public struct DefaultCLIExecutor: CLIExecutor {
                             // The fact every caller reads, so a missing CLI is
                             // never just a failed run (#198).
                             throw UsageError.cliNotFound(tool)
+                        } catch InteractiveRunner.RunError.unfinished {
+                            throw UsageError.unfinished
                         }
                     }
                 )
@@ -116,9 +118,10 @@ extension CLIFetcher {
                 terminal: terminal,
                 environmentExclusions: call.environment.unset,
                 environmentAdditions: call.environment.set,
-                completionRule: call.readyWhen.isEmpty
+                completionRule: call.readyWhen.isEmpty && call.unfinishedWhile.isEmpty
                     ? nil
-                    : CLICompletionRule(readyMarkers: call.readyWhen.map { CLICompletionRule.Marker($0.text, endsRow: $0.endsRow) }),
+                    : CLICompletionRule(readyMarkers: call.readyWhen.map { CLICompletionRule.Marker($0.text, endsRow: $0.endsRow) },
+                                        unfinishedMarkers: call.unfinishedWhile.map { CLICompletionRule.Marker($0) }),
                 inputDelay: call.inputDelay ?? 0.4
             )
         }

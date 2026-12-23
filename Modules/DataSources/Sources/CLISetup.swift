@@ -103,7 +103,7 @@ extension CLICall {
     func set(up setup: CLISetup) -> CLICall {
         CLICall(cli: cli, args: setup.args + args, input: input, timeout: timeout, workingDirectory: workingDirectory,
                 autoResponses: autoResponses, environment: environment.overlaid(with: setup.environment), readyWhen: readyWhen,
-                screen: screen, session: session, inputDelay: inputDelay)
+                unfinishedWhile: unfinishedWhile, screen: screen, session: session, inputDelay: inputDelay)
     }
 }
 extension CLISetup: DefinitionTemplate {}

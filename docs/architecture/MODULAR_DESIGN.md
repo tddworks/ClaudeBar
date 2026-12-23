@@ -484,7 +484,8 @@ it reads and writes through what it started:
 ```text
 NEUTRAL, one copy
   DefaultCLIExecutor   off the cooperative pool, the call's environment and ready markers
-  InteractiveRunner    the input delay, autoResponses, the quiet spell, readyWhen;
+  InteractiveRunner    the input delay, autoResponses, the quiet spell, readyWhen,
+                       unfinishedWhile;
                        the session's one change, applied by ChildLaunch under the OS's
                        name rule: the call's exclusions out, HOME TERM COLORTERM CI
                        (and LANG) as defaults where the app has none, the terminal's
