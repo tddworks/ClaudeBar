@@ -52,6 +52,10 @@ public final class QuotaMonitor {
     /// Whether monitoring is active
     public private(set) var isMonitoring: Bool = false
 
+    /// What the running loop refreshes (`nil`: the selected login) and how long
+    /// it waits between two refreshes. `nil` while it is stopped.
+    private var backgroundLoop: (providerIds: [String]?, wait: Duration)?
+
     /// The currently selected provider ID (for UI display)
     public var selectedProviderId: String = "claude"
 
@@ -503,6 +507,21 @@ public final class QuotaMonitor {
         return ids.compactMap { login(id: $0).flatMap(product(of:))?.backgroundRefreshFloor }
     }
 
+    /// How long the loop waits after a tick: `requested` clamped to the 1-minute
+    /// floor, raised to any provider's floor, and stretched on battery (#204).
+    private func wait(requested: Duration, for providerIds: [String]?) -> Duration {
+        let interval = Self.effectiveInterval(requested: requested, floors: backgroundRefreshFloors(for: providerIds))
+        return powerStateProvider?.isOnBattery == true ? interval * Self.batteryIntervalMultiplier : interval
+    }
+
+    /// The wait between two background refreshes of a login, as the loop really
+    /// waits it. `nil` when the background doesn't refresh it.
+    public func backgroundWait(of login: Account) -> Duration? {
+        guard let loop = backgroundLoop,
+              (loop.providerIds ?? [selectedProviderId]).contains(login.id) else { return nil }
+        return loop.wait
+    }
+
     /// What the logins this tick refreshed show now, keyed by login and quota,
     /// for *Refresh faster while a quota moves* (#642). A login whose refresh
     /// failed or was paused is left out: it still holds an older snapshot,
@@ -538,6 +557,7 @@ public final class QuotaMonitor {
         monitoringTask?.cancel()
 
         isMonitoring = true
+        backgroundLoop = (providerIds, wait(requested: interval, for: providerIds))
 
         return AsyncStream { continuation in
             let task = Task {
@@ -579,13 +599,10 @@ public final class QuotaMonitor {
                     // background floor (e.g. Claude API → 15 min). Resolved per
                     // tick so a live CLI↔API switch is honored without restarting.
                     let requested = cadence?.next(after: self.readings(of: refreshed)) ?? interval
-                    let floors = self.backgroundRefreshFloors(for: providerIds)
-                    var sleepInterval = Self.effectiveInterval(requested: requested, floors: floors)
-
-                    // Stretch the cadence while on battery to reduce drain (#204).
-                    if self.powerStateProvider?.isOnBattery == true {
-                        sleepInterval = sleepInterval * Self.batteryIntervalMultiplier
-                    }
+                    let sleepInterval = self.wait(requested: requested, for: providerIds)
+                    // A loop replaced during its refresh must not speak for the new one.
+                    if Task.isCancelled { break }
+                    self.backgroundLoop = (providerIds, sleepInterval)
 
                     do {
                         try await clock.sleep(for: sleepInterval)
@@ -607,6 +624,7 @@ public final class QuotaMonitor {
     /// Stops continuous monitoring
     public func stopMonitoring() {
         isMonitoring = false
+        backgroundLoop = nil
         monitoringTask?.cancel()
         monitoringTask = nil
     }
