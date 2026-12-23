@@ -1,6 +1,7 @@
 import DataSources
 import Foundation
 import Providers
+import Quotas
 
 /// What the popover prints about a provider's last refresh — which data source
 /// answered (*via RPC*, so a fallback is never silent), and which step failed
@@ -29,7 +30,9 @@ struct RefreshReport: Equatable {
         } else {
             freshness = nil
         }
-        failure = error.map { Failure(headline: step.map(Self.headline(for:)), detail: $0.localizedDescription) }
+        // Still refreshing: the source answered, so no step failed.
+        let failedStep = error as? UsageError == .unfinished ? nil : step
+        failure = error.map { Failure(headline: failedStep.map(Self.headline(for:)), detail: $0.localizedDescription) }
     }
 
     /// What a login's last refreshes say.
