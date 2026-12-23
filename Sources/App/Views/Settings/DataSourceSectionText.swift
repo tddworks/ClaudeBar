@@ -84,7 +84,7 @@ struct DataSourceSectionText {
         case .success(let response):
             response.status.map { "Connected · \($0)" } ?? "Connected"
         case .failure(let error):
-            "\(RefreshReport.headline(for: error.step)) · \(error.reason.localizedDescription)"
+            RefreshReport.sentence(for: error)
         }
     }
 
