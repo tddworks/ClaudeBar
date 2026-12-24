@@ -150,12 +150,24 @@
                   "days": 7
                 }
               ]
+            },
+            {
+              "kind": "time",
+              "name": "Monthly",
+              "at": "$.result.rateLimits.individualLimit",
+              "unless": { "path": "limit", "equals": "unlimited" },
+              "leftPercent": "remainingPercent",
+              "resetsAt": {
+                "epochSeconds": "resetsAt"
+              }
             }
           ],
           "notes": [
             { "label": "Usage limit resets", "value": "$.result.rateLimitResetCredits.availableCount", "unit": "available" },
             { "label": "Credits", "when": { "path": "$.result.rateLimits.credits.unlimited", "equals": true }, "text": "Unlimited" },
-            { "label": "Credits", "when": { "path": "$.result.rateLimits.credits.hasCredits", "equals": true }, "value": "$.result.rateLimits.credits.balance", "unit": "credits", "round": 0 }
+            { "label": "Credits", "when": { "path": "$.result.rateLimits.credits.hasCredits", "equals": true }, "value": "$.result.rateLimits.credits.balance", "unit": "credits", "round": 0 },
+            { "label": "Monthly credits used", "when": { "path": "$.result.rateLimits.individualLimit.unit", "equals": "credit" }, "value": "$.result.rateLimits.individualLimit.used", "unit": "credits", "round": 0 },
+            { "label": "Monthly credit limit", "when": { "path": "$.result.rateLimits.individualLimit.unit", "equals": "credit" }, "value": "$.result.rateLimits.individualLimit.limit", "unit": "credits", "round": 0 }
           ],
           "whenEmpty": {
             "if": {
@@ -314,12 +326,24 @@
                   "days": 7
                 }
               ]
+            },
+            {
+              "kind": "time",
+              "name": "Monthly",
+              "at": "$.spend_control.individual_limit",
+              "unless": { "path": "limit", "equals": "unlimited" },
+              "leftPercent": "remaining_percent",
+              "resetsAt": {
+                "epochSeconds": "reset_at"
+              }
             }
           ],
           "notes": [
             { "label": "Usage limit resets", "value": "$.rate_limit_reset_credits.available_count", "unit": "available" },
             { "label": "Credits", "when": { "path": "$.credits.unlimited", "equals": true }, "text": "Unlimited" },
-            { "label": "Credits", "when": { "path": "$.credits.has_credits", "equals": true }, "value": ["$header.x-codex-credits-balance", "$.credits.balance"], "unit": "credits", "round": 0 }
+            { "label": "Credits", "when": { "path": "$.credits.has_credits", "equals": true }, "value": ["$header.x-codex-credits-balance", "$.credits.balance"], "unit": "credits", "round": 0 },
+            { "label": "Monthly credits used", "when": { "path": "$.spend_control.individual_limit.unit", "equals": "credit" }, "value": "$.spend_control.individual_limit.used", "unit": "credits", "round": 0 },
+            { "label": "Monthly credit limit", "when": { "path": "$.spend_control.individual_limit.unit", "equals": "credit" }, "value": "$.spend_control.individual_limit.limit", "unit": "credits", "round": 0 }
           ],
           "email": ["$credential.email"]
         }
