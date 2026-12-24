@@ -118,6 +118,27 @@ struct OverviewTests {
         #expect(card.firstLoginId == "codex")
     }
 
+    @Test
+    func `should show ungrouped metrics when a provider has no quotas to ring`() {
+        let used = ExtensionMetric(label: "Monthly", value: "15,680", unit: "AI credits used")
+        let grouped = ExtensionMetric(label: "Bill", value: "Give the token Billing: Read", unit: "", group: "Bill")
+        let usage = UsageSnapshot(providerId: "copilot", quotas: [], capturedAt: Date(), extensionMetrics: [grouped, used])
+        let card = card("copilot", login("copilot", usage))
+
+        #expect(card.tightest == nil)
+        #expect(card.metrics == [used])
+    }
+
+    @Test
+    func `should leave metrics out when a provider already has quotas to ring`() {
+        let note = ExtensionMetric(label: "Credits", value: "62,500", unit: "credits")
+        let usage = UsageSnapshot(providerId: "codex", quotas: [quota(74)], capturedAt: Date(), extensionMetrics: [note])
+        let card = card("codex", login("codex", usage))
+
+        #expect(card.tightest?.percentRemaining == 74)
+        #expect(card.metrics.isEmpty)
+    }
+
     // MARK: - The page
 
     @Test

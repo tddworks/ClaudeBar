@@ -149,6 +149,17 @@ public struct OverviewCard: Identifiable, Sendable {
         return login.quotasWorstFirst.first { $0 != tightest }
     }
 
+    /// Ungrouped metrics of a login when this product has no quotas to ring —
+    /// e.g. Copilot Business's monthly AI credits used, or a credit balance
+    /// with no ceiling. Never shown beside quotas on *All*.
+    public var metrics: [ExtensionMetric] {
+        guard tightest == nil else { return [] }
+        return logins
+            .lazy
+            .map { ($0.snapshot?.extensionMetrics ?? []).filter { $0.group == nil } }
+            .first { !$0.isEmpty } ?? []
+    }
+
     /// The name of the login the ring reads — only when there are several to tell apart.
     public var tightestLogin: String? {
         logins.count > 1 ? login?.name : nil
