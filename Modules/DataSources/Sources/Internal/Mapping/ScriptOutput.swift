@@ -94,41 +94,33 @@ struct ScriptOutput: Decodable {
         }
     }
 
-    /// A metric card or a line under a group with nothing to measure —
-    /// "3,293 AI credits used", or "No usage reported".
+    /// Something with no limit to measure against: a card of its own —
+    /// "3,293 AI credits used" — or, with a `group`, a line under it.
     struct Note: Decodable {
-        let group: String?
+        /// Its own name, unique in the report — the group's, unless said.
+        let label: String
         let text: String
-        /// The card's or row's own name — required when `group` is absent;
-        /// defaults to `group` otherwise.
-        let label: String?
-        let unit: String?
-
-        /// Non-empty `label` if provided, otherwise non-empty `group`.
-        var resolvedLabel: String {
-            if let label, !label.isEmpty { return label }
-            return group ?? ""
-        }
+        let unit: String
+        let group: String?
+        /// Epoch seconds: when the count starts over.
+        let resetsAt: Double?
 
         private enum CodingKeys: String, CodingKey {
-            case group, text, label, unit
+            case label, text, unit, group, resetsAt
         }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             group = try container.decodeIfPresent(String.self, forKey: .group)
-            text = try container.decode(String.self, forKey: .text)
-            label = try container.decodeIfPresent(String.self, forKey: .label)
-            unit = try container.decodeIfPresent(String.self, forKey: .unit)
-            let hasLabel = label.map { !$0.isEmpty } ?? false
-            let hasGroup = group.map { !$0.isEmpty } ?? false
-            guard hasLabel || hasGroup else {
-                throw DecodingError.dataCorruptedError(
-                    forKey: .label,
-                    in: container,
-                    debugDescription: "A note must contain a non-empty label or group"
-                )
+            let names = [try container.decodeIfPresent(String.self, forKey: .label), group]
+            guard let name = names.compactMap({ $0 }).first(where: { !$0.isEmpty }) else {
+                throw DecodingError.dataCorruptedError(forKey: .label, in: container,
+                                                       debugDescription: "A note must name a label or a group")
             }
+            label = name
+            text = try container.decode(String.self, forKey: .text)
+            unit = try container.decodeIfPresent(String.self, forKey: .unit) ?? ""
+            resetsAt = try container.decodeIfPresent(Double.self, forKey: .resetsAt)
         }
     }
 
@@ -177,12 +169,8 @@ struct ScriptOutput: Decodable {
             costUsage: costUsage,
             extensionMetrics: notes.flatMap { notes in
                 notes.isEmpty ? nil : notes.map {
-                    ExtensionMetric(
-                        label: $0.resolvedLabel,
-                        value: $0.text,
-                        unit: $0.unit ?? "",
-                        group: $0.group
-                    )
+                    ExtensionMetric(label: $0.label, value: $0.text, unit: $0.unit, group: $0.group,
+                                    resetsAt: $0.resetsAt.map { Date(timeIntervalSince1970: $0) })
                 }
             }
         )

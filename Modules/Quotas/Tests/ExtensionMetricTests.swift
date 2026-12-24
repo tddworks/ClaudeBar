@@ -4,6 +4,23 @@ import Testing
 
 @Suite
 struct ExtensionMetricTests {
+    @Test(arguments: [
+        (8 * 86400 + 4 * 3600 + 30, "Resets in 8d 4h"),
+        (30, "Resets soon"),
+        (-60, "Resets soon"),
+    ])
+    func `should print how long until a metric's count starts over`(_ seconds: Int, _ shown: String) {
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        let metric = ExtensionMetric(label: "Monthly", value: "3,293", unit: "AI credits used",
+                                     resetsAt: now.addingTimeInterval(TimeInterval(seconds)))
+        #expect(metric.resetCountdown(at: now) == shown)
+    }
+
+    @Test
+    func `should print no countdown for a metric that never starts over`() {
+        #expect(ExtensionMetric(label: "Credits", value: "750", unit: "credits").resetCountdown(at: Date()) == nil)
+    }
+
     @Test
     func `should keep every detail of an extension's metric, from label to progress`() {
         let metric = ExtensionMetric(

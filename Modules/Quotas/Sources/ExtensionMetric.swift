@@ -21,6 +21,9 @@ public struct ExtensionMetric: Sendable, Equatable, Codable {
     /// from older payloads, so extension JSON stays backward compatible.
     public let group: String?
 
+    /// When the count starts over — `nil` for one that never does.
+    public let resetsAt: Date?
+
     public init(
         label: String,
         value: String,
@@ -29,7 +32,8 @@ public struct ExtensionMetric: Sendable, Equatable, Codable {
         color: String? = nil,
         delta: MetricDelta? = nil,
         progress: Double? = nil,
-        group: String? = nil
+        group: String? = nil,
+        resetsAt: Date? = nil
     ) {
         self.label = label
         self.value = value
@@ -39,6 +43,12 @@ public struct ExtensionMetric: Sendable, Equatable, Codable {
         self.delta = delta
         self.progress = progress
         self.group = group
+        self.resetsAt = resetsAt
+    }
+
+    /// How long until the count starts over, in the words a quota's card uses.
+    public func resetCountdown(at now: Date) -> String? {
+        Window(length: nil, resetsAt: resetsAt).resetCountdown(at: now)
     }
 }
 

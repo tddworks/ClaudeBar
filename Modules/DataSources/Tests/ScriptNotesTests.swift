@@ -24,6 +24,18 @@ struct ScriptNotesTests {
         #expect(!snapshot.hasNoQuotaData)
     }
 
+    @Test func `should say on the note's own card when its count starts over`() throws {
+        let snapshot = try read("""
+        function read() {
+            return {notes: [{label: 'Monthly', text: '3,293', unit: 'AI credits used', resetsAt: 1798761600}]};
+        }
+        """)
+        #expect(snapshot.extensionMetrics == [
+            ExtensionMetric(label: "Monthly", value: "3,293", unit: "AI credits used",
+                            resetsAt: Date(timeIntervalSince1970: 1_798_761_600)),
+        ])
+    }
+
     @Test func `should keep a grouped note under its section with no unit when none is named`() throws {
         let snapshot = try read("""
         function read() {

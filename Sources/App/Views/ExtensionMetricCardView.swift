@@ -64,6 +64,19 @@ struct ExtensionMetricCardView: View {
                 )
             }
 
+            // When the count starts over, as on a quota's card
+            if let countdown = metric.resetCountdown(at: Date()) {
+                HStack(spacing: 3) {
+                    Image(systemName: "clock.fill")
+                        .popoverFont(7)
+
+                    Text(countdown)
+                        .popoverFont(8, weight: .medium)
+                }
+                .foregroundStyle(theme.textTertiary)
+                .lineLimit(1)
+            }
+
             // Delta comparison line
             if let delta = metric.delta {
                 HStack(spacing: 3) {
