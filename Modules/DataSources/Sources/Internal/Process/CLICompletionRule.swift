@@ -48,13 +48,26 @@ public struct CLICompletionRule: Sendable, Equatable {
     /// Markers whose presence means the screen has settled, data or error.
     public let readyMarkers: [Marker]
 
-    public init(readyMarkers: [Marker]) {
+    /// Text that says the values on screen are old ones still being replaced.
+    ///
+    /// Judged on the screen as drawn, never on the bytes: the CLI erases this
+    /// text when the new values land, but the capture keeps every byte it sent.
+    public let unfinishedMarkers: [Marker]
+
+    public init(readyMarkers: [Marker], unfinishedMarkers: [Marker] = []) {
         self.readyMarkers = readyMarkers
+        self.unfinishedMarkers = unfinishedMarkers
+    }
+
+    /// True while the drawn screen says its values are still being replaced.
+    public func isUnfinished(_ drawnScreen: String) -> Bool {
+        let screen = Self.screenText(drawnScreen)
+        return unfinishedMarkers.contains { Self.contains(marker: $0, in: screen) }
     }
 
     /// True while the captured screen has not shown a ready marker yet.
     public func isPending(_ text: String) -> Bool {
-        !isReady(text)
+        !readyMarkers.isEmpty && !isReady(text)
     }
 
     /// True once the screen carries a ready marker.

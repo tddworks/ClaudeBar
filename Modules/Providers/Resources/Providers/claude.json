@@ -52,6 +52,7 @@
             "Error:",
             "/usage is only available"
           ],
+          "unfinishedWhile": ["Refreshing usage"],
           "screen": "rendered",
           "autoResponses": {
             "Esc to cancel": "\r",

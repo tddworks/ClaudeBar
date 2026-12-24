@@ -67,6 +67,12 @@ struct DataSourceSectionTextTests {
     }
 
     @Test
+    func `should not say a connection test couldn't connect when the usage was still refreshing`() {
+        #expect(DataSourceSectionText.testResult(.failure(DataSourceError(.fetch, .unfinished)))
+            == "Usage was still refreshing. Try again in a moment.")
+    }
+
+    @Test
     func `should say where a provider's CLI is found`() throws {
         let text = DataSourceSectionText(definition: try claude())
 

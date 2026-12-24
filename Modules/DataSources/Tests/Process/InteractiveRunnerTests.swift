@@ -213,6 +213,49 @@ struct InteractiveRunnerTests {
         #expect(result.exitCode == -1)
     }
 
+    // MARK: - Old values still being replaced
+
+    private static let refreshing = CLICompletionRule(readyMarkers: [.init("% used")], unfinishedMarkers: [.init("Refreshing usage")])
+
+    @Test
+    func `should keep waiting past a quiet spell while the screen says it is refreshing its old numbers`() async throws {
+        let runner = InteractiveRunner(terminal: PlatformTerminal.terminal, programs: PlatformTerminal.programs)
+        // Old numbers, quiet for longer than the 3s idle cutoff, then the whole answer painted over them.
+        let program = ShellProgram(
+            sh: "printf 'Weekly 86%% used Refreshing usage...'; sleep 5; printf '\\033[2J\\033[HWeekly 86%% used Fable 15%% used'",
+            powershell: "$e=[char]27; [Console]::Write('Weekly 86% used Refreshing usage...'); Start-Sleep 5; [Console]::Write(\"$e[2J$e[HWeekly 86% used Fable 15% used\")"
+        )
+
+        let result = try await onItsOwnThread { try runner.run(
+            binary: program.binary,
+            input: "",
+            options: .init(timeout: PlatformTerminal.deadline, arguments: program.arguments, completionRule: Self.refreshing)
+        ) }
+
+        #expect(PlatformTerminal.screen(result.output).contains("Fable 15% used"))
+    }
+
+    @Test
+    func `should give no numbers when the screen is still refreshing them as time runs out`() async throws {
+        let runner = InteractiveRunner(terminal: PlatformTerminal.terminal, programs: PlatformTerminal.programs)
+        let program = ShellProgram(
+            sh: "printf 'Weekly 86%% used Refreshing usage...'; sleep 30",
+            powershell: "[Console]::Write('Weekly 86% used Refreshing usage...'); Start-Sleep 30"
+        )
+
+        let failure = await #expect(throws: InteractiveRunner.RunError.self) {
+            try await onItsOwnThread { try runner.run(
+                binary: program.binary,
+                input: "",
+                options: .init(timeout: 5, arguments: program.arguments, completionRule: Self.refreshing, startAllowance: 60)
+            ) }
+        }
+        guard case .unfinished? = failure else {
+            Issue.record("expected unfinished, got \(String(describing: failure))")
+            return
+        }
+    }
+
     // MARK: - A slow start (#685)
 
     @Test

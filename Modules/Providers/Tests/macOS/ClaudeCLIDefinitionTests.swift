@@ -53,6 +53,12 @@ struct ClaudeCLIDefinitionTests {
     }
 
     @Test
+    func `should wait for Claude Code to replace its old numbers, wherever the CLI is installed`() throws {
+        #expect(try call("cli").unfinishedWhile == ["Refreshing usage"])
+        #expect(try call("cli", in: ProviderFactory.builtIn("claude").runningCLI("/opt/claude")).unfinishedWhile == ["Refreshing usage"])
+    }
+
+    @Test
     func `should read both screens as the terminal draws them`() throws {
         #expect(try call("cli").screen == .rendered)
         #expect(try call("cliCost").screen == .rendered)

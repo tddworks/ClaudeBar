@@ -26,6 +26,10 @@ public enum UsageError: Error, Sendable, LocalizedError {
     /// No quota data was available
     case noData
 
+    /// The provider was still replacing old numbers when the read ended. They
+    /// may lack a limit, so they are not read: the last usage stays.
+    case unfinished
+
     /// The login is paused, so this fetch did not happen — not a failure to
     /// report, an outcome to say out loud: nothing is recorded, and the login
     /// keeps the numbers it last showed (CANONICAL §5).
@@ -67,6 +71,8 @@ public enum UsageError: Error, Sendable, LocalizedError {
             return "Request timed out"
         case .noData:
             return "No usage data available"
+        case .unfinished:
+            return "Usage was still refreshing. Try again in a moment."
         case .paused:
             return "Paused"
         case .updateRequired:
@@ -106,6 +112,8 @@ extension UsageError: Equatable {
         case (.timeout, .timeout):
             return true
         case (.noData, .noData):
+            return true
+        case (.unfinished, .unfinished):
             return true
         case (.paused, .paused):
             return true

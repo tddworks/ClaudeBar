@@ -645,6 +645,10 @@ public struct CLICall: Sendable, Equatable, Codable {
     public let autoResponses: [String: String]
     public let environment: Environment
     public let readyWhen: [ReadyMarker]
+    /// Text that says the numbers on screen are old ones still being replaced.
+    /// While the drawn screen shows any, the run waits; still there when it
+    /// ends, the run fails as `UsageError.unfinished` and nothing is read.
+    public let unfinishedWhile: [String]
     public let screen: Screen
     /// Run in one session instead of a fresh one per run (#132).
     public let session: Session?
@@ -661,6 +665,7 @@ public struct CLICall: Sendable, Equatable, Codable {
         autoResponses: [String: String] = [:],
         environment: Environment = Environment(),
         readyWhen: [ReadyMarker] = [],
+        unfinishedWhile: [String] = [],
         screen: Screen = .raw,
         session: Session? = nil,
         inputDelay: TimeInterval? = nil
@@ -673,6 +678,7 @@ public struct CLICall: Sendable, Equatable, Codable {
         self.autoResponses = autoResponses
         self.environment = environment
         self.readyWhen = readyWhen
+        self.unfinishedWhile = unfinishedWhile
         self.screen = screen
         self.session = session
         self.inputDelay = inputDelay
@@ -689,12 +695,13 @@ public struct CLICall: Sendable, Equatable, Codable {
         autoResponses = try container.decodeIfPresent([String: String].self, forKey: .autoResponses) ?? [:]
         environment = try container.decodeIfPresent(Environment.self, forKey: .environment) ?? Environment()
         readyWhen = try container.decodeIfPresent([ReadyMarker].self, forKey: .readyWhen) ?? []
+        unfinishedWhile = try container.decodeIfPresent([String].self, forKey: .unfinishedWhile) ?? []
         screen = try container.decodeIfPresent(Screen.self, forKey: .screen) ?? .raw
         session = try container.decodeIfPresent(Session.self, forKey: .session)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case cli, args, input, timeout, workingDirectory, autoResponses, environment, readyWhen, screen, session, inputDelay
+        case cli, args, input, timeout, workingDirectory, autoResponses, environment, readyWhen, unfinishedWhile, screen, session, inputDelay
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -707,6 +714,7 @@ public struct CLICall: Sendable, Equatable, Codable {
         try container.encode(autoResponses, forKey: .autoResponses)
         try container.encode(environment, forKey: .environment)
         try container.encode(readyWhen, forKey: .readyWhen)
+        try container.encode(unfinishedWhile, forKey: .unfinishedWhile)
         try container.encode(screen, forKey: .screen)
         try container.encodeIfPresent(session, forKey: .session)
         try container.encodeIfPresent(inputDelay, forKey: .inputDelay)

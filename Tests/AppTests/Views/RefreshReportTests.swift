@@ -58,4 +58,13 @@ struct RefreshReportTests {
         #expect(report.failure?.headline == nil)
         #expect(report.failure?.detail == "Codex CLI session not checked.")
     }
+
+    @Test
+    func `should not say it couldn't connect when the usage was still refreshing`() {
+        let report = RefreshReport(age: "20m ago", source: "CLI", error: UsageError.unfinished, step: .fetch, hasUsage: true)
+
+        #expect(report.failure?.headline == nil)
+        #expect(report.failure?.detail == "Usage was still refreshing. Try again in a moment.")
+        #expect(report.freshness == "Last seen 20m ago · via CLI")
+    }
 }

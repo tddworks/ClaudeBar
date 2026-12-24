@@ -49,6 +49,17 @@ public final class TerminalRenderer {
     /// - Parameter raw: Raw terminal output containing ANSI escape sequences
     /// - Returns: Clean rendered text as it would appear in a terminal
     public func render(_ raw: String) -> String {
+        extractScreenText(from: terminal(showing: raw))
+    }
+
+    /// Only what the screen shows now, without the rows that scrolled off:
+    /// what a CLI has since erased or painted over is not in it.
+    public func visibleScreen(_ raw: String) -> String {
+        let terminal = terminal(showing: raw)
+        return (0..<rows).compactMap { terminal.getLine(row: $0).map(text(of:)) }.joined(separator: "\n")
+    }
+
+    private func terminal(showing raw: String) -> Terminal {
         let delegate = RenderDelegate()
         // Enable convertEol to handle \n as \r\n (newline + carriage return)
         let options = TerminalOptions(cols: cols, rows: rows, convertEol: true, scrollback: scrollback)
@@ -60,9 +71,7 @@ public final class TerminalRenderer {
 
         // Feed the raw output to the terminal emulator
         terminal.feed(text: raw)
-
-        // Extract the rendered screen content
-        return extractScreenText(from: terminal)
+        return terminal
     }
 
     /// Extracts text content from the terminal buffer, including scrollback.
@@ -81,16 +90,7 @@ public final class TerminalRenderer {
                 continue
             }
 
-            var lineText = ""
-            for col in 0..<cols {
-                let charData = line[col]
-                let char = charData.getCharacter()
-                // Replace null character (empty cell) with space
-                lineText.append(char == "\0" ? " " : char)
-            }
-
-            // Trim trailing spaces from each line
-            lines.append(lineText.trimmingCharacters(in: CharacterSet(charactersIn: " \t\0")))
+            lines.append(text(of: line))
         }
 
         // Join lines and trim trailing empty lines
@@ -99,5 +99,16 @@ public final class TerminalRenderer {
             .drop(while: { $0.isEmpty })
             .reversed()
             .joined(separator: "\n")
+    }
+
+    /// One row's text, its empty cells as spaces and its ends trimmed.
+    private func text(of line: BufferLine) -> String {
+        var lineText = ""
+        for col in 0..<cols {
+            let char = line[col].getCharacter()
+            // Replace null character (empty cell) with space
+            lineText.append(char == "\0" ? " " : char)
+        }
+        return lineText.trimmingCharacters(in: CharacterSet(charactersIn: " \t\0"))
     }
 }

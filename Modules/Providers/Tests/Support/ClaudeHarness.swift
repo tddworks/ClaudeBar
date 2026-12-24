@@ -19,6 +19,8 @@ struct ClaudeHarness {
     /// What `security find-generic-password … -w` answers, if anything.
     var keychainPassword: String?
     var now: Date = Date()
+    /// For a test in which time passes; otherwise the clock stands at `now`.
+    var clock: (@Sendable () -> Date)?
 
     init() throws {
         home = FileManager.default.temporaryDirectory
@@ -60,6 +62,7 @@ struct ClaudeHarness {
         let environment = self.environment
         let password = keychainPassword
         let now = self.now
+        let clock = self.clock ?? { now }
         return DataSources.make(
             source,
             providerId: "claude",
@@ -70,7 +73,7 @@ struct ClaudeHarness {
             scripts: ProviderFactory.builtInScripts,
             environment: { environment[$0] },
             homeDirectory: home,
-            now: { now }
+            now: clock
         )
     }
 

@@ -150,6 +150,36 @@ struct ClaudeProviderTests {
         #expect(runs.count == 1)
     }
 
+    @Test(.needsTerminal)
+    func `should keep Fable from the last usage, and not ask the API, when Claude Code is still refreshing its numbers`() async throws {
+        var claude = try ClaudeHarness()
+        defer { claude.cleanUp() }
+        let runs = Runs()
+        let complete = Self.usageScreen + "\n\nCurrent week (Fable)\n██████░░ 85% left"
+        given(claude.cli).locate(.any).willReturn("/usr/local/bin/claude")
+        given(claude.cli).execute(binary: .any, args: .any, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
+            .willProduce { @Sendable _, _, _, _, _, _ in
+                guard runs.next() == 1 else { throw UsageError.unfinished }
+                return CLIResult(output: complete)
+            }
+        try answerAPI(claude)
+        // Each quarter hour that passes outlives the cached reading.
+        let quarterHours = Runs()
+        let start = Date()
+        claude.clock = { start.addingTimeInterval(Double(quarterHours.count) * 16 * 60) }
+        let provider = try claude.provider(settings: cliMode())
+        _ = try await provider.refreshPlain()
+        _ = quarterHours.next()
+
+        await #expect(throws: UsageError.unfinished) { try await provider.refreshPlain() }
+
+        let kept = provider.defaultAccount.snapshot
+        #expect(kept?.quota(for: .modelSpecific("fable"))?.percentRemaining == 85)
+        #expect(kept?.sessionQuota?.percentRemaining == 65)
+        #expect(provider.defaultAccount.answeredBy == "cli")
+        #expect(provider.defaultAccount.lastError as? UsageError == .unfinished)
+    }
+
     // MARK: - API mode
 
     @Test(.needsTerminal)
@@ -163,6 +193,17 @@ struct ClaudeProviderTests {
 
         #expect(usage.sessionQuota?.percentRemaining == 65)
         #expect(provider.defaultAccount.answeredBy == "cli")
+    }
+
+    @Test
+    func `should say usage is still refreshing, not ask to sign in, when the API finds no login and Claude Code is mid-refresh`() async throws {
+        let claude = try ClaudeHarness()
+        defer { claude.cleanUp() }
+        failCLI(claude, .unfinished)
+        let provider = try claude.provider()
+
+        await #expect(throws: UsageError.unfinished) { try await provider.refreshPlain() }
+        #expect(provider.defaultAccount.lastError as? UsageError == .unfinished)
     }
 
     @Test(.needsTerminal)

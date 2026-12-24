@@ -382,6 +382,15 @@ public final class Provider {
                     reported = reported ?? error
                     break
                 }
+                if reason == .unfinished {
+                    // The source works and is mid-refresh: keep the last usage
+                    // and ask it again next time, not another endpoint.
+                    // This is what the person waits on, so it is reported even
+                    // over the failure that led here, such as a missing key.
+                    AppLog.probes.warning("\(account.id) \(current.kind): usage was still refreshing, keeping the last usage")
+                    reported = error
+                    break
+                }
                 if let tag = reason?.tag, let next = current.definition.fallbackOn[tag],
                    !tried.contains(next), let handOff = dataSource(next, for: account) {
                     AppLog.probes.info("\(account.id) \(current.kind) handed off to \(next) (\(tag))")

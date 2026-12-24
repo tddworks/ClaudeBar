@@ -445,7 +445,7 @@ struct AddProviderSheet: View {
         } catch let missing as ProviderDraft.Missing {
             return missing.localizedDescription
         } catch let failure as DataSourceError {
-            return "\(RefreshReport.headline(for: failure.step)) · \(failure.reason.localizedDescription)"
+            return RefreshReport.sentence(for: failure)
         } catch {
             return error.localizedDescription
         }

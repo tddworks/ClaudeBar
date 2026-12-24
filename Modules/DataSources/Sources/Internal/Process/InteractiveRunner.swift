@@ -117,6 +117,8 @@ public struct InteractiveRunner: Sendable {
         case launchFailed(String)
         /// The command did not complete within the timeout.
         case timedOut
+        /// The run ended while the screen still said its values were being replaced.
+        case unfinished
 
         public var errorDescription: String? {
             switch self {
@@ -126,6 +128,8 @@ public struct InteractiveRunner: Sendable {
                 "Failed to start command: \(reason)"
             case .timedOut:
                 "Command did not complete within the timeout."
+            case .unfinished:
+                "The screen was still refreshing when the command ended."
             }
         }
     }
@@ -174,6 +178,7 @@ public struct InteractiveRunner: Sendable {
         guard let text = String(data: buffer, encoding: .utf8), !text.isEmpty else {
             throw RunError.timedOut
         }
+        if isUnfinished(buffer, rule: options.completionRule) { throw RunError.unfinished }
 
         let totalElapsed = nowSeconds() - totalStart
         AppLog.probes.debug("InteractiveRunner: total run() took \(String(format: "%.3f", totalElapsed))s for '\(binary)'")
@@ -254,6 +259,8 @@ public struct InteractiveRunner: Sendable {
             (prompt: Data($0.key.utf8), response: Data($0.value.utf8))
         }
         var respondedPrompts = Set<Data>()
+        // The last screen judged, so an unchanged one is not drawn again every poll.
+        var judged: (size: Int, unfinished: Bool)?
 
         while Date() < deadline {
             let previousSize = buffer.count
@@ -289,7 +296,10 @@ public struct InteractiveRunner: Sendable {
             if hasMeaningfulContent(buffer),
                Date().timeIntervalSince(lastMeaningfulDataTime) > idleTimeout,
                !isAwaitingCompletion(buffer, rule: options.completionRule) {
-                break
+                if judged?.size != buffer.count {
+                    judged = (buffer.count, isUnfinished(buffer, rule: options.completionRule))
+                }
+                if judged?.unfinished != true { break }
             }
 
             Thread.sleep(forTimeInterval: 0.06)
@@ -359,6 +369,12 @@ public struct InteractiveRunner: Sendable {
     internal func isAwaitingCompletion(_ data: Data, rule: CLICompletionRule?) -> Bool {
         guard let rule, let text = String(data: data, encoding: .utf8) else { return false }
         return rule.isPending(text)
+    }
+
+    /// Whether the screen, as drawn now, says its values are still being replaced.
+    private func isUnfinished(_ data: Data, rule: CLICompletionRule?) -> Bool {
+        guard let rule, !rule.unfinishedMarkers.isEmpty, let text = String(data: data, encoding: .utf8) else { return false }
+        return rule.isUnfinished(TerminalRenderer().visibleScreen(text))
     }
 
     internal func hasMeaningfulContent(_ data: Data) -> Bool {

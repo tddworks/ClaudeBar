@@ -27,7 +27,7 @@ needs; each became a generic piece, never a vendor type:
 | a login file a CLI renews itself (Gemini) | `refresh: {"cli": …}` beside `oauth2`: on a 401 the CLI runs and the file is read again; the refresher says it doesn't write back |
 | a console session: one cookie read out of the Cookie header (`sec_token`, a CSRF cookie), a header left out when its value is missing | `"cookies"` on a credential lookup; `dropEmpty` covers headers |
 | an app that seals its own login with Electron's safeStorage (Cursor, [#655](https://github.com/tddworks/ClaudeBar/issues/655)) | `"sealed": {"prefix", "app"}` on a credential lookup: a value with the prefix is the rest's base64, opened with the app's key before the rest of the lookup is checked; a clear value is used as it is. The key is read once a launch and kept in memory, never written |
-| `env`, ready markers and a rendered screen for the CLI; a TUI that discards input typed during its startup paint | `CLICall.environment`, `readyWhen`, `screen`, `inputDelay` |
+| `env`, ready markers and a rendered screen for the CLI; a TUI that shows old numbers while it refreshes them, or discards input typed during its startup paint | `CLICall.environment`, `readyWhen`, `unfinishedWhile`, `screen`, `inputDelay` |
 | `/cost` only for API-billed accounts; API→CLI only while a setting allows | `fallbackOn` (hand-off by failure) and `fallback.enabledBySetting`; the provider follows the chain and reports the first real failure |
 | 15-minute cache, a remembered 429 | `cache.ttl` (also the background floor) and rate-limit memory on `DataSource` |
 | the account's email and billing type | `context` files handed to the mapping |

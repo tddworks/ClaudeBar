@@ -1,6 +1,7 @@
 import DataSources
 import Foundation
 import Providers
+import Quotas
 
 /// What the popover prints about a provider's last refresh — which data source
 /// answered (*via RPC*, so a fallback is never silent), and which step failed
@@ -29,7 +30,7 @@ struct RefreshReport: Equatable {
         } else {
             freshness = nil
         }
-        failure = error.map { Failure(headline: step.map(Self.headline(for:)), detail: $0.localizedDescription) }
+        failure = error.map { Self.failure($0, at: step) }
     }
 
     /// What a login's last refreshes say.
@@ -42,6 +43,18 @@ struct RefreshReport: Equatable {
             step: account.lastFailedStep,
             hasUsage: account.snapshot != nil
         )
+    }
+
+    /// A failure as one line: "Couldn't connect · HTTP error: 500".
+    static func sentence(for error: DataSourceError) -> String {
+        let failure = failure(error.reason, at: error.step)
+        return [failure.headline, failure.detail].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Usage still refreshing names no step: the source answered.
+    private static func failure(_ error: Error, at step: DataSourceError.Step?) -> Failure {
+        let failedStep = error as? UsageError == .unfinished ? nil : step
+        return Failure(headline: failedStep.map(headline(for:)), detail: error.localizedDescription)
     }
 
     /// Why the card warns that its usage is old: its age, and whether the
