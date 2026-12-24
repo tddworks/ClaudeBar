@@ -40,6 +40,17 @@ extension Window {
         resetsAt.map { max(0, $0.timeIntervalSince(now)) }
     }
 
+    /// "Resets in 2d 5h 30m", every part that isn't zero — "Resets soon"
+    /// under a minute or once it has passed, `nil` when the reset is unknown.
+    public func resetCountdown(at now: Date) -> String? {
+        guard let untilReset = untilReset(at: now) else { return nil }
+        let totalMinutes = Int(untilReset / 60)
+        let parts = [(totalMinutes / (24 * 60), "d"), (totalMinutes % (24 * 60) / 60, "h"), (totalMinutes % 60, "m")]
+            .filter { $0.0 > 0 }
+            .map { "\($0.0)\($0.1)" }
+        return parts.isEmpty ? "Resets soon" : "Resets in \(parts.joined(separator: " "))"
+    }
+
     /// How much of this cycle has gone by `now`, from its length and its
     /// reset; `nil` when either is unknown.
     public func elapsed(at now: Date) -> TimeInterval? {

@@ -94,12 +94,34 @@ struct ScriptOutput: Decodable {
         }
     }
 
-    /// A line under a group with nothing to measure — "No usage reported".
+    /// Something with no limit to measure against: a card of its own —
+    /// "3,293 AI credits used" — or, with a `group`, a line under it.
     struct Note: Decodable {
-        let group: String
+        /// Its own name, unique in the report — the group's, unless said.
+        let label: String
         let text: String
-        /// The row's own name, unique in the report — the group's, unless said.
-        let label: String?
+        let unit: String
+        let group: String?
+        /// Epoch seconds: when the count starts over.
+        let resetsAt: Double?
+
+        private enum CodingKeys: String, CodingKey {
+            case label, text, unit, group, resetsAt
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            group = try container.decodeIfPresent(String.self, forKey: .group)
+            let names = [try container.decodeIfPresent(String.self, forKey: .label), group]
+            guard let name = names.compactMap({ $0 }).first(where: { !$0.isEmpty }) else {
+                throw DecodingError.dataCorruptedError(forKey: .label, in: container,
+                                                       debugDescription: "A note must name a label or a group")
+            }
+            label = name
+            text = try container.decode(String.self, forKey: .text)
+            unit = try container.decodeIfPresent(String.self, forKey: .unit) ?? ""
+            resetsAt = try container.decodeIfPresent(Double.self, forKey: .resetsAt)
+        }
     }
 
     let quotas: [Quota]?
@@ -146,7 +168,10 @@ struct ScriptOutput: Decodable {
             accountTier: plan.map(Self.tier),
             costUsage: costUsage,
             extensionMetrics: notes.flatMap { notes in
-                notes.isEmpty ? nil : notes.map { ExtensionMetric(label: $0.label ?? $0.group, value: $0.text, unit: "", group: $0.group) }
+                notes.isEmpty ? nil : notes.map {
+                    ExtensionMetric(label: $0.label, value: $0.text, unit: $0.unit, group: $0.group,
+                                    resetsAt: $0.resetsAt.map { Date(timeIntervalSince1970: $0) })
+                }
             }
         )
     }
