@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **The All tab shows usage counts for providers with no quota limit**: a provider that reports a count without a ceiling (such as Copilot Business's monthly AI credits used) showed `--` and *Healthy* on **All**. Both Rings and Bars now show its count and reset countdown instead.
+
 ---
 
 ## [0.5.41] - 2026-12-24

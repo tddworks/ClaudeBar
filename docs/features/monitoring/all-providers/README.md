@@ -20,8 +20,8 @@ The **All** pill, first in the popover's pill row, shows every provider you use 
 
 | Part | Shows |
 |---|---|
-| Ring | the quota with the least left, coloured by its status |
-| Rows | that quota and the next lowest, with when they reset |
+| Ring | the quota with the least left, coloured by its status (or the first count when the provider has no limit, with no ring fill) |
+| Rows | that quota and the next lowest, with when they reset — or the provider's counts (such as Copilot Business's monthly AI credits used) when it has no quota limit |
 | Badge | the provider's status. A provider with no numbers says *Unavailable*, *Not set up* or *Syncing*, so it never disappears |
 | *N accounts* | with several accounts, the ring is the account that runs out first, named in its row |
 
@@ -59,7 +59,7 @@ In **Bars** each row is a provider, in your pill order, and each line is one of 
 - Every bar starts and ends in the same place on the page, so two percentages can be compared directly.
 - A line shows the quota's name, its reset countdown, its percentage in your **Quota Display** mode, and a pace tick where that applies.
 - Only the quotas you watch appear — hide one in **Settings → Providers** and it disappears here too.
-- A provider with no numbers keeps its row and its word (*Unavailable*, *Not set up*, *Syncing*). A prepaid balance has no ceiling, so it shows its amount, not a bar.
+- A provider with no numbers keeps its row and its word (*Unavailable*, *Not set up*, *Syncing*). A prepaid balance or count with no ceiling shows its amount, not a bar.
 - Clicking a row opens that provider's page, exactly as a card does.
 
 It's stored as `app.allPageStyle` in `~/.claudebar/settings.json` ([settings](../../../settings.md)).

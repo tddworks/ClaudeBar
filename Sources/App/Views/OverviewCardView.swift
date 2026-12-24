@@ -102,10 +102,14 @@ struct OverviewBarRowView: View {
                             .foregroundStyle(card.badge.badgeColor(theme))
                     }
                 }
-                if card.lines.isEmpty {
+                if card.lines.isEmpty && card.metrics.isEmpty {
                     Text(card.badge.badgeText(in: theme).capitalized)
                         .popoverFont(10, weight: .semibold)
                         .foregroundStyle(theme.textSecondary)
+                } else if card.lines.isEmpty {
+                    ForEach(card.metrics, id: \.label) { metric in
+                        OverviewMetricLineView(metric: metric)
+                    }
                 } else {
                     // Keyed by the quota, not the row's offset: a refresh can
                     // reorder lines, and identity by position would hand one
@@ -205,6 +209,54 @@ private struct OverviewQuotaLineView: View {
     private var title: String { QuotaLineText.title(quota) }
 }
 
+/// One metric in a **Bars** row when the provider reports a count with no
+/// ceiling (such as Copilot Business's monthly AI credits used): its label and
+/// reset on the left, its count and unit on the right, and no bar.
+private struct OverviewMetricLineView: View {
+    let metric: ExtensionMetric
+
+    @Environment(\.appTheme) private var theme
+    @Environment(\.popoverTextSize) private var popoverTextSize
+
+    private var labelWidth: CGFloat { popoverTextSize.scaled(82) }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(metric.label)
+                    .popoverFont(10, weight: .semibold)
+                    .foregroundStyle(theme.textPrimary)
+                    .lineLimit(1)
+                if let reset = metric.resetCountdown(at: Date()) {
+                    Text(reset)
+                        .popoverFont(9, weight: .medium)
+                        .foregroundStyle(theme.textTertiary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(width: labelWidth, alignment: .leading)
+            .help(metric.label)
+
+            Spacer(minLength: 0)
+
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(metric.value)
+                    .popoverDisplayFont(11)
+                    .foregroundStyle(theme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if !metric.unit.isEmpty {
+                    Text(metric.unit)
+                        .popoverFont(9, weight: .medium)
+                        .foregroundStyle(theme.textTertiary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .frame(minHeight: 20)
+    }
+}
+
 /// One provider on *All*: its badge, its tightest quota as a ring, the next
 /// quota under it. A tap opens the provider's page.
 struct OverviewCardView: View {
@@ -232,6 +284,10 @@ struct OverviewCardView: View {
                         if let tightest = card.tightest {
                             row(tightest, login: card.tightestLogin)
                             if let next = card.next { row(next, login: nil) }
+                        } else if !card.metrics.isEmpty {
+                            ForEach(Array(card.metrics.prefix(2)), id: \.label) { metric in
+                                metricRow(metric)
+                            }
                         } else {
                             Text(card.badge.badgeText(in: theme).capitalized)
                                 .popoverFont(10, weight: .semibold)
@@ -275,7 +331,7 @@ struct OverviewCardView: View {
                 .trim(from: 0, to: max(0, min(1, progress)))
                 .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            Text(quota.map(value) ?? "--")
+            Text(quota.map(value) ?? card.metrics.first?.value ?? "--")
                 .popoverDisplayFont(12)
                 .foregroundStyle(theme.textPrimary)
                 .minimumScaleFactor(0.6)
@@ -283,6 +339,31 @@ struct OverviewCardView: View {
                 .padding(6)
         }
         .frame(width: 48, height: 48)
+    }
+
+    private func metricRow(_ metric: ExtensionMetric) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 4) {
+                Text(metric.label)
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                Text(metric.value)
+            }
+            .popoverFont(10, weight: .semibold)
+            .foregroundStyle(theme.textPrimary)
+            if !metric.unit.isEmpty {
+                Text(metric.unit)
+                    .popoverFont(9, weight: .medium)
+                    .foregroundStyle(theme.textTertiary)
+                    .lineLimit(1)
+            }
+            if let reset = metric.resetCountdown(at: Date()) {
+                Text(reset)
+                    .popoverFont(9, weight: .medium)
+                    .foregroundStyle(theme.textTertiary)
+                    .lineLimit(1)
+            }
+        }
     }
 
     private func row(_ quota: UsageQuota, login: String?) -> some View {
