@@ -195,6 +195,34 @@ struct CopilotDefinitionTests {
         let account = product.defaultAccount
         let snapshot = try await product.refresh(account)
         #expect(snapshot.quotas.isEmpty)
+        #expect(snapshot.extensionMetrics == nil)
+    }
+
+    @Test(arguments: [
+        (#""unlimited":true,"entitlement":0,"remaining":0,"percent_remaining":100.0,"credits_used":3293"#, "3,293"),
+        (#""unlimited":true,"entitlement":0,"remaining":0,"percent_remaining":100.0,"credits_used":1234567.6"#, "1,234,568"),
+        (#""unlimited":true,"entitlement":0,"remaining":0,"percent_remaining":100.0,"credits_used":0"#, "0"),
+        (#""entitlement":0,"remaining":0,"credits_used":3293"#, "3,293"),
+    ])
+    func `should show the AI credits used and when they reset when the seat has no limit`(_ premium: String, _ shown: String) async throws {
+        let body = #"""
+        {"login":"octocat","copilot_plan":"business","quota_reset_date":"2027-01-01","quota_reset_date_utc":"2027-01-01T00:00:00.000Z",
+         "quota_snapshots":{"premium_interactions":{\#(premium)}}}
+        """#
+        let snapshot = try await make(mode: "copilotAPI", body: body).refreshPlain()
+        #expect(snapshot.quotas.isEmpty)
+        #expect(snapshot.extensionMetrics == [
+            ExtensionMetric(label: "Monthly", value: shown, unit: "AI credits used",
+                            resetsAt: Date(timeIntervalSince1970: 1_798_761_600)),
+        ])
+        #expect(snapshot.accountEmail == "octocat")
+        #expect(snapshot.accountTier == .custom("business"))
+    }
+
+    @Test func `should show the AI credits used without a reset when GitHub names no reset date`() async throws {
+        let body = #"{"copilot_plan":"business","quota_snapshots":{"premium_interactions":{"unlimited":true,"credits_used":12}}}"#
+        let snapshot = try await make(mode: "copilotAPI", body: body).refreshPlain()
+        #expect(snapshot.extensionMetrics == [ExtensionMetric(label: "Monthly", value: "12", unit: "AI credits used")])
     }
 
     @Test func `should read the Copilot API with the GitHub CLI's login when no token is saved`() async throws {

@@ -46,7 +46,7 @@ Pick an *annual on premium requests* plan only if you kept an annual Pro or Pro+
 - **Using an environment variable instead of pasting the token.** ClaudeBar reads `COPILOT_TOKEN`, or the name you put in **Environment variable**, before the pasted token. It reads ClaudeBar's own environment, so a variable exported only in your shell profile isn't visible when ClaudeBar starts from Finder or at login.
 - **"Forbidden - ensure the token has 'Plan: read' permission"** (Billing) or **"Forbidden - ensure the classic token has the 'copilot' scope"** (Copilot API) means the token type doesn't match the data source. A fine-grained token doesn't work for the Copilot API.
 - **"No Copilot subscription found"** (Copilot API, HTTP 404) means the token's account has no Copilot seat.
-- **Unlimited, or no AI credits quota**, shows your plan and no card, rather than a 100% one.
+- **Unlimited, or no AI credits quota**, has no percentage to show. If GitHub reports the credits used (such as a Business seat from an organization), the card shows them with the time until they reset; otherwise you see your plan and no card.
 - **Over the limit.** Billing lets the remaining percentage go negative, so you can see how far over you are.
 - **The allowance looks wrong after updating.** ClaudeBar used to ask for a *Monthly AI Credits* number (default 50, from the premium request era). It now asks for your **Copilot Plan** instead and starts on Pro; pick your plan once.
 - **Business and Enterprise credits are pooled** across the organization, so you can use more than your own 1,900 or 3,900 before GitHub stops you. Billing measures against the per-user figure.

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Copilot Business seats with no limit show the AI credits used**: a seat your organization pays for by usage said *No usage data*. It now shows the credits used this month and when they reset. ([#785](https://github.com/tddworks/ClaudeBar/issues/785))
 - **The ⚠ on the account card means a missed update, and says so**: it appeared 5 minutes after every refresh, even with a 15-minute Refresh Interval. It now waits until two refreshes are overdue, and hovering it says how old the numbers are and why. ([#787](https://github.com/tddworks/ClaudeBar/pull/787))
 
 ### Added
