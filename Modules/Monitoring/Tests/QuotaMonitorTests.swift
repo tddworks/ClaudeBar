@@ -788,6 +788,42 @@ struct QuotaMonitorTests {
         #expect(clock.durations == [.seconds(600)])
     }
 
+    // MARK: - How long a login waits for its next background refresh
+
+    @Test
+    func `should say how long a login waits between background refreshes, and nothing for one left out`() async {
+        let settings = makeSettingsRepository()
+        let claude = stubbedProduct("claude", probe: CountingUsageProbe(providerId: "claude"), settings: settings)
+        let codex = stubbedProduct("codex", probe: CountingUsageProbe(providerId: "codex"), settings: settings)
+        let monitor = QuotaMonitor(providers: kept([claude, codex]), clock: RecordingClock())
+        #expect(monitor.backgroundWait(of: claude.defaultAccount) == nil)
+
+        for await _ in monitor.startMonitoring(interval: .seconds(900), providerIds: ["claude"]) {}
+
+        #expect(monitor.backgroundWait(of: claude.defaultAccount) == .seconds(900))
+        #expect(monitor.backgroundWait(of: codex.defaultAccount) == nil)
+
+        monitor.stopMonitoring()
+        #expect(monitor.backgroundWait(of: claude.defaultAccount) == nil)
+    }
+
+    @Test
+    func `should count a provider's floor and the battery in how long a login waits`() async {
+        let settings = makeSettingsRepository()
+        let claude = stubbedProduct(
+            "claude", probe: CountingUsageProbe(providerId: "claude"), settings: settings,
+            backgroundRefreshFloor: .seconds(900)
+        )
+        let monitor = QuotaMonitor(
+            providers: kept([claude]), clock: RecordingClock(),
+            powerStateProvider: FakePowerStateProvider(asleep: false, onBattery: true)
+        )
+
+        for await _ in monitor.startMonitoring(interval: .seconds(60)) {}
+
+        #expect(monitor.backgroundWait(of: claude.defaultAccount) == .seconds(1800))
+    }
+
     // MARK: - Refresh faster while a quota moves (#642)
 
     /// Answers each probe with the next used percentage of a script.

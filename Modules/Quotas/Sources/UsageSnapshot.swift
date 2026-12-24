@@ -194,9 +194,12 @@ public struct UsageSnapshot: Sendable, Equatable {
         Date().timeIntervalSince(capturedAt)
     }
 
-    /// Whether this snapshot is considered stale (older than 5 minutes)
-    public var isStale: Bool {
-        age > 300 // 5 minutes
+    /// Whether a refresh that should have replaced this usage was missed: it
+    /// is older than two background waits, and never before 5 minutes.
+    /// `wait` is `nil` for a login the background doesn't refresh.
+    public func isStale(refreshedEvery wait: Duration? = nil) -> Bool {
+        let missedAfter = Double((wait ?? .zero).components.seconds) * 2
+        return age > max(300, missedAfter)
     }
 
     /// Human-readable age description

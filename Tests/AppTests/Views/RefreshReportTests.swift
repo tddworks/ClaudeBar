@@ -33,6 +33,14 @@ struct RefreshReportTests {
     }
 
     @Test
+    func `should say why usage is old: a missed refresh, or no background refresh`() {
+        #expect(RefreshReport.staleReason(age: "32m ago", refreshedEvery: .seconds(900))
+            == "Last updated 32m ago. Refreshes every 15 min, so an update may have been missed.")
+        #expect(RefreshReport.staleReason(age: "6m ago", refreshedEvery: nil)
+            == "Last updated 6m ago. It isn't refreshed in the background, so refresh to update it.")
+    }
+
+    @Test
     func `should headline each failed step differently, so the person knows where to look`() {
         #expect(RefreshReport.headline(for: .lookup) == "Couldn't read your key")
         #expect(RefreshReport.headline(for: .fetch) == "Couldn't connect")

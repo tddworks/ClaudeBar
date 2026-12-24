@@ -248,7 +248,7 @@ Monitor  ◆                                  THE ROOT — what the menu bar is 
                                             same status. Colours are not policy: they are the page's
 
 Usage  ◇                                    "Fetching usage data…" — WHAT THE PROVIDER SAYS, AS OF A MOMENT
-├── updatedAt                               "Updated 3m ago"; stale after 5 minutes
+├── updatedAt                               "Updated 3m ago"; stale once a refresh was missed
 ├── source: kind                            "via RPC" · "via Terminal" — which data source answered,
 │                                           so a fallback is never silent
 ├── quotas: [Quota]
@@ -444,7 +444,9 @@ provider.inUse?.login                → Account      the login new terminal ses
 account.isInUse · account.canBeInUse → Bool         the chip's mark; whether it can be chosen
 newSessions.state(of: provider)      → State?       the strip: waiting for setup · worth switching · in use
 usage.quota(named:)                  → Quota?
-usage.isStale                        → Bool         older than 5 minutes
+usage.isStale(refreshedEvery:)       → Bool         older than two background waits, and 5 minutes at least
+monitor.backgroundWait(of: login)    → Duration?    the wait between its background refreshes; nil when
+                                                    the background doesn't refresh it
 quota.status(under: StatusPolicy)    → Status
 quota.pace                           → Pace         unknown without a window
 quota.rate                           → SpendRate?   how fast it is spent against its window
@@ -522,7 +524,8 @@ definition.missingSettings           → [Setting]    Import: "Key needed"
 | a quota's status under the pace-aware policy is depleted at 0, critical when its forecast runs out within 10% of its window, warning when it runs out before its reset, and healthy when it lasts, however little is left; without a rate it is the absolute answer ([design](../features/quota/status-colors/design.md)) | `StatusPolicy` reading `Forecast` and `SpendRate` |
 | ONE status per quota: the menu bar, the cards, the Touch Bar, the notch, the status export, the local API and the notifications all read `quota.status(under: monitor.statusPolicy)` — never their own copy of the rule | `StatusPolicy` · `Monitor` |
 | a quota is the vendor's ceiling; a budget is the user's. A Cost is judged by a Budget, never shown as a Quota. A budget judges ONE account's cost — two logins' spend is never summed against it | `Cost` · `Account.budget` |
-| usage is stale 5 minutes after it was updated | `Usage` |
+| usage is stale once it is older than two of its login's background waits, and never before 5 minutes: usage read on schedule is never stale. A login the background doesn't refresh has no wait, so its usage is stale after 5 minutes | `Usage` (`isStale(refreshedEvery:)`) |
+| a login's background wait is the one the loop really waits: the chosen interval or the adaptive one, a provider's floor and the battery included | `Monitor` (`backgroundWait(of:)`) |
 | a background refresh is never faster than the slowest provider's floor, and slower on battery | `Monitor` |
 | a data source's definition is DATA; the code behind it is one worker per case, with ONE job, named for a protocol or format — never a vendor | `DataSource` |
 | a data source is handed only the connection its fetch needs — an HTTP fetch never holds a CLI | `DataSources` (the factory) |

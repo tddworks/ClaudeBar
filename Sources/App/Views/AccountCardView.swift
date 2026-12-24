@@ -11,6 +11,8 @@ struct AccountCardView: View {
     let displayName: String
     let snapshot: UsageSnapshot
     let freshness: String
+    /// The wait between this login's background refreshes; `nil` without any.
+    let refreshedEvery: Duration?
 
     @Environment(\.appTheme) private var theme
     @Environment(\.colorScheme) private var colorScheme
@@ -63,10 +65,13 @@ struct AccountCardView: View {
             Spacer()
 
             // Stale indicator
-            if snapshot.isStale {
+            if snapshot.isStale(refreshedEvery: refreshedEvery) {
+                let reason = RefreshReport.staleReason(age: snapshot.ageDescription, refreshedEvery: refreshedEvery)
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 12))
                     .foregroundStyle(theme.statusWarning)
+                    .help(reason)
+                    .accessibilityLabel(reason)
             }
         }
         .padding(10)

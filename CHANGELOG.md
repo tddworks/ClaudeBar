@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Claude's Fable limit no longer disappears in CLI mode**: Claude Code can show older numbers without Fable while it refreshes. ClaudeBar now waits for the new ones, and keeps your last usage if they don't arrive. ([#788](https://github.com/tddworks/ClaudeBar/pull/788))
+- **The ⚠ on the account card means a missed update, and says so**: it appeared 5 minutes after every refresh, even with a 15-minute Refresh Interval. It now waits until two refreshes are overdue, and hovering it says how old the numbers are and why. ([#787](https://github.com/tddworks/ClaudeBar/pull/787))
 
 ### Added
 - **CodeBuddy credits in the menu bar**: see the credits left on your plan, read from the CLI sign-in already on this Mac — nothing to copy. ([#782](https://github.com/tddworks/ClaudeBar/pull/782)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/codebuddy/README.md)

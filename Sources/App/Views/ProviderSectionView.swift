@@ -46,7 +46,7 @@ struct ProviderSectionView: View {
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
 
-                if snapshot.isStale {
+                if snapshot.isStale() {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.caption2)
                         .foregroundStyle(.orange)

@@ -57,6 +57,15 @@ struct RefreshReport: Equatable {
         return Failure(headline: failedStep.map(headline(for:)), detail: error.localizedDescription)
     }
 
+    /// Why the card warns that its usage is old: its age, and whether the
+    /// background should have refreshed it since.
+    static func staleReason(age: String, refreshedEvery wait: Duration?) -> String {
+        guard let wait else {
+            return "Last updated \(age). It isn't refreshed in the background, so refresh to update it."
+        }
+        return "Last updated \(age). Refreshes every \(wait.components.seconds / 60) min, so an update may have been missed."
+    }
+
     static func headline(for step: DataSourceError.Step) -> String {
         switch step {
         case .lookup: "Couldn't read your key"
