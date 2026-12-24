@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.5.41] - 2026-12-24
+
 ### Fixed
 - **Claude's Fable limit no longer disappears in CLI mode**: Claude Code can show older numbers without Fable while it refreshes. ClaudeBar now waits for the new ones, and keeps your last usage if they don't arrive. ([#788](https://github.com/tddworks/ClaudeBar/pull/788))
 - **Copilot Business seats with no limit show the AI credits used**: a seat your organization pays for by usage said *No usage data*. It now shows the credits used this month and when they reset. ([#785](https://github.com/tddworks/ClaudeBar/issues/785))
@@ -585,7 +589,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [0.4](docs/changelog/0.4.md) · [0.3](docs/changelog/0.3.md) · [0.2](docs/changelog/0.2.md) · [0.1](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.40...HEAD
+[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.41...HEAD
+[0.5.41]: https://github.com/tddworks/ClaudeBar/compare/v0.5.40...v0.5.41
 [0.5.40]: https://github.com/tddworks/ClaudeBar/compare/v0.5.39...v0.5.40
 [0.5.39]: https://github.com/tddworks/ClaudeBar/compare/v0.5.38...v0.5.39
 [0.5.38]: https://github.com/tddworks/ClaudeBar/compare/v0.5.37...v0.5.38
