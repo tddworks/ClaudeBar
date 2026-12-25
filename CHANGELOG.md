@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Account switching no longer picks a login with no quota percentage**: when the active login went over 100% used, ClaudeBar could suggest or auto-switch to an unfetched or balance-only login, and pick a balance-only login as best.
 - **The All tab shows usage counts for providers with no quota limit**: a provider that reports a count without a ceiling (such as Copilot Business's monthly AI credits used) showed `--` and *Healthy* on **All**. Both Rings and Bars now show its count and reset countdown instead.
 - **Codex shows your monthly credit limit in a ChatGPT Business workspace**: a member limited by credits saw *No rate limits available yet*. The card now shows what's left of the monthly limit, when it resets, and the credits used. ([#783](https://github.com/tddworks/ClaudeBar/issues/783))
 

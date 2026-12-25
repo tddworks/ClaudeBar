@@ -90,9 +90,7 @@ public final class InUse {
     public func worthSwitching(reading status: (Account) -> QuotaStatus) -> Account? {
         let current = login
         guard status(current) >= .critical, let left = current.percentLeft else { return nil }
-        return logins
-            .filter { $0 !== current && !$0.isPaused && ($0.percentLeft ?? -1) > left }
-            .max { ($0.percentLeft ?? -1) < ($1.percentLeft ?? -1) }
+        return Accounts.mostLeft(among: logins.filter { $0 !== current && !$0.isPaused }, moreThan: left)
     }
 
     /// What to tell the person after a refresh: that *Switch when low* moved
