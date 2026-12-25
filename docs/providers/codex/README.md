@@ -4,7 +4,7 @@ description: Track Codex 5-hour and weekly limits through the codex app-server R
 
 # Codex
 
-Shows your OpenAI Codex rate-limit windows with reset countdowns: the 5-hour session and the weekly limit, or only the weekly one on plans without a 5-hour limit, such as Pro. Each window is called Session or Weekly by its length. Your plan shows as a badge in both modes, and **Usage limit resets** shows how many saved resets your account has to use. **Credits** shows your ChatGPT credit balance in credits, the unit Codex's `/status` uses, when your account has credits, or *Unlimited*. A credit isn't a fixed dollar amount (its price depends on your plan) and the balance has no limit, so there's no bar. Separate preview buckets such as GPT-5.3-Codex-Spark appear as extra rows after your main windows.
+Shows your OpenAI Codex rate-limit windows with reset countdowns: the 5-hour session and the weekly limit, or only the weekly one on plans without a 5-hour limit, such as Pro. Each window is called Session or Weekly by its length. Your plan shows as a badge in both modes, and **Usage limit resets** shows how many saved resets your account has to use. **Credits** shows your ChatGPT credit balance in credits, the unit Codex's `/status` uses, when your account has credits, or *Unlimited*. A credit isn't a fixed dollar amount (its price depends on your plan) and the balance has no limit, so there's no bar. If your workspace gives each member a monthly credit limit, **Monthly** shows how much of it is left and when it resets, with the credits used and the limit beside it. Separate preview buckets such as GPT-5.3-Codex-Spark appear as extra rows after your main windows.
 
 ## Setup
 
@@ -40,6 +40,7 @@ A shell alias or function (`alias c=…`) can't be used: ClaudeBar starts a prog
 - **"No rate limits available yet - make some API calls first"** means Codex hasn't reported a window for this account yet. Use Codex once, then refresh. Free plans without limits show 100% with "Free plan".
 - **No countdown after a fallback.** When `app-server` fails and ClaudeBar reads the `/status` screen instead, it gets percentages but no reset times. Check the log for "Codex RPC failed".
 - **Only a Weekly card on Pro.** Pro plans have no 5-hour limit, so Codex reports one window, a week long. ClaudeBar calls it Weekly; through 0.5.24 it was labelled Session. If you pinned or hid that Session quota, pin or hide Weekly instead.
+- **Only a Monthly card on Business.** A workspace can limit each member by credits instead of 5-hour or weekly windows, and then Codex reports only that limit. A member with no limit gets no Monthly card.
 - **Usage limit resets** is how many saved resets Codex says your account has. ClaudeBar only shows the count; you use a reset in Codex. No card means Codex didn't send a count.
 - **"Could not find usage limits in Codex output" on ClaudeBar before 0.4.84.** Newer Codex CLIs removed the `untrusted` approval policy that older ClaudeBar versions passed, so both paths failed ([#259](https://github.com/tddworks/ClaudeBar/issues/259)). Update ClaudeBar.
 - **"Session expired. Run `codex` in terminal to log in again."** (API mode) means the refresh token was expired, reused or revoked. Sign in again with `codex`.

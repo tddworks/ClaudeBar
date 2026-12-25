@@ -480,6 +480,9 @@ public struct QuotaRule: Sendable, Equatable, Codable {
     public let resetText: String?
     /// With `each`: only the elements where this holds.
     public let `where`: Match?
+    /// No quota while this holds, read from the object the values are read
+    /// from — an answer that says there is no limit, yet sends a percentage.
+    public let unless: Match?
     /// Over the limit reads as negative left, as the provider reports it,
     /// instead of 0.
     public let overLimit: Bool
@@ -545,7 +548,7 @@ public struct QuotaRule: Sendable, Equatable, Codable {
 
     enum CodingKeys: String, CodingKey {
         case kind, name, at, each, skipKeys, windows, usedPercent, leftPercent, resetsAt, window, kindByWindow, resetText
-        case `where`, overLimit, countdown, unique, left
+        case `where`, unless, overLimit, countdown, unique, left
     }
 
     public init(
@@ -562,6 +565,7 @@ public struct QuotaRule: Sendable, Equatable, Codable {
         kindByWindow: [KindByWindow] = [],
         resetText: String? = nil,
         where condition: Match? = nil,
+        unless: Match? = nil,
         overLimit: Bool = false,
         countdown: Countdown = .days,
         unique: Bool = false,
@@ -580,6 +584,7 @@ public struct QuotaRule: Sendable, Equatable, Codable {
         self.kindByWindow = kindByWindow
         self.resetText = resetText
         self.where = condition
+        self.unless = unless
         self.overLimit = overLimit
         self.countdown = countdown
         self.unique = unique
@@ -601,6 +606,7 @@ public struct QuotaRule: Sendable, Equatable, Codable {
         kindByWindow = try container.decodeIfPresent([KindByWindow].self, forKey: .kindByWindow) ?? []
         resetText = try container.decodeIfPresent(String.self, forKey: .resetText)
         self.where = try container.decodeIfPresent(Match.self, forKey: .where)
+        unless = try container.decodeIfPresent(Match.self, forKey: .unless)
         overLimit = try container.decodeIfPresent(Bool.self, forKey: .overLimit) ?? false
         countdown = try container.decodeIfPresent(Countdown.self, forKey: .countdown) ?? .days
         unique = try container.decodeIfPresent(Bool.self, forKey: .unique) ?? false

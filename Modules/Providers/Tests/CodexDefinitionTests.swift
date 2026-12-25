@@ -171,6 +171,71 @@ struct CodexDefinitionTests {
         }
     }
 
+    // https://github.com/tddworks/ClaudeBar/issues/783
+    /// What `account/rateLimits/read` answered for a member of a Business
+    /// workspace who had used all their credits, with the identifiers taken out.
+    private static let memberLimitAnswer = #"""
+    {"id":2,"result":{"rateLimits":{"limitId":"codex","primary":null,"secondary":null,"credits":{"hasCredits":true,"unlimited":false,"balance":null},"individualLimit":{"unit":"credit","limit":"14000","used":"14000.0","remainingPercent":0,"resetsAt":1799971200},"spendControlReached":true,"planType":"business","rateLimitReachedType":"workspace_member_usage_limit_reached"},"rateLimitResetCredits":{"availableCount":0,"credits":[]}}}
+    """#
+
+    @Test
+    func `should show a workspace member's monthly credit limit and its reset when Codex reports no windows (#783)`() async throws {
+        let stub = try StubbedProvider(providerId: "codex")
+        defer { stub.cleanUp() }
+        stub.answerRPC(Self.memberLimitAnswer)
+        given(stub.cli).execute(binary: .any, args: .any, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
+            .willThrow(UsageError.executionFailed("TTY not available"))
+
+        let usage = try await stub.make("codex").refreshPlain()
+
+        #expect(usage.quotas.map(\.quotaType) == [.timeLimit("Monthly")])
+        #expect(usage.quotas.first?.percentRemaining == 0)
+        #expect(usage.quotas.first?.resetsAt == Date(timeIntervalSince1970: 1799971200))
+        #expect(usage.accountTier == .custom("BUSINESS"))
+    }
+
+    @Test
+    func `should show how many credits a workspace member used of their monthly limit (#783)`() async throws {
+        let stub = try StubbedProvider(providerId: "codex")
+        defer { stub.cleanUp() }
+        stub.answerRPC(Self.memberLimitAnswer)
+        given(stub.cli).execute(binary: .any, args: .any, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
+            .willThrow(UsageError.executionFailed("TTY not available"))
+
+        let usage = try await stub.make("codex").refreshPlain()
+
+        #expect(usage.extensionMetrics == [
+            ExtensionMetric(label: "Usage limit resets", value: "0", unit: "available"),
+            ExtensionMetric(label: "Monthly credits used", value: "14,000", unit: "credits"),
+            ExtensionMetric(label: "Monthly credit limit", value: "14,000", unit: "credits"),
+        ])
+    }
+
+    @Test
+    func `should show a member's monthly limit after the session and weekly windows`() async throws {
+        let stub = try StubbedProvider(providerId: "codex")
+        defer { stub.cleanUp() }
+        stub.answerRPC(#"{"id":2,"result":{"rateLimits":{"planType":"business","primary":{"usedPercent":30,"windowDurationMins":300},"secondary":{"usedPercent":50,"windowDurationMins":10080},"individualLimit":{"unit":"credit","limit":"1000","used":"250","remainingPercent":75,"resetsAt":1799971200}}}}"#)
+
+        let usage = try await stub.make("codex").refreshPlain()
+
+        #expect(usage.quotas.map(\.quotaType) == [.session, .weekly, .timeLimit("Monthly")])
+        #expect(usage.quotas.last?.percentRemaining == 75)
+    }
+
+    /// Codex sends `remainingPercent: 100` for a member with no cap, and says to ignore it.
+    @Test
+    func `should show no monthly limit when the member's credits are unlimited`() async throws {
+        let stub = try StubbedProvider(providerId: "codex")
+        defer { stub.cleanUp() }
+        stub.answerRPC(#"{"id":2,"result":{"rateLimits":{"planType":"business","primary":{"usedPercent":30,"windowDurationMins":300},"individualLimit":{"unit":"credit","limit":"unlimited","used":"250","remainingPercent":100,"resetsAt":1799971200}}}}"#)
+
+        let usage = try await stub.make("codex").refreshPlain()
+
+        #expect(usage.quotas.map(\.quotaType) == [.session])
+        #expect(usage.extensionMetrics == [ExtensionMetric(label: "Monthly credits used", value: "250", unit: "credits")])
+    }
+
     @Test
     func `should show neither the main bucket twice nor buckets that have no window`() async throws {
         let stub = try StubbedProvider(providerId: "codex")
@@ -396,6 +461,36 @@ struct CodexDefinitionTests {
 
         #expect(usage.costUsage == nil)
         #expect(usage.extensionMetrics == nil)
+    }
+
+    @Test
+    func `should show a workspace member's monthly credit limit through the API (#783)`() async throws {
+        let stub = try StubbedProvider(dataSourceKind: "api", providerId: "codex")
+        defer { stub.cleanUp() }
+        try stub.writeCodexAuth()
+        stub.answerHTTP(#"{"plan_type":"business","rate_limit":null,"credits":{"has_credits":true,"unlimited":false,"balance":null},"spend_control":{"reached":false,"individual_limit":{"unit":"credit","limit":"14000","used":"3500.0","remaining":"10500.0","used_percent":25,"remaining_percent":75,"reset_after_seconds":3600,"reset_at":1799971200}}}"#)
+
+        let usage = try await stub.make("codex").refreshPlain()
+
+        #expect(usage.quotas.map(\.quotaType) == [.timeLimit("Monthly")])
+        #expect(usage.quotas.first?.percentRemaining == 75)
+        #expect(usage.quotas.first?.resetsAt == Date(timeIntervalSince1970: 1799971200))
+        #expect(usage.extensionMetrics == [
+            ExtensionMetric(label: "Monthly credits used", value: "3,500", unit: "credits"),
+            ExtensionMetric(label: "Monthly credit limit", value: "14,000", unit: "credits"),
+        ])
+    }
+
+    @Test
+    func `should show no monthly limit when the member's credits are unlimited through the API`() async throws {
+        let stub = try StubbedProvider(dataSourceKind: "api", providerId: "codex")
+        defer { stub.cleanUp() }
+        try stub.writeCodexAuth()
+        stub.answerHTTP(#"{"plan_type":"business","rate_limit":{"primary_window":{"used_percent":10,"limit_window_seconds":18000}},"spend_control":{"reached":false,"individual_limit":{"unit":"credit","limit":"unlimited","used":"250","remaining_percent":100,"reset_at":1799971200}}}"#)
+
+        let usage = try await stub.make("codex").refreshPlain()
+
+        #expect(usage.quotas.map(\.quotaType) == [.session])
     }
 
     @Test

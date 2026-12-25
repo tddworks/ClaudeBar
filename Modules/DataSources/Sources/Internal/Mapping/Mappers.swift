@@ -88,6 +88,7 @@ struct JSONMapper: Reading {
     }
 
     private func quota(for rule: QuotaRule, named name: String?, in scope: JSONScope, providerId: String) -> UsageQuota? {
+        if let condition = rule.unless, Self.holds(condition, in: scope) { return nil }
         if let money = rule.left {
             return moneyQuota(money, for: rule, named: name, in: scope, providerId: providerId)
         }
