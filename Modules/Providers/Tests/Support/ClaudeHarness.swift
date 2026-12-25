@@ -16,8 +16,11 @@ struct ClaudeHarness {
     let network = MockNetworkClient()
     let cli = MockCLIExecutor()
     var environment: [String: String] = [:]
+    var loginShell: (@Sendable (String) -> String?)?
     /// What `security find-generic-password … -w` answers, if anything.
     var keychainPassword: String?
+    /// Optional custom Keychain store for tests that distinguish service names or check writes.
+    var keychain: (any KeychainItems)?
     var now: Date = Date()
     /// For a test in which time passes; otherwise the clock stands at `now`.
     var clock: (@Sendable () -> Date)?
@@ -60,7 +63,9 @@ struct ClaudeHarness {
 
     private func make(_ source: DataSourceDefinition) -> DataSource {
         let environment = self.environment
+        let loginShell = self.loginShell
         let password = keychainPassword
+        let keychain = self.keychain ?? StubKeychain { _, _ in password }
         let now = self.now
         let clock = self.clock ?? { now }
         return DataSources.make(
@@ -69,8 +74,9 @@ struct ClaudeHarness {
             cliExecutor: cli,
             network: network,
             makeTransport: { _, _, _, _ in MockRPCTransport() },
-            keychain: StubKeychain { _, _ in password },
+            keychain: keychain,
             scripts: ProviderFactory.builtInScripts,
+            loginShell: loginShell,
             environment: { environment[$0] },
             homeDirectory: home,
             now: clock

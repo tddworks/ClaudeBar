@@ -159,7 +159,8 @@ public enum DataSources {
         let pathsEnvironment = pathEnvironment(platform: platform, homeDirectory: homeDirectory, environment: environment)
         let fetcher = fetcher(definition.fetch, providerId: providerId, platform: platform, network: network,
                               cloudWatch: cloudWatch, priceCatalog: priceCatalog, secrets: secrets,
-                              environment: pathsEnvironment, homeDirectory: homeDirectory, now: now)
+                              environment: pathsEnvironment, rawEnvironment: environment, loginShell: loginShell,
+                              homeDirectory: homeDirectory, now: now)
 
         let mapper: any Reading = switch definition.mapping {
         case .json(let mapping): JSONMapper(mapping: mapping, now: now)
@@ -225,6 +226,8 @@ public enum DataSources {
         priceCatalog: (any PriceCatalog)?,
         secrets: (any SecretStore)?,
         environment: @escaping @Sendable (String) -> String?,
+        rawEnvironment: @escaping @Sendable (String) -> String?,
+        loginShell: (@Sendable (String) -> String?)?,
         homeDirectory: URL,
         now: @escaping @Sendable () -> Date
     ) -> any Fetching {
@@ -247,12 +250,14 @@ public enum DataSources {
             case .raw:
                 return CLIFetcher(call: call, makeExecutor: runCLI,
                                   directory: workingDirectory(call.workingDirectory, platform: platform,
-                                                              homeDirectory: homeDirectory, environment: environment))
+                                                              homeDirectory: homeDirectory, environment: environment),
+                                  environment: rawEnvironment, loginShell: loginShell)
             case .rendered:
                 guard let render = platform.screenRenderer else { return unavailable("Rendering \(call.cli)'s screen") }
                 return CLIFetcher(call: call, makeExecutor: runCLI,
                                   directory: workingDirectory(call.workingDirectory, platform: platform,
-                                                              homeDirectory: homeDirectory, environment: environment), screen: render)
+                                                              homeDirectory: homeDirectory, environment: environment),
+                                  screen: render, environment: rawEnvironment, loginShell: loginShell)
             }
         case .command(let call):
             guard let processes = platform.processes else { return unavailable("Running \(call.cli)") }
@@ -309,7 +314,8 @@ public enum DataSources {
                 return JSONFileReader(file: file, homeDirectory: homeDirectory, environment: pathEnvironment)
             case .keychain(let item):
                 guard let keychain = platform.keychain else { return unavailable("Reading a Keychain item") }
-                return KeychainReader(item: item, keychain: keychain)
+                return KeychainReader(item: item, keychain: keychain, environment: environment,
+                                      loginShell: item.loginShell ? loginShell : nil, homeDirectory: homeDirectory)
             case .setting(let name):
                 return SettingReader(name: name, providerId: providerId, secrets: secrets)
             case .refined(let base, let refinement):

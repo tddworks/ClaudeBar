@@ -147,8 +147,8 @@ account wins over its default, as it always has.
 both places where they are read** — never in a table of names to look up:
 
 ```jsonc
-{ "keychain": { "service": "Claude Code-credentials" } },                             // this Mac's
-{ "keychain": { "service": "Claude Code-credentials-{{account.folder#sha256.8}}" } }  // the account's folder
+{ "keychain": { "service": "Claude Code-credentials-{{account.folder#sha256.8}}", "loginShell": true } }, // folder-hashed
+{ "keychain": { "service": "Claude Code-credentials" } }                                                  // this Mac's
 "context": { "account": { "path": ["{{account.folder}}/.claude.json",               // the account's
                                    "${CLAUDE_CONFIG_DIR:-~}/.claude.json"] } }       // this Mac's
 ```
@@ -156,10 +156,12 @@ both places where they are read** — never in a table of names to look up:
 `#sha256.8` is a placeholder transform like `#host` and `#jwt.sub`: the first
 eight hex digits of the value's SHA-256, which is how Claude Code names a
 folder's Keychain item. A path list keeps, for an added account, only its own
-entries. A lookup in a chain that names a value the account can't give is left
-out of it: the default account's folder is `${CLAUDE_CONFIG_DIR:-~/.claude}`,
-not yet a place, so it has no folder-named Keychain item — as Claude Code has
-none when no folder is set.
+entries. When `folder.default` is `${CLAUDE_CONFIG_DIR:-~/.claude}`, `#sha256.8`
+defers to `${CLAUDE_CONFIG_DIR#sha256.8}` at lookup time so it hashes the
+exported directory when set (also checking the login shell when `loginShell` is
+on) and skips cleanly when unset, falling through to the bare Keychain item
+(#784). A lookup whose placeholder still cannot be filled (such as a bare `~/…`
+path) is left out of a chain.
 
 | Owner | Decides |
 |---|---|

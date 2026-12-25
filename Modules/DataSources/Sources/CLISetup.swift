@@ -34,7 +34,11 @@ extension ProcessEnvironment {
         let set = self.set.merging(other.set) { _, new in new }
         var seen = Set<String>()
         let unset = (self.unset + other.unset).filter { set[$0] == nil && seen.insert($0).inserted }
-        return ProcessEnvironment(unset: unset, set: set)
+        var seenShell = Set<String>()
+        let fromLoginShell = (self.fromLoginShell + other.fromLoginShell).filter {
+            set[$0] == nil && !unset.contains($0) && seenShell.insert($0).inserted
+        }
+        return ProcessEnvironment(unset: unset, set: set, fromLoginShell: fromLoginShell)
     }
 }
 

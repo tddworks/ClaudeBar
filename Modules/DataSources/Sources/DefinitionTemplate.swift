@@ -110,16 +110,45 @@ public enum Placeholders {
     }
 
     /// `sha256.N`: the first N hex digits of the value's SHA-256 — how Claude
-    /// Code names a config folder's Keychain item. A value that is not a
-    /// place yet (`~/…`, `${VAR:-…}`), or an unknown transform, fills
-    /// nothing, so the placeholder is reported as unfilled.
+    /// Code names a config folder's Keychain item. When `value` is a single
+    /// `${VAR}` or `${VAR:-default}` expression (the default account's folder),
+    /// the hash is deferred to lookup time as `${VAR#sha256.N}` so it applies
+    /// only when `VAR` is actually set. A bare tilde path (`~/…`) or an unknown
+    /// transform fills nothing, so the placeholder is reported as unfilled.
     private static func transformed(_ value: String, by transform: String?) -> String? {
         guard let transform else { return value }
-        guard !value.hasPrefix("~"), !value.contains("${") else { return nil }
         let parts = transform.split(separator: ".")
         guard parts.count == 2, parts[0] == "sha256", let digits = Int(parts[1]) else { return nil }
+        if let variable = environmentVariable(in: value) {
+            return "${\(variable)#\(transform)}"
+        }
+        guard !value.hasPrefix("~"), !value.contains("${") else { return nil }
+        return sha256(value, digits: digits)
+    }
+
+    /// The first `digits` lowercase hex characters of `value`'s SHA-256 digest.
+    static func sha256(_ value: String, digits: Int) -> String {
         let hash = SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
         return String(hash.prefix(max(0, digits)))
+    }
+
+    /// The variable name when `value` is a single `${VAR}` or `${VAR:-default}`
+    /// expression spanning the entire string, and `nil` otherwise.
+    private static func environmentVariable(in value: String) -> String? {
+        guard value.hasPrefix("${") else { return nil }
+        var depth = 1
+        var closing: String.Index?
+        for index in value.indices.dropFirst(2) {
+            if value[index] == "{" { depth += 1 }
+            else if value[index] == "}" {
+                depth -= 1
+                if depth == 0 { closing = index; break }
+            }
+        }
+        guard let closing, value.index(after: closing) == value.endIndex else { return nil }
+        let inner = value[value.index(value.startIndex, offsetBy: 2)..<closing]
+        let name = inner.range(of: ":-").map { String(inner[..<$0.lowerBound]) } ?? String(inner)
+        return LoginShellEnvironment.isValidName(name) ? name : nil
     }
 
     /// The `{{<scope>.<name>}}` names in `text`, as written.

@@ -1,4 +1,5 @@
 import Foundation
+import Mockable
 import Testing
 @testable import DataSources
 
@@ -68,5 +69,45 @@ struct LoginShellLookupTests {
     func `should say in the lookup order that the login shell is read too`() throws {
         #expect(try lookup(#"{"environment":"GLM_KEY","loginShell":true}"#).lookupOrder == ["$GLM_KEY (also your login shell)"])
         #expect(try lookup(#"{"environment":"GLM_KEY"}"#).lookupOrder == ["$GLM_KEY"])
+        #expect(try lookup(#"{"keychain":{"service":"Tool-${TOOL_DIR#sha256.8}","loginShell":true,"token":"$"}}"#).lookupOrder
+            == ["Keychain “Tool-${TOOL_DIR#sha256.8}” (also your login shell)"])
+        #expect(try lookup(#"{"keychain":{"service":"Tool-91eb4f94","loginShell":true,"token":"$"}}"#).lookupOrder
+            == ["Keychain “Tool-91eb4f94”"])
+    }
+
+    @Test
+    func `should forward a CLI environment variable from the login shell when the app environment lacks it`() async throws {
+        let asked = Asked()
+        final class Captured: @unchecked Sendable { var calls: [CLICall] = [] }
+        let captured = Captured()
+        let executor = MockCLIExecutor()
+        given(executor).locate(.any).willReturn("/usr/local/bin/acme")
+        given(executor).execute(binary: .any, args: .any, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
+            .willReturn(CLIResult(output: "ok", exitCode: 0))
+        let fetcher = CLIFetcher(
+            call: CLICall(cli: "acme", args: ["/usage"],
+                          environment: ProcessEnvironment(fromLoginShell: ["ACME_CONFIG_DIR"])),
+            makeExecutor: { call in captured.calls.append(call); return executor },
+            directory: { nil },
+            environment: { _ in nil },
+            loginShell: { name in asked.names.append(name); return "/Users/me/.acme" }
+        )
+
+        #expect(fetcher.isReady())
+        #expect(asked.names.isEmpty)
+
+        _ = try await fetcher.fetch(with: nil)
+
+        #expect(asked.names == ["ACME_CONFIG_DIR"])
+        #expect(captured.calls.last?.environment.set["ACME_CONFIG_DIR"] == "/Users/me/.acme")
+    }
+
+    @Test
+    func `should not ask the login shell when the CLI environment already sets or drops the variable`() throws {
+        let base = ProcessEnvironment(set: ["PROBE": "1"], fromLoginShell: ["ACME_CONFIG_DIR", "OTHER_DIR"])
+        let overlaid = base.overlaid(with: ProcessEnvironment(unset: ["OTHER_DIR"], set: ["ACME_CONFIG_DIR": "/work"]))
+
+        #expect(overlaid.set["ACME_CONFIG_DIR"] == "/work")
+        #expect(overlaid.fromLoginShell.isEmpty)
     }
 }

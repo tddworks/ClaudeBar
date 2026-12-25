@@ -217,15 +217,20 @@ public struct KeychainCredential: Sendable, Equatable, Codable {
     /// The item's account, when several logins share a service.
     public let account: String?
     public let encoding: Encoding?
+    /// Whether `${VAR}` placeholders in `service` also consult the person's
+    /// login shell when absent from the app's own environment (#784).
+    public let loginShell: Bool
     /// Credential name → JSON path in the password. `token` is required.
     public let fields: [String: String]
 
-    private static let reserved: Set<String> = ["service", "account", "encoding"]
+    private static let reserved: Set<String> = ["service", "account", "encoding", "loginShell"]
 
-    public init(service: String, account: String? = nil, encoding: Encoding? = nil, fields: [String: String]) {
+    public init(service: String, account: String? = nil, encoding: Encoding? = nil,
+                loginShell: Bool = false, fields: [String: String]) {
         self.service = service
         self.account = account
         self.encoding = encoding
+        self.loginShell = loginShell
         self.fields = fields
     }
 
@@ -234,6 +239,7 @@ public struct KeychainCredential: Sendable, Equatable, Codable {
         service = try container.decode(String.self, forKey: TagKey("service"))
         account = try container.decodeIfPresent(String.self, forKey: TagKey("account"))
         encoding = try container.decodeIfPresent(Encoding.self, forKey: TagKey("encoding"))
+        loginShell = try container.decodeIfPresent(Bool.self, forKey: TagKey("loginShell")) ?? false
         var fields: [String: String] = [:]
         for key in container.allKeys where !Self.reserved.contains(key.stringValue) {
             fields[key.stringValue] = try container.decode(String.self, forKey: key)
@@ -246,6 +252,7 @@ public struct KeychainCredential: Sendable, Equatable, Codable {
         try container.encode(service, forKey: TagKey("service"))
         try container.encodeIfPresent(account, forKey: TagKey("account"))
         try container.encodeIfPresent(encoding, forKey: TagKey("encoding"))
+        if loginShell { try container.encode(true, forKey: TagKey("loginShell")) }
         for (name, path) in fields {
             try container.encode(path, forKey: TagKey(name))
         }
@@ -543,7 +550,10 @@ extension CredentialLookup {
         switch self {
         case .environment(let name, let loginShell): [loginShell ? "$\(name) (also your login shell)" : "$\(name)"]
         case .jsonFile(let file): file.path.places
-        case .keychain(let item): ["Keychain “\(item.service)”"]
+        case .keychain(let item):
+            [item.loginShell && item.service.contains("${")
+                ? "Keychain “\(item.service)” (also your login shell)"
+                : "Keychain “\(item.service)”"]
         case .setting: ["API key saved in ClaudeBar"]
         case .browserCookies(let cookies): ["Browser cookies for \(cookies.domains.first ?? "the site")"]
         case .browserStorage(let storage): ["Browser storage · \(storage.site)"]
