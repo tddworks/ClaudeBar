@@ -110,4 +110,30 @@ struct LoginShellLookupTests {
         #expect(overlaid.set["ACME_CONFIG_DIR"] == "/work")
         #expect(overlaid.fromLoginShell.isEmpty)
     }
+
+    @Test
+    func `should not restore a variable listed in unset when resolving fromLoginShell directly`() async throws {
+        let asked = Asked()
+        final class Captured: @unchecked Sendable { var calls: [CLICall] = [] }
+        let captured = Captured()
+        let executor = MockCLIExecutor()
+        given(executor).locate(.any).willReturn("/usr/local/bin/acme")
+        given(executor).execute(binary: .any, args: .any, input: .any, timeout: .any, workingDirectory: .any, autoResponses: .any)
+            .willReturn(CLIResult(output: "ok", exitCode: 0))
+        let fetcher = CLIFetcher(
+            call: CLICall(cli: "acme", args: ["/usage"],
+                          environment: ProcessEnvironment(unset: ["DROPPED_DIR"],
+                                                          fromLoginShell: ["DROPPED_DIR", "KEPT_DIR"])),
+            makeExecutor: { call in captured.calls.append(call); return executor },
+            directory: { nil },
+            environment: { _ in nil },
+            loginShell: { name in asked.names.append(name); return "/shell/\(name)" }
+        )
+
+        _ = try await fetcher.fetch(with: nil)
+
+        #expect(asked.names == ["KEPT_DIR"])
+        #expect(captured.calls.last?.environment.set["DROPPED_DIR"] == nil)
+        #expect(captured.calls.last?.environment.set["KEPT_DIR"] == "/shell/KEPT_DIR")
+    }
 }

@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- **Claude reads your login when `CLAUDE_CONFIG_DIR` is set**: Claude Code uses a folder-hashed Keychain item whenever `CLAUDE_CONFIG_DIR` is exported, even to `~/.claude`. ClaudeBar now checks that item (including from your login shell) and passes it to CLI mode. ([#784](https://github.com/tddworks/ClaudeBar/issues/784))
+- **Claude reads your login when `CLAUDE_CONFIG_DIR` is set**: Claude Code stores credentials in a folder-hashed Keychain item whenever `CLAUDE_CONFIG_DIR` is exported, even to `~/.claude`. ClaudeBar now reads that item and runs CLI mode with the same login. ([#784](https://github.com/tddworks/ClaudeBar/issues/784))
 - **The All tab shows usage counts for providers with no quota limit**: a provider that reports a count without a ceiling (such as Copilot Business's monthly AI credits used) showed `--` and *Healthy* on **All**. Both Rings and Bars now show its count and reset countdown instead.
 - **Codex shows your monthly credit limit in a ChatGPT Business workspace**: a member limited by credits saw *No rate limits available yet*. The card now shows what's left of the monthly limit, when it resets, and the credits used. ([#783](https://github.com/tddworks/ClaudeBar/issues/783))
 

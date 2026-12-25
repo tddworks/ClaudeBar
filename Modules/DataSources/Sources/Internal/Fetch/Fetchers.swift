@@ -440,7 +440,7 @@ struct CLIFetcher: Fetching {
         guard !call.environment.fromLoginShell.isEmpty, let loginShell else { return call }
         var additions = call.environment.set
         var changed = false
-        for name in call.environment.fromLoginShell where additions[name] == nil {
+        for name in call.environment.fromLoginShell where additions[name] == nil && !call.environment.unset.contains(name) {
             if let current = environment(name).map(Credential.trimmed), !current.isEmpty { continue }
             if let value = shellCache.value(
                 for: name,
