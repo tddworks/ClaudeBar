@@ -44,6 +44,7 @@ needs; each became a generic piece, never a vendor type:
 | a sign-in a browser keeps in local storage (Devin) | `browserStorage`, every value from one profile, behind `BrowserStorageReading` |
 | a GraphQL read scoped to the account the token sees, from this month's start; a refused billing step that must not stop the usage (Cloudflare AI) | `{{system.month.<format>}}`; `http.steps` with `keep` and a POST body; `acceptedStatuses` on an optional step, so the script reads the refusal |
 | a key exported only in the login shell (Z.ai, #170) | `"loginShell": true` on an `environment` lookup — the engine's login-shell port, asked only by a lookup that says so |
+| a login's folder moved by a variable exported only in the login shell (Claude, #784) | `"loginShell": true` beside `accounts.folder.default` — `SourceEnvironment` answers that variable for every read of the default login and for the CLI it runs |
 | a variable name the person chose (DeepSeek) | a setting with a default, `{{setting.authEnvVar}}` in the lookup — a blank one means the default |
 | a plan whose only window is a week, listed where the 5-hour one usually is (Codex Pro) | `kindByWindow` on a quota rule: `[{"atLeast": {"days": 7}, "kind": "weekly"}, …]`, the last entry the window's length reaches names the quota, never its place in the answer |
 | a limit the answer says isn't one, yet sends a percentage for (Codex's `"limit": "unlimited"`, 100% left) | `unless` on a quota rule: `{path, equals}`, read from the object the values are read from; no quota while it holds |

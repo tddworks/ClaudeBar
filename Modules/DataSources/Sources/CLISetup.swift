@@ -34,11 +34,7 @@ extension ProcessEnvironment {
         let set = self.set.merging(other.set) { _, new in new }
         var seen = Set<String>()
         let unset = (self.unset + other.unset).filter { set[$0] == nil && seen.insert($0).inserted }
-        var seenShell = Set<String>()
-        let fromLoginShell = (self.fromLoginShell + other.fromLoginShell).filter {
-            set[$0] == nil && !unset.contains($0) && seenShell.insert($0).inserted
-        }
-        return ProcessEnvironment(unset: unset, set: set, fromLoginShell: fromLoginShell)
+        return ProcessEnvironment(unset: unset, set: set)
     }
 }
 
@@ -105,8 +101,13 @@ extension CommandCall {
 
 extension CLICall {
     func set(up setup: CLISetup) -> CLICall {
-        CLICall(cli: cli, args: setup.args + args, input: input, timeout: timeout, workingDirectory: workingDirectory,
-                autoResponses: autoResponses, environment: environment.overlaid(with: setup.environment), readyWhen: readyWhen,
+        running(in: environment.overlaid(with: setup.environment), args: setup.args + args)
+    }
+
+    /// The same call in another environment.
+    func running(in environment: ProcessEnvironment, args: [String]? = nil) -> CLICall {
+        CLICall(cli: cli, args: args ?? self.args, input: input, timeout: timeout, workingDirectory: workingDirectory,
+                autoResponses: autoResponses, environment: environment, readyWhen: readyWhen,
                 unfinishedWhile: unfinishedWhile, screen: screen, session: session, inputDelay: inputDelay)
     }
 }

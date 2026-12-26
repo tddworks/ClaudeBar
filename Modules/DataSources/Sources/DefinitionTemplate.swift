@@ -110,45 +110,37 @@ public enum Placeholders {
     }
 
     /// `sha256.N`: the first N hex digits of the value's SHA-256 — how Claude
-    /// Code names a config folder's Keychain item. When `value` is a single
-    /// `${VAR}` or `${VAR:-default}` expression (the default account's folder),
-    /// the hash is deferred to lookup time as `${VAR#sha256.N}` so it applies
-    /// only when `VAR` is actually set. A bare tilde path (`~/…`) or an unknown
-    /// transform fills nothing, so the placeholder is reported as unfilled.
+    /// Code names a config folder's Keychain item. A folder a variable names
+    /// (`${VAR:-…}`) is not a place yet, so its hash waits for the lookup as
+    /// `${VAR#sha256.N}`. Any other value that is not a place (`~/…`), or an
+    /// unknown transform, fills nothing, so the placeholder is reported as
+    /// unfilled.
     private static func transformed(_ value: String, by transform: String?) -> String? {
         guard let transform else { return value }
-        let parts = transform.split(separator: ".")
-        guard parts.count == 2, parts[0] == "sha256", let digits = Int(parts[1]) else { return nil }
-        if let variable = environmentVariable(in: value) {
-            return "${\(variable)#\(transform)}"
+        if let variable = Paths.variable(opening: value), variable.rest.isEmpty {
+            return "${\(variable.name)#\(transform)}"
         }
         guard !value.hasPrefix("~"), !value.contains("${") else { return nil }
-        return sha256(value, digits: digits)
+        return hash(of: value, by: transform)
     }
 
-    /// The first `digits` lowercase hex characters of `value`'s SHA-256 digest.
-    static func sha256(_ value: String, digits: Int) -> String {
-        let hash = SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+    private static func hash(of place: String, by transform: String) -> String? {
+        let parts = transform.split(separator: ".")
+        guard parts.count == 2, parts[0] == "sha256", let digits = Int(parts[1]) else { return nil }
+        let hash = SHA256.hash(data: Data(place.utf8)).map { String(format: "%02x", $0) }.joined()
         return String(hash.prefix(max(0, digits)))
     }
 
-    /// The variable name when `value` is a single `${VAR}` or `${VAR:-default}`
-    /// expression spanning the entire string, and `nil` otherwise.
-    private static func environmentVariable(in value: String) -> String? {
-        guard value.hasPrefix("${") else { return nil }
-        var depth = 1
-        var closing: String.Index?
-        for index in value.indices.dropFirst(2) {
-            if value[index] == "{" { depth += 1 }
-            else if value[index] == "}" {
-                depth -= 1
-                if depth == 0 { closing = index; break }
-            }
-        }
-        guard let closing, value.index(after: closing) == value.endIndex else { return nil }
-        let inner = value[value.index(value.startIndex, offsetBy: 2)..<closing]
-        let name = inner.range(of: ":-").map { String(inner[..<$0.lowerBound]) } ?? String(inner)
-        return LoginShellEnvironment.isValidName(name) ? name : nil
+    /// `text` with the `${VAR#sha256.N}` that waited for the lookup filled:
+    /// the hash of the folder the variable names. `nil` while it names none.
+    static func fillHashedFolder(in text: String, homeDirectory: URL, environment: @Sendable (String) -> String?) -> String? {
+        guard let open = text.range(of: "${") else { return text }
+        guard let variable = Paths.variable(opening: String(text[open.lowerBound...])),
+              let transform = split(variable.name).transform,
+              let folder = environment(split(variable.name).base), !folder.isEmpty,
+              let hash = hash(of: Paths.expand(folder, homeDirectory: homeDirectory, environment: { _ in nil }), by: transform)
+        else { return nil }
+        return text[..<open.lowerBound] + hash + variable.rest
     }
 
     /// The `{{<scope>.<name>}}` names in `text`, as written.

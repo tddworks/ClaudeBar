@@ -16,7 +16,7 @@ struct ClaudeHarness {
     let network = MockNetworkClient()
     let cli = MockCLIExecutor()
     var environment: [String: String] = [:]
-    var loginShell: (@Sendable (String) -> String?)?
+    var loginShell: ShellEnvironment?
     /// What `security find-generic-password … -w` answers, if anything.
     var keychainPassword: String?
     /// Optional custom Keychain store for tests that distinguish service names or check writes.

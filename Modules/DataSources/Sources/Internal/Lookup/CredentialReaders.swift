@@ -116,25 +116,21 @@ struct JSONFileReader: CredentialFinding {
 /// as compact JSON, to the item it was read from: the same service and
 /// account, "no account" named by the store the same way both times.
 struct KeychainReader: CredentialFinding {
-    private static let foundTTL: TimeInterval = 600
-    private static let notFoundTTL: TimeInterval = 120
-
     let item: KeychainCredential
     let keychain: any KeychainItems
+    /// Names the folder an item is called after (`${VAR#sha256.8}`).
     var environment: @Sendable (String) -> String? = { _ in nil }
-    /// The person's login shell, asked only when `service` names an environment
-    /// variable absent from the app's own environment and `item.loginShell` is on.
-    var loginShell: (@Sendable (String) -> String?)? = nil
-    var homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
+    var homeDirectory = FileManager.default.homeDirectoryForCurrentUser
     var log = AppLog.credentials
-    private let shellCache = SingleFlightCache<String?>()
 
     /// The item's token and companions; `nil` when the item isn't there, is
     /// empty, or holds no token. No item is no failure, as no file isn't: the
     /// lookup's next place is tried, and a store that couldn't read one says
     /// so itself (#693).
     func find() throws -> FoundCredential? {
-        guard let service = resolvedService() else { return nil }
+        guard let service = Placeholders.fillHashedFolder(in: item.service, homeDirectory: homeDirectory, environment: environment) else {
+            return nil
+        }
         guard let stored = keychain.password(service: service, account: item.account) else {
             log.debug("Keychain item '\(service)' not found")
             return nil
@@ -155,60 +151,20 @@ struct KeychainReader: CredentialFinding {
         guard values["token"] != nil else { return nil }
         let reader = self
         let original = password
-        return FoundCredential(credential: Credential(values), save: { reader.write($0, over: original, service: service) })
+        return FoundCredential(credential: Credential(values), save: { reader.write($0, over: original, in: service) })
     }
 
-    /// Expands `${VAR}` and `${VAR#sha256.N}` placeholders in `item.service`.
-    /// Returns `nil` when any referenced variable is unset or empty, so an
-    /// environment-scoped Keychain item is skipped cleanly without querying it.
-    private func resolvedService() -> String? {
-        guard item.service.contains("${") else { return item.service }
-        var resolved = ""
-        var rest = item.service[...]
-        while let open = rest.range(of: "${") {
-            resolved += rest[..<open.lowerBound]
-            guard let close = rest[open.upperBound...].firstIndex(of: "}") else { return nil }
-            let token = String(rest[open.upperBound..<close])
-            let (name, transform) = Placeholders.split(token)
-            guard let raw = lookupVariable(name) else { return nil }
-            if let transform {
-                let parts = transform.split(separator: ".")
-                guard parts.count == 2, parts[0] == "sha256", let digits = Int(parts[1]) else { return nil }
-                let expanded = Paths.expand(raw, homeDirectory: homeDirectory, environment: { _ in nil })
-                resolved += Placeholders.sha256(expanded, digits: digits)
-            } else {
-                resolved += raw
-            }
-            rest = rest[rest.index(after: close)...]
-        }
-        resolved += rest
-        return resolved
-    }
-
-    private func lookupVariable(_ name: String) -> String? {
-        if let value = environment(name).map(Credential.trimmed), !value.isEmpty {
-            return value
-        }
-        guard let loginShell else { return nil }
-        return shellCache.value(
-            for: name,
-            ttl: { $0 == nil ? Self.notFoundTTL : Self.foundTTL },
-            compute: { loginShell(name).map(Credential.trimmed).flatMap { $0.isEmpty ? nil : $0 } }
-        )
-    }
-
-    func write(_ credential: Credential, over password: String, service: String? = nil) {
-        let targetService = service ?? item.service
+    private func write(_ credential: Credential, over password: String, in service: String) {
         // An encoded item belongs to another tool's library; never rewritten.
         guard item.encoding == nil, let data = Self.decode(password),
               let document = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
         let updated = CredentialDocument.updated(document, with: credential, fields: item.fields)
         guard let compact = try? JSONSerialization.data(withJSONObject: updated),
               let payload = String(data: compact, encoding: .utf8) else { return }
-        if keychain.save(payload, service: targetService, account: item.account) {
-            log.info("Saved refreshed credentials to Keychain item '\(targetService)'")
+        if keychain.save(payload, service: service, account: item.account) {
+            log.info("Saved refreshed credentials to Keychain item '\(service)'")
         } else {
-            log.error("Failed to save credentials to Keychain item '\(targetService)'")
+            log.error("Failed to save credentials to Keychain item '\(service)'")
         }
     }
 

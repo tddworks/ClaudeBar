@@ -69,7 +69,7 @@ public enum DataSources {
         scripts: @escaping ScriptSource = { _ in nil },
         secrets: (any SecretStore)? = nil,
         environment: @escaping @Sendable (String) -> String? = { ProcessInfo.processInfo.environment[$0] },
-        loginShell: (@Sendable (String) -> String?)? = nil,
+        loginShell: ShellEnvironment? = nil,
         cloudWatch: (any CloudWatchClient)? = nil,
         priceCatalog: (any PriceCatalog)? = nil
     ) -> DataSource {
@@ -108,7 +108,7 @@ public enum DataSources {
         browserCookies: (any BrowserCookieReading)? = nil,
         browserStorage: (any BrowserStorageReading)? = nil,
         safeStorageKeys: (any SafeStorageKeys)? = nil,
-        loginShell: (@Sendable (String) -> String?)? = nil,
+        loginShell: ShellEnvironment? = nil,
         environment: @escaping @Sendable (String) -> String?,
         homeDirectory: URL,
         running: [RunningProgram] = [],
@@ -151,16 +151,18 @@ public enum DataSources {
         priceCatalog: (any PriceCatalog)? = nil,
         scripts: @escaping ScriptSource = { _ in nil },
         secrets: (any SecretStore)? = nil,
-        loginShell: (@Sendable (String) -> String?)? = nil,
+        loginShell: ShellEnvironment? = nil,
         environment: @escaping @Sendable (String) -> String?,
         homeDirectory: URL,
         now: @escaping @Sendable () -> Date
     ) -> DataSource {
+        let sourceEnvironment = SourceEnvironment(app: environment, shell: loginShell, fromShell: definition.loginShell)
+        let environment: @Sendable (String) -> String? = { sourceEnvironment.value($0) }
+        let platform = platform.runningCLIs(in: sourceEnvironment)
         let pathsEnvironment = pathEnvironment(platform: platform, homeDirectory: homeDirectory, environment: environment)
         let fetcher = fetcher(definition.fetch, providerId: providerId, platform: platform, network: network,
                               cloudWatch: cloudWatch, priceCatalog: priceCatalog, secrets: secrets,
-                              environment: pathsEnvironment, rawEnvironment: environment, loginShell: loginShell,
-                              homeDirectory: homeDirectory, now: now)
+                              environment: pathsEnvironment, homeDirectory: homeDirectory, now: now)
 
         let mapper: any Reading = switch definition.mapping {
         case .json(let mapping): JSONMapper(mapping: mapping, now: now)
@@ -202,13 +204,14 @@ public enum DataSources {
             recoveries: definition.recover.mapValues { recovery -> any Recovering in
                 switch recovery {
                 case .patchJSONFile(let path, let keys, let value):
-                    JSONFilePatch(path: Paths.resolve(path, homeDirectory: homeDirectory, environment: pathsEnvironment), keys: keys, value: value, homeDirectory: homeDirectory, environment: pathsEnvironment,
+                    JSONFilePatch(path: path, keys: keys, value: value, homeDirectory: homeDirectory, environment: pathsEnvironment,
                                   directory: { cliWorkingDirectory(platform: platform, homeDirectory: homeDirectory, environment: environment) })
                 }
             },
-            requiredFiles: definition.requiresFiles.map {
-                Paths.expand($0, homeDirectory: homeDirectory, environment: pathsEnvironment)
+            requiredFiles: {
+                definition.requiresFiles.map { Paths.expand($0, homeDirectory: homeDirectory, environment: pathsEnvironment) }
             },
+            environment: sourceEnvironment,
             now: now
         )
     }
@@ -226,8 +229,6 @@ public enum DataSources {
         priceCatalog: (any PriceCatalog)?,
         secrets: (any SecretStore)?,
         environment: @escaping @Sendable (String) -> String?,
-        rawEnvironment: @escaping @Sendable (String) -> String?,
-        loginShell: (@Sendable (String) -> String?)?,
         homeDirectory: URL,
         now: @escaping @Sendable () -> Date
     ) -> any Fetching {
@@ -250,14 +251,12 @@ public enum DataSources {
             case .raw:
                 return CLIFetcher(call: call, makeExecutor: runCLI,
                                   directory: workingDirectory(call.workingDirectory, platform: platform,
-                                                              homeDirectory: homeDirectory, environment: environment),
-                                  environment: rawEnvironment, loginShell: loginShell)
+                                                              homeDirectory: homeDirectory, environment: environment))
             case .rendered:
                 guard let render = platform.screenRenderer else { return unavailable("Rendering \(call.cli)'s screen") }
                 return CLIFetcher(call: call, makeExecutor: runCLI,
                                   directory: workingDirectory(call.workingDirectory, platform: platform,
-                                                              homeDirectory: homeDirectory, environment: environment),
-                                  screen: render, environment: rawEnvironment, loginShell: loginShell)
+                                                              homeDirectory: homeDirectory, environment: environment), screen: render)
             }
         case .command(let call):
             guard let processes = platform.processes else { return unavailable("Running \(call.cli)") }
@@ -304,18 +303,17 @@ public enum DataSources {
         let secrets: (any SecretStore)?
         let providerId: String
         let platform: Platform
-        let loginShell: (@Sendable (String) -> String?)?
+        let loginShell: ShellEnvironment?
 
         func reader(for lookup: CredentialLookup) -> any CredentialFinding {
             switch lookup {
             case .environment(let name, let asksShell):
-                return EnvironmentReader(name: name, environment: environment, loginShell: asksShell ? loginShell : nil)
+                return EnvironmentReader(name: name, environment: environment, loginShell: asksShell ? loginShell.map { shell in { shell.value($0) } } : nil)
             case .jsonFile(let file):
                 return JSONFileReader(file: file, homeDirectory: homeDirectory, environment: pathEnvironment)
             case .keychain(let item):
                 guard let keychain = platform.keychain else { return unavailable("Reading a Keychain item") }
-                return KeychainReader(item: item, keychain: keychain, environment: environment,
-                                      loginShell: item.loginShell ? loginShell : nil, homeDirectory: homeDirectory)
+                return KeychainReader(item: item, keychain: keychain, environment: environment, homeDirectory: homeDirectory)
             case .setting(let name):
                 return SettingReader(name: name, providerId: providerId, secrets: secrets)
             case .refined(let base, let refinement):
@@ -355,7 +353,7 @@ private struct NoKeychainItems: KeychainItems {
 /// exists, e.g. a CLI's "I trust this folder" flag. `true` only when it changed
 /// the file, so a second failure is not retried forever.
 struct JSONFilePatch: Recovering {
-    let path: String
+    let path: PathPattern
     let keys: [String]
     let value: JSONValue
     let homeDirectory: URL
@@ -363,7 +361,7 @@ struct JSONFilePatch: Recovering {
     let directory: @Sendable () -> URL
 
     func recover() -> Bool {
-        let url = URL(fileURLWithPath: Paths.expand(path, homeDirectory: homeDirectory, environment: environment))
+        let url = URL(fileURLWithPath: Paths.resolve(path, homeDirectory: homeDirectory, environment: environment))
         guard let data = try? Data(contentsOf: url),
               let document = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return false }
         let cliDirectory = directory().path

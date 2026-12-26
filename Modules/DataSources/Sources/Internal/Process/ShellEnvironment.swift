@@ -5,28 +5,63 @@ import Foundation
 /// a variable missing from the app's own environment is read from the login
 /// shell (#170). A value found there is kept for the session; a miss is asked
 /// again, so a key exported later is found without a restart.
-///
-/// The lookup blocks its caller for up to the shell's timeout, so give it only
-/// to a credential lookup that reaches the environment last.
-final class ShellEnvironment: @unchecked Sendable {
+public final class ShellEnvironment: @unchecked Sendable {
+    /// How long `ask` takes a missing variable as missing.
+    private static let missedFor: TimeInterval = 120
+
     private let process: [String: String]
-    private let shell: LoginShellEnvironment?
+    private let shell: (@Sendable (String) async -> String?)?
+    private let now: @Sendable () -> Date
     private let lock = NSLock()
     private var found: [String: String] = [:]
+    private var missedAt: [String: Date] = [:]
 
-    init(process: [String: String] = ProcessInfo.processInfo.environment,
-                cliExecutor: any CLIExecutor = DataSources.systemExecutor()) {
-        self.process = process
-        self.shell = DataSources.makeLoginShellEnvironment(cliExecutor: cliExecutor)
+    convenience init(process: [String: String] = ProcessInfo.processInfo.environment,
+                     cliExecutor: any CLIExecutor = DataSources.systemExecutor()) {
+        let shell = DataSources.makeLoginShellEnvironment(cliExecutor: cliExecutor)
+        self.init(process: process, asking: shell?.value(ofEnvVar:))
     }
 
+    /// The same over a shell handed in; `nil` where the platform has none.
+    public init(process: [String: String], asking shell: (@Sendable (String) async -> String?)?,
+                now: @escaping @Sendable () -> Date = { Date() }) {
+        self.process = process
+        self.shell = shell
+        self.now = now
+    }
+
+    /// The variable, waiting for the shell when nothing else has it. It blocks
+    /// its caller for up to the shell's timeout, so give it only to a
+    /// credential lookup that reaches the environment last.
     func value(_ name: String) -> String? {
-        if let value = process[name], !value.isEmpty { return value }
-        if let value = lock.withLock({ found[name] }) { return value }
-        guard let shell,
-              let value = Self.wait({ await shell.value(ofEnvVar: name) }) else { return nil }
+        if let value = known(name) { return value }
+        guard let shell, let value = Self.wait({ await shell(name) }) else { return nil }
         lock.withLock { found[name] = value }
         return value
+    }
+
+    /// The variable as far as it is known: never waits for the shell.
+    func known(_ name: String) -> String? {
+        if let value = process[name], !value.isEmpty { return value }
+        return lock.withLock { found[name] }
+    }
+
+    /// Learns the variables not known yet, without blocking a thread. One the
+    /// shell just didn't have isn't asked for again for two minutes: it is
+    /// unset for most people, and every refresh asks.
+    func ask(_ names: [String]) async {
+        guard let shell else { return }
+        for name in names where known(name) == nil && !wasJustMissed(name) {
+            let value = await shell(name)
+            lock.withLock {
+                found[name] = value
+                missedAt[name] = value == nil ? now() : nil
+            }
+        }
+    }
+
+    private func wasJustMissed(_ name: String) -> Bool {
+        lock.withLock { missedAt[name] }.map { now().timeIntervalSince($0) < Self.missedFor } ?? false
     }
 
     /// The credential lookup is synchronous; the shell is not. The caller

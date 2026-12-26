@@ -10,6 +10,6 @@ struct LoginShellLookupFactoryTests {
     func `should answer a variable the app was started with from its own environment`() throws {
         let (name, value) = try #require(ProcessInfo.processInfo.environment.first { !$0.value.isEmpty })
 
-        #expect(DataSources.makeLoginShellLookup()(name) == value)
+        #expect(DataSources.makeLoginShellLookup().value(name) == value)
     }
 }

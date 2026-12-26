@@ -147,8 +147,8 @@ account wins over its default, as it always has.
 both places where they are read** — never in a table of names to look up:
 
 ```jsonc
-{ "keychain": { "service": "Claude Code-credentials-{{account.folder#sha256.8}}", "loginShell": true } }, // folder-hashed
-{ "keychain": { "service": "Claude Code-credentials" } }                                                  // this Mac's
+{ "keychain": { "service": "Claude Code-credentials-{{account.folder#sha256.8}}" } } // the account's folder
+{ "keychain": { "service": "Claude Code-credentials" } }                             // this Mac's
 "context": { "account": { "path": ["{{account.folder}}/.claude.json",               // the account's
                                    "${CLAUDE_CONFIG_DIR:-~}/.claude.json"] } }       // this Mac's
 ```
@@ -156,18 +156,38 @@ both places where they are read** — never in a table of names to look up:
 `#sha256.8` is a placeholder transform like `#host` and `#jwt.sub`: the first
 eight hex digits of the value's SHA-256, which is how Claude Code names a
 folder's Keychain item. A path list keeps, for an added account, only its own
-entries. When `folder.default` is `${CLAUDE_CONFIG_DIR:-~/.claude}`, `#sha256.8`
-defers to `${CLAUDE_CONFIG_DIR#sha256.8}` at lookup time so it hashes the
-exported directory when set (also checking the login shell when `loginShell` is
-on) and skips cleanly when unset, falling through to the bare Keychain item
-(#784). A lookup whose placeholder still cannot be filled (such as a bare `~/…`
-path) is left out of a chain.
+entries. The default account's folder is `${CLAUDE_CONFIG_DIR:-~/.claude}`, not
+yet a place, so its hash waits for the lookup: `${CLAUDE_CONFIG_DIR#sha256.8}`
+is the hash of the folder the variable names, and no item while it is unset, as
+Claude Code has none then (#784). A lookup whose placeholder can't be filled at
+all (a bare `~/…`) is left out of its chain.
+
+**The default account has ONE folder, whoever asks.** The variable that moves it
+is often exported only in a shell profile, which an app started from Finder
+doesn't inherit. `"loginShell": true` beside `folder.default` says so once, and
+the default account's data sources then read that variable from the app's
+environment, else the login shell:
+
+```text
+ accounts.folder  { "default": "${CLAUDE_CONFIG_DIR:-~/.claude}", "loginShell": true }
+        │
+        ▼
+ SourceEnvironment.value("CLAUDE_CONFIG_DIR")   app's environment, else the shell's answer
+        ├─▶ the Keychain item's name       ├─▶ .credentials.json
+        ├─▶ .claude.json (who, and trust)  └─▶ the CLI's own environment
+```
+
+So a key, the email shown with it and the CLI's answer are always one login's.
+The shell is asked before a fetch or a readiness check, off the main thread;
+a page that only looks (*KEY LOOKUP ORDER*, *Add Account*) reads the answer
+already known and never waits for a shell.
 
 | Owner | Decides |
 |---|---|
 | `Accounts` | which account is signed in on this Mac (the default) and what an added one was signed in with — `isDefault`, `folder: SignedInFolder?`, its values and vault corner. Nothing new is stored |
 | `ProviderDefinition.dataSources(for:)` · `usageHistory(for:)` | what one account's sign-in reaches: the definition read for it. The one door Providers uses |
 | DataSources, inside that door | each piece of a definition says whether it names the account — a lookup, a fetch, a context file, a log. A read that names nothing of the account (`{{account.x}}`, a pasted `setting`) is this Mac's. DataSources never learns what an account is; nothing is guessed from what a path looks like |
+| `SourceEnvironment` | what a variable is for one data source: the app's environment, else — for a variable its definition says the login shell may set — the shell's answer. No reader or fetcher asks the shell for a folder itself |
 | `accounts.cli` | how the vendor's CLI is signed in through a folder: a subprocess reads only where it is pointed |
 | `Provider` | a hand-off or fallback to a data source the account's sign-in doesn't reach moves on along the chain, as it always has |
 

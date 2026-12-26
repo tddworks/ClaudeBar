@@ -98,76 +98,35 @@ struct KeychainItemTests {
         #expect(log.inTheFile.isEmpty)
     }
 
-    @Test func `should hash an environment variable in the service name, expanding tilde, without asking the login shell`() throws {
-        final class Asked: @unchecked Sendable { var names: [String] = [] }
-        let asked = Asked()
-        let keychain = InMemoryKeychain(service: "Tool-credentials-91eb4f94", password: #"{"token":"env-token"}"#)
-        let reader = KeychainReader(
-            item: try item(#"{"service":"Tool-credentials-${TOOL_DIR#sha256.8}","loginShell":true,"token":"$.token"}"#),
-            keychain: keychain,
-            environment: { $0 == "TOOL_DIR" ? "~/work-claude" : nil },
-            loginShell: { name in asked.names.append(name); return "/Users/other/dir" },
-            homeDirectory: URL(fileURLWithPath: "/Users/me")
-        )
+    private let folderNamed = #"{"service":"Tool-credentials-${TOOL_DIR#sha256.8}","token":"$.token"}"#
 
-        #expect(try reader.find()?.credential.token == "env-token")
-        #expect(asked.names.isEmpty)
-        #expect(keychain.queries == [.init(service: "Tool-credentials-91eb4f94", account: nil)])
+    @Test func `should read the item named after the folder a variable holds, a tilde meaning home`() throws {
+        let keychain = InMemoryKeychain(service: "Tool-credentials-91eb4f94", password: #"{"token":"folder-token"}"#)
+        let reader = KeychainReader(item: try item(folderNamed), keychain: keychain,
+                                    environment: { $0 == "TOOL_DIR" ? "~/work-claude" : nil },
+                                    homeDirectory: URL(fileURLWithPath: "/Users/me"))
+
+        #expect(try reader.find()?.credential.token == "folder-token")
     }
 
-    @Test func `should ask the login shell for an environment variable in the service name and reuse the answer`() throws {
-        final class Asked: @unchecked Sendable { var names: [String] = [] }
-        let asked = Asked()
-        let keychain = InMemoryKeychain(service: "Tool-credentials-91eb4f94", password: #"{"token":"shell-token"}"#)
-        let reader = KeychainReader(
-            item: try item(#"{"service":"Tool-credentials-${TOOL_DIR#sha256.8}","loginShell":true,"token":"$.token"}"#),
-            keychain: keychain,
-            environment: { _ in nil },
-            loginShell: { name in asked.names.append(name); return "/Users/me/work-claude" }
-        )
+    @Test func `should look for no item while the variable that names it is unset`() throws {
+        let keychain = InMemoryKeychain()
 
-        #expect(try reader.find()?.credential.token == "shell-token")
-        #expect(try reader.find()?.credential.token == "shell-token")
-        #expect(asked.names == ["TOOL_DIR"])
-    }
-
-    @Test func `should skip the Keychain lookup when the service name's environment variable is unset`() throws {
-        let keychain = InMemoryKeychain(service: "Tool-credentials", password: #"{"token":"plain"}"#)
-        let reader = KeychainReader(
-            item: try item(#"{"service":"Tool-credentials-${TOOL_DIR#sha256.8}","loginShell":true,"token":"$.token"}"#),
-            keychain: keychain,
-            environment: { _ in nil },
-            loginShell: { _ in nil }
-        )
-
-        #expect(try reader.find() == nil)
+        #expect(try KeychainReader(item: try item(folderNamed), keychain: keychain).find() == nil)
         #expect(keychain.queries.isEmpty)
     }
 
-    @Test func `should save a renewed token back to the resolved environment-named Keychain item`() throws {
+    @Test func `should save a renewed token to the folder-named item it was read from`() throws {
         let keychain = InMemoryKeychain(service: "Tool-credentials-91eb4f94", password: #"{"token":"old-token"}"#)
-        let reader = KeychainReader(
-            item: try item(#"{"service":"Tool-credentials-${TOOL_DIR#sha256.8}","token":"$.token"}"#),
-            keychain: keychain,
-            environment: { $0 == "TOOL_DIR" ? "/Users/me/work-claude" : nil }
-        )
+        let reader = KeychainReader(item: try item(folderNamed), keychain: keychain,
+                                    environment: { $0 == "TOOL_DIR" ? "/Users/me/work-claude" : nil })
         let found = try #require(try reader.find())
-        var refreshed = found.credential
-        refreshed["token"] = "new-token"
+        var renewed = found.credential
+        renewed["token"] = "new-token"
 
-        found.save?(refreshed)
+        found.save?(renewed)
 
         #expect(keychain.saves == [.init(service: "Tool-credentials-91eb4f94", account: nil)])
         #expect(try reader.find()?.credential.token == "new-token")
-    }
-
-    @Test func `should keep loginShell on a Keychain item when written out and read back, omitting it when off`() throws {
-        let withShell = try item(#"{"service":"Tool-${TOOL_DIR#sha256.8}","loginShell":true,"token":"$"}"#)
-        let plain = try item(#"{"service":"Tool","token":"$"}"#)
-
-        #expect(withShell.loginShell)
-        #expect(!plain.loginShell)
-        #expect(try JSONDecoder().decode(KeychainCredential.self, from: try JSONEncoder().encode(withShell)) == withShell)
-        #expect(!String(decoding: try JSONEncoder().encode(plain), as: UTF8.self).contains("loginShell"))
     }
 }

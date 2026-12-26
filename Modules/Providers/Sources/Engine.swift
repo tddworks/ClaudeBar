@@ -5,7 +5,7 @@ import Synchronization
 /// Everything that touches this Mac, built once by the composition root and
 /// the same for every provider (TARGET_ARCHITECTURE §10). A definition uses
 /// only what its cases ask for: a `cloudWatch` fetch gets the cloud ports, a
-/// lookup that says `loginShell` gets the shell, a definition that declares
+/// lookup or a folder that says `loginShell` gets the shell, a definition that declares
 /// `guestPasses` gets them run. Nothing here names a provider.
 public struct Engine: Sendable {
     /// The cloud's metrics and prices, made the first time a definition that
@@ -19,7 +19,7 @@ public struct Engine: Sendable {
     public let vault: (any SecretVault)?
     public let loginsInUse: (any LoginsInUse)?
     public let environment: @Sendable (String) -> String?
-    public let loginShell: (@Sendable (String) -> String?)?
+    public let loginShell: ShellEnvironment?
     public let guestPasses: GuestPassRunner?
     private let cloud: Cloud?
 
@@ -27,7 +27,7 @@ public struct Engine: Sendable {
                 vault: (any SecretVault)? = nil,
                 loginsInUse: (any LoginsInUse)? = nil,
                 environment: @escaping @Sendable (String) -> String? = { ProcessInfo.processInfo.environment[$0] },
-                loginShell: (@Sendable (String) -> String?)? = nil,
+                loginShell: ShellEnvironment? = nil,
                 cloud: CloudPorts? = nil,
                 guestPasses: GuestPassRunner? = nil) {
         self.settings = settings

@@ -81,7 +81,7 @@ public enum ProviderFactory {
         guestPasses: GuestPasses? = nil,
         usageHistory: UsageHistory? = nil,
         environment: @escaping @Sendable (String) -> String? = { ProcessInfo.processInfo.environment[$0] },
-        loginShell: (@Sendable (String) -> String?)? = nil,
+        loginShell: ShellEnvironment? = nil,
         cloudWatch: (any CloudWatchClient)? = nil,
         priceCatalog: (any PriceCatalog)? = nil,
         loginsInUse: (any LoginsInUse)? = nil

@@ -182,13 +182,17 @@ public struct ProviderDefinition: Sendable, Equatable, Codable {
             /// Where the vendor keeps the default account's login — fills
             /// `{{account.folder}}` for it, and is never added a second time.
             public let `default`: String?
+            /// The variable `default` opens with may be exported only in the
+            /// person's login shell (#784).
+            public let loginShell: Bool?
             /// *Signed in as …* — who is signed in, read for every data source.
             public let signedInAs: SignedInAs
             /// What a folder holding no login says; the fix is the vendor's.
             public let notSignedIn: String?
 
-            public init(default folder: String? = nil, signedInAs: SignedInAs, notSignedIn: String? = nil) {
+            public init(default folder: String? = nil, loginShell: Bool? = nil, signedInAs: SignedInAs, notSignedIn: String? = nil) {
                 self.default = folder
+                self.loginShell = loginShell
                 self.signedInAs = signedInAs
                 self.notSignedIn = notSignedIn
             }
@@ -394,7 +398,7 @@ public struct ProviderDefinition: Sendable, Equatable, Codable {
     /// every read is reached — filled with `values`.
     public func dataSources(forDefaultAccount values: [String: String]) throws -> [DataSourceDefinition] {
         try dataSources.map {
-            try knowingWhoIsSignedIn($0).filled(values, scope: "account").leavingOutLookupsMissingValues(scope: "account")
+            try askingLoginShell(knowingWhoIsSignedIn($0)).filled(values, scope: "account").leavingOutLookupsMissingValues(scope: "account")
         }
     }
 
@@ -469,6 +473,13 @@ public struct ProviderDefinition: Sendable, Equatable, Codable {
 
     private func knowingWhoIsSignedIn(_ source: DataSourceDefinition) -> DataSourceDefinition {
         accounts?.folder.map { source.knowing($0.signedInAs) } ?? source
+    }
+
+    /// The default login's folder is where the login shell says, when the
+    /// definition lets it — for every read of that login.
+    private func askingLoginShell(_ source: DataSourceDefinition) -> DataSourceDefinition {
+        guard let folder = accounts?.folder, folder.loginShell == true, let place = folder.default else { return source }
+        return source.askingLoginShell(whereIs: place)
     }
 
     public func validate() throws {

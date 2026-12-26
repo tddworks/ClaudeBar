@@ -82,7 +82,7 @@ struct ClaudeAccountsTests {
             let source = try #require(sources.first { $0.kind == kind })
             guard case .cli(let call) = source.fetch else { Issue.record("\(kind) is not a CLI"); continue }
             #expect(call.environment.set["CLAUDE_CONFIG_DIR"] == "/Users/me/claude-work")
-            #expect(call.environment.fromLoginShell.isEmpty)
+            #expect(source.loginShell.isEmpty)
             #expect(call.environment.unset.contains("ANTHROPIC_API_KEY"))
             #expect(call.environment.unset.contains("CLAUDE_CODE_OAUTH_TOKEN"))
             #expect(source.context["signedInAs"]?.path == "/Users/me/claude-work/.claude.json")
@@ -119,19 +119,17 @@ struct ClaudeAccountsTests {
 
         #expect(api.credential?.lookupOrder == [
             "${CLAUDE_CONFIG_DIR:-~/.claude}/.credentials.json",
-            "Keychain “Claude Code-credentials-${CLAUDE_CONFIG_DIR#sha256.8}” (also your login shell)",
+            "Keychain “Claude Code-credentials-${CLAUDE_CONFIG_DIR#sha256.8}”",
             "Keychain “Claude Code-credentials”",
             "$CLAUDE_CODE_OAUTH_TOKEN",
         ])
     }
 
     @Test
-    func `should forward CLAUDE_CONFIG_DIR from the login shell when running the CLI for the default login`() throws {
+    func `should read the default login's folder from the login shell in every data source`() throws {
         let definition = try ProviderFactory.builtIn("claude")
-        for kind in ["cli", "cliCost"] {
-            let source = try #require(try definition.asDefaultAccount(kind))
-            guard case .cli(let call) = source.fetch else { Issue.record("\(kind) is not a CLI"); continue }
-            #expect(call.environment.fromLoginShell == ["CLAUDE_CONFIG_DIR"])
+        for kind in ["cli", "cliCost", "api"] {
+            #expect(try definition.asDefaultAccount(kind)?.loginShell == ["CLAUDE_CONFIG_DIR"])
         }
     }
 
@@ -381,7 +379,7 @@ struct ClaudeAccountsTests {
             suffixedService: Self.keychainPayload(token: "fresh-shell-token"),
         ])
         claude.keychain = keychain
-        claude.loginShell = { $0 == "CLAUDE_CONFIG_DIR" ? configDir : nil }
+        claude.loginShell = ShellEnvironment(process: [:], asking: { $0 == "CLAUDE_CONFIG_DIR" ? configDir : nil })
         given(claude.network).request(.any).willProduce { @Sendable request in
             if request.value(forHTTPHeaderField: "Authorization") == "Bearer fresh-shell-token" {
                 return (Data(#"{"five_hour":{"utilization":30}}"#.utf8), ClaudeHarness.response(200))
@@ -441,7 +439,7 @@ struct ClaudeAccountsTests {
             "Claude Code-credentials": Self.keychainPayload(token: "plain-token"),
         ])
         unsetClaude.keychain = unsetKeychain
-        unsetClaude.loginShell = { _ in nil }
+        unsetClaude.loginShell = ShellEnvironment(process: [:], asking: { _ in nil })
         answerByToken(unsetClaude, ["plain-token": 20])
         let unsetProvider = try unsetClaude.provider(settings: Self.api)
 
@@ -456,11 +454,45 @@ struct ClaudeAccountsTests {
             "Claude Code-credentials": Self.keychainPayload(token: "plain-token"),
         ])
         workaroundClaude.keychain = workaroundKeychain
-        workaroundClaude.loginShell = { $0 == "CLAUDE_CONFIG_DIR" ? configDir : nil }
+        workaroundClaude.loginShell = ShellEnvironment(process: [:], asking: { $0 == "CLAUDE_CONFIG_DIR" ? configDir : nil })
         answerByToken(workaroundClaude, ["plain-token": 40])
         let workaroundProvider = try workaroundClaude.provider(settings: Self.api)
 
         let workaroundUsage = try await workaroundProvider.refreshPlain()
         #expect(workaroundUsage.sessionQuota?.percentRemaining == 60)
+    }
+
+    /// This Mac's `~/.claude.json` holds Ann; the folder only the login shell
+    /// names holds Ben, signed in through his credentials file.
+    private func benInTheShellsFolder() throws -> (claude: ClaudeHarness, folder: URL) {
+        var claude = try ClaudeHarness()
+        try claude.writeClaudeConfig(email: "ann@example.com", organization: "Ann")
+        let folder = try claude.writeLogin(in: "work", email: "ben@example.com", organization: "Ben")
+        let path = folder.path
+        claude.loginShell = ShellEnvironment(process: [:], asking: { $0 == "CLAUDE_CONFIG_DIR" ? path : nil })
+        answerByToken(claude, ["token": 30])
+        return (claude, folder)
+    }
+
+    @Test
+    func `should show the email of the login whose usage it shows when only the login shell names the folder`() async throws {
+        let (claude, _) = try benInTheShellsFolder()
+        defer { claude.cleanUp() }
+        let provider = try claude.provider(settings: Self.api)
+
+        let usage = try await provider.refreshPlain()
+
+        #expect(usage.sessionQuota?.percentRemaining == 70)
+        #expect(usage.accountEmail == "ben@example.com")
+    }
+
+    @Test
+    func `should refuse to add the default login a second time when only the login shell names its folder`() async throws {
+        let (claude, folder) = try benInTheShellsFolder()
+        defer { claude.cleanUp() }
+        let provider = try claude.provider(settings: Self.api)
+        try await provider.refreshPlain()
+
+        #expect(throws: UsageError.self) { try provider.accounts.add(signedInAt: folder) }
     }
 }

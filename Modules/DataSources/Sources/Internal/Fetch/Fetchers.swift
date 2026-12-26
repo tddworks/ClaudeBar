@@ -375,9 +375,6 @@ struct ScriptFetcher: Fetching {
 /// showed, drawn by the platform's screen renderer first when the session
 /// asks for it.
 struct CLIFetcher: Fetching {
-    private static let foundTTL: TimeInterval = 600
-    private static let notFoundTTL: TimeInterval = 120
-
     /// The executor for one session: its environment changes and ready markers.
     typealias MakeExecutor = @Sendable (CLICall) -> any CLIExecutor
 
@@ -387,12 +384,9 @@ struct CLIFetcher: Fetching {
     /// The screen a run's output shows: the output as it is for a `raw`
     /// screen, the platform's renderer for a `rendered` one.
     var screen: @Sendable (String) -> String = { $0 }
-    var environment: @Sendable (String) -> String? = { _ in nil }
-    var loginShell: (@Sendable (String) -> String?)? = nil
     /// The session this worker runs in — one per worker, and the provider
     /// makes a worker per login, so each login keeps its own (#132).
     private let session = SessionMemory()
-    private let shellCache = SingleFlightCache<String?>()
 
     func isReady() -> Bool {
         makeExecutor(call).locate(call.cli) != nil
@@ -400,64 +394,36 @@ struct CLIFetcher: Fetching {
 
     func fetch(with credential: Credential?) async throws -> Response {
         let directory = self.directory()
-        let resolvedCall = resolveLoginShell(call)
         let result: CLIResult
         do {
-            if let plan = resolvedCall.session {
+            if let plan = call.session {
                 result = try await CLISessionRunner(
-                    call: resolvedCall,
+                    call: call,
                     session: plan,
                     directory: directory,
                     makeExecutor: makeExecutor,
                     memory: session
                 ).run()
             } else {
-                result = try await makeExecutor(resolvedCall).execute(
-                    binary: resolvedCall.cli,
-                    args: resolvedCall.args,
-                    input: resolvedCall.input,
-                    timeout: resolvedCall.timeout,
+                result = try await makeExecutor(call).execute(
+                    binary: call.cli,
+                    args: call.args,
+                    input: call.input,
+                    timeout: call.timeout,
                     workingDirectory: directory,
-                    autoResponses: resolvedCall.autoResponses
+                    autoResponses: call.autoResponses
                 )
             }
         } catch UsageError.cliNotFound {
             // A fact, so the definition's `errors["cli.missing"]` words it.
-            throw CLIMissingError(cli: resolvedCall.cli)
+            throw CLIMissingError(cli: call.cli)
         } catch let error as UsageError {
             throw error
         } catch {
             throw UsageError.executionFailed(error.localizedDescription)
         }
-        AppLog.probes.debug("\(resolvedCall.cli) screen captured (\(result.output.count) chars)")
+        AppLog.probes.debug("\(call.cli) screen captured (\(result.output.count) chars)")
         return Response(text: screen(result.output))
-    }
-
-    /// Fills any `fromLoginShell` variables missing from `call.environment.set`
-    /// and the app's own environment, so a GUI app launched without shell
-    /// profiles still passes shell-exported config directories (#784).
-    private func resolveLoginShell(_ call: CLICall) -> CLICall {
-        guard !call.environment.fromLoginShell.isEmpty, let loginShell else { return call }
-        var additions = call.environment.set
-        var changed = false
-        for name in call.environment.fromLoginShell where additions[name] == nil && !call.environment.unset.contains(name) {
-            if let current = environment(name).map(Credential.trimmed), !current.isEmpty { continue }
-            if let value = shellCache.value(
-                for: name,
-                ttl: { $0 == nil ? Self.notFoundTTL : Self.foundTTL },
-                compute: { loginShell(name).map(Credential.trimmed).flatMap { $0.isEmpty ? nil : $0 } }
-            ) {
-                additions[name] = value
-                changed = true
-            }
-        }
-        guard changed else { return call }
-        let updated = ProcessEnvironment(unset: call.environment.unset, defaults: call.environment.defaults,
-                                         set: additions, fromLoginShell: call.environment.fromLoginShell)
-        return CLICall(cli: call.cli, args: call.args, input: call.input, timeout: call.timeout,
-                       workingDirectory: call.workingDirectory, autoResponses: call.autoResponses,
-                       environment: updated, readyWhen: call.readyWhen, unfinishedWhile: call.unfinishedWhile,
-                       screen: call.screen, session: call.session, inputDelay: call.inputDelay)
     }
 }
 
@@ -492,7 +458,7 @@ extension ProcessEnvironment {
             guard let value = Template.fill(template, with: credential) else { throw UsageError.authenticationRequired }
             values[name] = value
         }
-        return ProcessEnvironment(unset: unset, set: values, fromLoginShell: fromLoginShell)
+        return ProcessEnvironment(unset: unset, set: values)
     }
 }
 

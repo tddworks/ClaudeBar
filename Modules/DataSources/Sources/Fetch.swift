@@ -570,17 +570,11 @@ public struct ProcessEnvironment: Sendable, Equatable, Codable {
     public let unset: [String]
     public let defaults: [String: String]
     public let set: [String: String]
-    /// Variables to forward from the person's login shell when neither `set`
-    /// nor the app's own environment provides them (e.g. a config directory
-    /// exported in `~/.zshenv`, #784).
-    public let fromLoginShell: [String]
 
-    public init(unset: [String] = [], defaults: [String: String] = [:], set: [String: String] = [:],
-                fromLoginShell: [String] = []) {
+    public init(unset: [String] = [], defaults: [String: String] = [:], set: [String: String] = [:]) {
         self.unset = unset
         self.defaults = defaults
         self.set = set
-        self.fromLoginShell = fromLoginShell
     }
 
     public init(from decoder: Decoder) throws {
@@ -588,20 +582,10 @@ public struct ProcessEnvironment: Sendable, Equatable, Codable {
         unset = try container.decodeIfPresent([String].self, forKey: .unset) ?? []
         defaults = [:]
         set = try container.decodeIfPresent([String: String].self, forKey: .set) ?? [:]
-        fromLoginShell = try container.decodeIfPresent([String].self, forKey: .fromLoginShell) ?? []
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(unset, forKey: .unset)
-        try container.encode(set, forKey: .set)
-        if !fromLoginShell.isEmpty {
-            try container.encode(fromLoginShell, forKey: .fromLoginShell)
-        }
     }
 
     private enum CodingKeys: String, CodingKey {
-        case unset, set, fromLoginShell
+        case unset, set
     }
 }
 
