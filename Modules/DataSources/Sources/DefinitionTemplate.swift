@@ -117,6 +117,7 @@ public enum Placeholders {
     /// unfilled.
     private static func transformed(_ value: String, by transform: String?) -> String? {
         guard let transform else { return value }
+        guard hash(of: "", by: transform) != nil else { return nil }
         if let variable = Paths.variable(opening: value), variable.rest.isEmpty {
             return "${\(variable.name)#\(transform)}"
         }
@@ -129,6 +130,15 @@ public enum Placeholders {
         guard parts.count == 2, parts[0] == "sha256", let digits = Int(parts[1]) else { return nil }
         let hash = SHA256.hash(data: Data(place.utf8)).map { String(format: "%02x", $0) }.joined()
         return String(hash.prefix(max(0, digits)))
+    }
+
+    /// `text` with that hash as a person would say it, for a lookup's place
+    /// in Settings: `<hash of $VAR>`.
+    static func describingHashedFolder(in text: String) -> String {
+        guard let open = text.range(of: "${"),
+              let variable = Paths.variable(opening: String(text[open.lowerBound...])),
+              split(variable.name).transform != nil else { return text }
+        return String(text[..<open.lowerBound]) + "<hash of $\(split(variable.name).base)>" + variable.rest
     }
 
     /// `text` with the `${VAR#sha256.N}` that waited for the lookup filled:

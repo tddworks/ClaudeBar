@@ -38,7 +38,7 @@ struct DataSourceSectionTextTests {
         let text = DataSourceSectionText(definition: claude.configuration.definitionAsRun)
 
         #expect(text.lookupOrder(for: "api")
-            == "${CLAUDE_CONFIG_DIR:-~/.claude}/.credentials.json → Keychain “Claude Code-credentials” → $CLAUDE_CODE_OAUTH_TOKEN")
+            == "${CLAUDE_CONFIG_DIR:-~/.claude}/.credentials.json → Keychain “Claude Code-credentials-<hash of $CLAUDE_CONFIG_DIR>” → Keychain “Claude Code-credentials” → $CLAUDE_CODE_OAUTH_TOKEN")
         #expect(text.lookupOrder(for: "cli") == nil)
     }
 

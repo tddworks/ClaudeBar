@@ -119,7 +119,7 @@ struct ClaudeAccountsTests {
 
         #expect(api.credential?.lookupOrder == [
             "${CLAUDE_CONFIG_DIR:-~/.claude}/.credentials.json",
-            "Keychain “Claude Code-credentials-${CLAUDE_CONFIG_DIR#sha256.8}”",
+            "Keychain “Claude Code-credentials-<hash of $CLAUDE_CONFIG_DIR>”",
             "Keychain “Claude Code-credentials”",
             "$CLAUDE_CODE_OAUTH_TOKEN",
         ])

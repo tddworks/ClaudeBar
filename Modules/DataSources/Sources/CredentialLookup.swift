@@ -543,7 +543,7 @@ extension CredentialLookup {
         switch self {
         case .environment(let name, let loginShell): [loginShell ? "$\(name) (also your login shell)" : "$\(name)"]
         case .jsonFile(let file): file.path.places
-        case .keychain(let item): ["Keychain “\(item.service)”"]
+        case .keychain(let item): ["Keychain “\(Placeholders.describingHashedFolder(in: item.service))”"]
         case .setting: ["API key saved in ClaudeBar"]
         case .browserCookies(let cookies): ["Browser cookies for \(cookies.domains.first ?? "the site")"]
         case .browserStorage(let storage): ["Browser storage · \(storage.site)"]
