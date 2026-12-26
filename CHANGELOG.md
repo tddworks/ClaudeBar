@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Flatkey balance**: a new Flatkey provider shows what is left of your Flatkey credits, in dollars, from an API key pasted in Settings → Providers → Flatkey or from `FLATKEY_API_KEY`. Off by default. → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/flatkey/README.md)
+
 ---
 
 ## [0.5.42] - 2026-12-26

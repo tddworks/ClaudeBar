@@ -1,0 +1,42 @@
+{
+  "profile": {
+    "id": "flatkey",
+    "name": "Flatkey",
+    "links": { "dashboard": "https://console.flatkey.ai/wallet" },
+    "look": {
+      "symbol": "key.fill",
+      "icon": "FlatkeyIcon",
+      "color": { "light": [0.49, 0.23, 0.93], "dark": [0.66, 0.33, 0.97] },
+      "gradientEnd": { "light": [0.43, 0.16, 0.85], "dark": [0.49, 0.23, 0.93] }
+    }
+  },
+  "enabledByDefault": false,
+  "order": 340,
+  "settings": [
+    { "id": "apiKey", "label": "API key", "kind": "secret", "scope": "account" },
+    { "id": "authEnvVar", "label": "Environment variable", "default": "FLATKEY_API_KEY" }
+  ],
+  "defaultDataSource": "api",
+  "dataSources": [
+    {
+      "kind": "api",
+      "label": "API",
+      "summary": "Reads the Flatkey balance.",
+      "credential": { "firstOf": [ { "environment": "{{setting.authEnvVar}}" }, { "setting": "apiKey" } ] },
+      "fetch": {
+        "http": {
+          "url": "https://router.flatkey.ai/v1/credits",
+          "headers": { "Authorization": "Bearer {{token}}", "Accept": "application/json" },
+          "timeout": 30
+        }
+      },
+      "mapping": {
+        "json": {
+          "quotas": [ { "kind": "model", "name": "Credits", "left": { "money": "$.remaining", "currency": "USD" } } ],
+          "whenEmpty": { "otherwise": "Invalid or missing balance" },
+          "notAnObject": "Invalid credits response"
+        }
+      }
+    }
+  ]
+}
