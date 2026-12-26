@@ -24,7 +24,7 @@ struct DecimalScriptTests {
         #expect(usage.quotas.first?.left == .money(Money(Decimal(string: "0.1000000000000000055511151231257827")!, currency: "USD"), of: nil))
     }
 
-    @Test(arguments: [("12.345", "12.35"), ("12.344", "12.34"), ("-0.004", "0.00"), ("1e2", "100.00"), ("99.995", "100.00")])
+    @Test(arguments: [("12.345", "12.35"), ("12.344", "12.34"), ("-0.004", "0.00"), ("1e2", "100.00"), ("99.995", "100.00"), ("-0.00e-6176", "0.00")])
     func `should round money to the cent, half up, without losing precision`(_ amount: String, _ cents: String) throws {
         let usage = try read("{}", script: """
         function read() {

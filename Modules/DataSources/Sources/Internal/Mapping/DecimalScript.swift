@@ -11,10 +11,13 @@ function jsonDecimal(text) {
 function decimalParts(value) {
     const match = String(value).match(/^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
     if (!match || !(match[2] || match[3])) throw new Error('Not a decimal amount');
+    const fraction = match[3] || '';
+    const coefficient = match[2] + fraction;
+    // A zero coefficient is zero even when the exponent is outside the working range.
+    if (!/[1-9]/.test(coefficient)) return { digits: 0n, scale: 0 };
     const exponent = Number(match[4] || 0);
     if (!Number.isInteger(exponent) || Math.abs(exponent) > 1000) throw new Error('Amount exponent out of range');
-    const fraction = match[3] || '';
-    let digits = BigInt((match[2] || '0') + fraction), scale = fraction.length - exponent;
+    let digits = BigInt(coefficient), scale = fraction.length - exponent;
     if (scale < 0) { digits *= 10n ** BigInt(-scale); scale = 0; }
     return { digits: match[1] === '-' ? -digits : digits, scale };
 }
@@ -36,9 +39,11 @@ function decimalAdd(a, b) {
 function decimalCents(value) {
     const match = String(value).match(/^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
     if (!match || !(match[2] || match[3])) throw new Error('Not a decimal amount');
+    let digits = match[2] + (match[3] || '');
+    if (!/[1-9]/.test(digits)) return '0.00';
     const negative = match[1] === '-', exponent = Number(match[4] || 0);
     if (!Number.isInteger(exponent) || Math.abs(exponent) > 1000) throw new Error('Amount exponent out of range');
-    let digits = (match[2] || '') + (match[3] || ''), point = (match[2] || '').length + exponent;
+    let point = match[2].length + exponent;
     if (point < 0) { digits = '0'.repeat(-point) + digits; point = 0; }
     if (point > digits.length) digits += '0'.repeat(point - digits.length);
     let cents = (digits.slice(0, point) || '0') + (digits.slice(point) + '00').slice(0, 2);
