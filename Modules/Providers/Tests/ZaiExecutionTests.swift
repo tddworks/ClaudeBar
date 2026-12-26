@@ -38,7 +38,7 @@ struct ZaiExecutionTests {
         return Provider(definition: definition, settings: settings, makeDataSource: { source, login in
             DataSources.make(source, providerId: definition.id, cliExecutor: MockCLIExecutor(), network: network,
                              makeTransport: { _, _, _, _ in MockRPCTransport() }, scripts: ProviderFactory.builtInScripts,
-                             secrets: vault.scoped(to: login), loginShell: { loginShell[$0] },
+                             secrets: vault.scoped(to: login), loginShell: ShellEnvironment(process: [:], asking: { loginShell[$0] }),
                              environment: { environment[$0] }, homeDirectory: home, now: { Date() })
         }, vault: vault)
     }

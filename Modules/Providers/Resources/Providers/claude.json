@@ -171,7 +171,7 @@
           },
           {
             "keychain": {
-              "service": "Claude Code-credentials",
+              "service": "Claude Code-credentials-{{account.folder#sha256.8}}",
               "token": "$.claudeAiOauth.accessToken",
               "refreshToken": "$.claudeAiOauth.refreshToken",
               "expiresAt": "$.claudeAiOauth.expiresAt",
@@ -182,7 +182,7 @@
           },
           {
             "keychain": {
-              "service": "Claude Code-credentials-{{account.folder#sha256.8}}",
+              "service": "Claude Code-credentials",
               "token": "$.claudeAiOauth.accessToken",
               "refreshToken": "$.claudeAiOauth.refreshToken",
               "expiresAt": "$.claudeAiOauth.expiresAt",
@@ -440,6 +440,7 @@
   "accounts": {
     "folder": {
       "default": "${CLAUDE_CONFIG_DIR:-~/.claude}",
+      "loginShell": true,
       "signedInAs": {
         "file": ["{{account.folder}}/.claude.json", "${CLAUDE_CONFIG_DIR:-~}/.claude.json"],
         "id": "$.oauthAccount.emailAddress",

@@ -133,7 +133,7 @@ struct ClaudeBarApp: App {
         // (TARGET_ARCHITECTURE §10). The engine is everything that touches
         // this Mac: a definition uses what its cases ask for.
         let vault = Storage.makeVault()
-        // A variable exported only in the login shell (#170), for a lookup that says `loginShell`.
+        // A variable exported only in the login shell (#170, #784), for a lookup or a folder that says `loginShell`.
         let engine = Engine(
             settings: settingsRepository,
             vault: vault,

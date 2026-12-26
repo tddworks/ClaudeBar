@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **Claude reads your login when `CLAUDE_CONFIG_DIR` is set**: Claude Code stores credentials in a folder-hashed Keychain item whenever `CLAUDE_CONFIG_DIR` is exported, even to `~/.claude`. ClaudeBar now reads that item and runs CLI mode with the same login. ([#784](https://github.com/tddworks/ClaudeBar/issues/784))
 - **Account switching no longer picks a login with no quota percentage**: when the active login went over 100% used, ClaudeBar could suggest or auto-switch to an unfetched or balance-only login, and pick a balance-only login as best. ([#793](https://github.com/tddworks/ClaudeBar/pull/793))
 - **OpenAI API spend displays zero correctly** when the costs response sends zero with an unusually large exponent. ([#794](https://github.com/tddworks/ClaudeBar/issues/794))
 - **The All tab shows usage counts for providers with no quota limit**: a provider that reports a count without a ceiling (such as Copilot Business's monthly AI credits used) showed `--` and *Healthy* on **All**. Both Rings and Bars now show its count and reset countdown instead.

@@ -83,7 +83,8 @@ extension Fetch {
 extension DataSourceDefinition {
     /// This data source as an added login runs it: without this Mac's reads,
     /// or `nil` when its key or its fetch is only this Mac's. Context files,
-    /// required files and recoveries at fixed places are left out with it.
+    /// required files and recoveries at fixed places are left out with it, and
+    /// so is what this Mac's login shell sets.
     func accountReads() -> DataSourceDefinition? {
         var credential = self.credential
         if let lookup = self.credential {
@@ -96,6 +97,7 @@ extension DataSourceDefinition {
             parts.fetch = fetch
             parts.context = parts.context.compactMapValues { $0.accountReads() }
             parts.recover = parts.recover.compactMapValues { $0.accountReads() }
+            parts.loginShell = []
             parts.requiresFiles = parts.requiresFiles.filter(AccountValues.used(by:))
         }
     }

@@ -29,7 +29,7 @@ A shell alias or function (`alias c=…`) can't be used: ClaudeBar starts a prog
 
 ## Permissions
 
-- **Keychain.** On macOS, `claude login` stores its token only in the Keychain item `Claude Code-credentials`. API mode reads it through Apple's `/usr/bin/security` tool, so it normally doesn't show a Keychain prompt. When ClaudeBar refreshes an expired token it writes the new one back to the same place.
+- **Keychain.** On macOS, `claude login` stores its token only in the Keychain item `Claude Code-credentials`, or `Claude Code-credentials-<hash of the folder>` when `CLAUDE_CONFIG_DIR` is set. API mode reads it through Apple's `/usr/bin/security` tool, so it normally doesn't show a Keychain prompt. When ClaudeBar refreshes an expired token it writes the new one back to the same place.
 - **Folder trust.** CLI mode runs `claude` in `~/Library/Application Support/ClaudeBar/Probe`. If Claude Code asks whether you trust that folder, ClaudeBar answers the prompt, and if that fails it marks the folder as trusted in `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json`) and tries again.
 
 ## Gotchas

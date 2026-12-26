@@ -97,4 +97,36 @@ struct KeychainItemTests {
         #expect(try reader.find() == nil)
         #expect(log.inTheFile.isEmpty)
     }
+
+    private let folderNamed = #"{"service":"Tool-credentials-${TOOL_DIR#sha256.8}","token":"$.token"}"#
+
+    @Test func `should read the item named after the folder a variable holds, a tilde meaning home`() throws {
+        let keychain = InMemoryKeychain(service: "Tool-credentials-91eb4f94", password: #"{"token":"folder-token"}"#)
+        let reader = KeychainReader(item: try item(folderNamed), keychain: keychain,
+                                    environment: { $0 == "TOOL_DIR" ? "~/work-claude" : nil },
+                                    homeDirectory: URL(fileURLWithPath: "/Users/me"))
+
+        #expect(try reader.find()?.credential.token == "folder-token")
+    }
+
+    @Test func `should look for no item while the variable that names it is unset`() throws {
+        let keychain = InMemoryKeychain()
+
+        #expect(try KeychainReader(item: try item(folderNamed), keychain: keychain).find() == nil)
+        #expect(keychain.queries.isEmpty)
+    }
+
+    @Test func `should save a renewed token to the folder-named item it was read from`() throws {
+        let keychain = InMemoryKeychain(service: "Tool-credentials-91eb4f94", password: #"{"token":"old-token"}"#)
+        let reader = KeychainReader(item: try item(folderNamed), keychain: keychain,
+                                    environment: { $0 == "TOOL_DIR" ? "/Users/me/work-claude" : nil })
+        let found = try #require(try reader.find())
+        var renewed = found.credential
+        renewed["token"] = "new-token"
+
+        found.save?(renewed)
+
+        #expect(keychain.saves == [.init(service: "Tool-credentials-91eb4f94", account: nil)])
+        #expect(try reader.find()?.credential.token == "new-token")
+    }
 }

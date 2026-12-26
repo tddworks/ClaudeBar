@@ -47,7 +47,7 @@ struct LoginShellLookupTests {
             """.utf8)),
             providerId: "acme", cliExecutor: MockCLIExecutor(), network: MockNetworkClient(),
             makeTransport: { _, _, _, _ in MockRPCTransport() },
-            loginShell: { name in asked.names.append(name); return "from-shell" },
+            loginShell: ShellEnvironment(process: [:], asking: { name in asked.names.append(name); return "from-shell" }),
             environment: { _ in nil }, homeDirectory: FileManager.default.temporaryDirectory, now: { Date() })
 
         _ = try? await source.fetchResponse()

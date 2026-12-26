@@ -13,6 +13,7 @@ final class InMemoryKeychain: KeychainItems, @unchecked Sendable {
     private let lock = NSLock()
     private var items: [Name: String]
     private var saved: [Name] = []
+    private var queried: [Name] = []
 
     init(_ items: [Name: String] = [:]) {
         self.items = items
@@ -24,7 +25,11 @@ final class InMemoryKeychain: KeychainItems, @unchecked Sendable {
     }
 
     func password(service: String, account: String?) -> String? {
-        lock.withLock { items[Name(service: service, account: account)] }
+        lock.withLock {
+            let name = Name(service: service, account: account)
+            queried.append(name)
+            return items[name]
+        }
     }
 
     func save(_ password: String, service: String, account: String?) -> Bool {
@@ -40,4 +45,6 @@ final class InMemoryKeychain: KeychainItems, @unchecked Sendable {
     var all: [Name: String] { lock.withLock { items } }
     /// The names saved to, in order.
     var saves: [Name] { lock.withLock { saved } }
+    /// The names looked up, in order.
+    var queries: [Name] { lock.withLock { queried } }
 }

@@ -34,6 +34,10 @@ public struct DataSourceDefinition: Sendable, Equatable, Codable {
     /// Files that must exist before anything runs — a CLI that finds no
     /// login may open a browser login on its own (#216). Missing: *Key needed*.
     public let requiresFiles: [String]
+    /// The variables the person's login shell may set for it, when the app's
+    /// environment lacks them — the one its default login's folder is named
+    /// by (#784).
+    public let loginShell: [String]
     /// Whose usage it may read: who must be signed in, before and after the
     /// fetch — an added login's.
     public let identity: Identity?
@@ -62,6 +66,7 @@ public struct DataSourceDefinition: Sendable, Equatable, Codable {
         context: [String: JSONFileCredential] = [:],
         recover: [String: Recovery] = [:],
         requiresFiles: [String] = [],
+        loginShell: [String] = [],
         identity: Identity? = nil,
         verifyBeforeBackground: Bool = false,
         unverifiedMessage: String? = nil,
@@ -81,6 +86,7 @@ public struct DataSourceDefinition: Sendable, Equatable, Codable {
         self.context = context
         self.recover = recover
         self.requiresFiles = requiresFiles
+        self.loginShell = loginShell
         self.identity = identity
         self.verifyBeforeBackground = verifyBeforeBackground
         self.unverifiedMessage = unverifiedMessage
@@ -103,6 +109,7 @@ public struct DataSourceDefinition: Sendable, Equatable, Codable {
         context = try container.decodeIfPresent([String: JSONFileCredential].self, forKey: .context) ?? [:]
         recover = try container.decodeIfPresent([String: Recovery].self, forKey: .recover) ?? [:]
         requiresFiles = try container.decodeIfPresent([String].self, forKey: .requiresFiles) ?? []
+        loginShell = try container.decodeIfPresent([String].self, forKey: .loginShell) ?? []
         identity = try container.decodeIfPresent(Identity.self, forKey: .identity)
         verifyBeforeBackground = try container.decodeIfPresent(Bool.self, forKey: .verifyBeforeBackground) ?? false
         unverifiedMessage = try container.decodeIfPresent(String.self, forKey: .unverifiedMessage)
@@ -126,6 +133,7 @@ public struct DataSourceDefinition: Sendable, Equatable, Codable {
         var context: [String: JSONFileCredential]
         var recover: [String: Recovery]
         var requiresFiles: [String]
+        var loginShell: [String]
         var identity: Identity?
     }
 
@@ -135,16 +143,24 @@ public struct DataSourceDefinition: Sendable, Equatable, Codable {
         changing { $0.credential = credential }
     }
 
+    /// The same data source, the login shell asked for the variable `folder`
+    /// opens with: `${CLAUDE_CONFIG_DIR:-~/.claude}` → `CLAUDE_CONFIG_DIR`.
+    public func askingLoginShell(whereIs folder: String) -> DataSourceDefinition {
+        guard let name = Paths.variable(opening: folder)?.name, !loginShell.contains(name) else { return self }
+        return changing { $0.loginShell.append(name) }
+    }
+
     /// The same data source with those parts changed; everything else kept.
     func changing(_ change: (inout Parts) -> Void) -> DataSourceDefinition {
         var parts = Parts(credential: credential, fetch: fetch, context: context, recover: recover,
-                          requiresFiles: requiresFiles, identity: identity)
+                          requiresFiles: requiresFiles, loginShell: loginShell, identity: identity)
         change(&parts)
         return DataSourceDefinition(
             kind: kind, label: label, summary: summary, note: note, hidden: hidden,
             credential: parts.credential, fetch: parts.fetch, mapping: mapping,
             fallback: fallback, fallbackOn: fallbackOn, cache: cache,
             context: parts.context, recover: parts.recover, requiresFiles: parts.requiresFiles,
+            loginShell: parts.loginShell,
             identity: parts.identity,
             verifyBeforeBackground: verifyBeforeBackground, unverifiedMessage: unverifiedMessage,
             errors: errors
@@ -167,6 +183,7 @@ public struct DataSourceDefinition: Sendable, Equatable, Codable {
         try container.encode(context, forKey: .context)
         try container.encode(recover, forKey: .recover)
         try container.encode(requiresFiles, forKey: .requiresFiles)
+        if !loginShell.isEmpty { try container.encode(loginShell, forKey: .loginShell) }
         try container.encodeIfPresent(identity, forKey: .identity)
         try container.encode(verifyBeforeBackground, forKey: .verifyBeforeBackground)
         try container.encodeIfPresent(unverifiedMessage, forKey: .unverifiedMessage)
@@ -177,7 +194,7 @@ public struct DataSourceDefinition: Sendable, Equatable, Codable {
 
     private enum CodingKeys: String, CodingKey {
         case kind, label, summary, note, hidden, credential, fetch, mapping, fallback, fallbackOn, cache, context,
-             recover, requiresFiles, identity, verifyBeforeBackground, unverifiedMessage, errors
+             recover, requiresFiles, loginShell, identity, verifyBeforeBackground, unverifiedMessage, errors
     }
 }
 

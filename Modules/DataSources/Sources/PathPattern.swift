@@ -69,13 +69,9 @@ enum Paths {
     /// Expands a path, using the path-only facts supplied by the factory.
     static func expand(_ path: String, homeDirectory: URL, environment: @Sendable (String) -> String?) -> String {
         var path = path
-        if path.hasPrefix("${"), let close = variableEnd(in: path) {
-            let inner = path[path.index(path.startIndex, offsetBy: 2)..<close]
-            let split = inner.range(of: ":-")
-            let name = split.map { String(inner[..<$0.lowerBound]) } ?? String(inner)
-            let value = environment(name).flatMap { $0.isEmpty ? nil : $0 }
-                ?? split.map { String(inner[$0.upperBound...]) } ?? ""
-            path = value + path[path.index(after: close)...]
+        if let variable = variable(opening: path) {
+            let value = environment(variable.name).flatMap { $0.isEmpty ? nil : $0 } ?? variable.fallback ?? ""
+            path = value + variable.rest
         }
         let windows = environment("platform.pathSeparator") == "\\"
         path = replacingAppData(path, with: environment("platform.appData"))
@@ -110,6 +106,16 @@ enum Paths {
 
     private static func normalized(_ path: String, windows: Bool) -> String {
         windows && path.contains("\\") ? path.replacingOccurrences(of: "\\", with: "/") : path
+    }
+
+    /// The `${VAR:-default}` a path opens with, and what follows it.
+    static func variable(opening path: String) -> (name: String, fallback: String?, rest: String)? {
+        guard path.hasPrefix("${"), let close = variableEnd(in: path) else { return nil }
+        let inner = path[path.index(path.startIndex, offsetBy: 2)..<close]
+        let split = inner.range(of: ":-")
+        return (split.map { String(inner[..<$0.lowerBound]) } ?? String(inner),
+                split.map { String(inner[$0.upperBound...]) },
+                String(path[path.index(after: close)...]))
     }
 
     /// The outer `}` of `${VAR:-default}`. A portable folder in the default

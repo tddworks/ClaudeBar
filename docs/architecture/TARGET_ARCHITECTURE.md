@@ -528,8 +528,8 @@ names one.**
  Engine — everything that touches this Mac, built once by the composition root
  ┌───────────────────────────────────────────────────────────────────────────┐
  │ settings · vault · loginsInUse                                            │
- │ loginShell      the login-shell environment port — only a lookup that     │
- │                 says "loginShell": true waits for it                      │
+ │ loginShell      the login-shell environment port — only a lookup or a     │
+ │                 folder that says "loginShell": true asks it               │
  │ cloud           CloudWatchClient + PriceCatalog (AWSClients), made the    │
  │                 first time a cloudWatch fetch asks                        │
  │ capabilities    [.guestPasses: source] — run for whichever definition     │
@@ -581,6 +581,7 @@ names one.**
 | every provider gets the same engine; a definition uses only what its cases ask for | `Engine` → `ProviderFactory.make` |
 | the cloud ports are made once, on first use | `Engine.cloud` |
 | an environment lookup asks the login shell only when it says `loginShell: true` | `EnvironmentReader` + the login-shell port |
+| a variable has one value for everything a data source does — its key, who is signed in, its recovery and the CLI it runs; asked of the login shell only when `accounts.folder` says `loginShell: true`, before a fetch and never by a page that only looks | `SourceEnvironment` |
 | a capability is declared by the definition and run by the engine — never chosen by a provider's name, even when only one product has it | the definition · `Engine.capabilities` |
 
 The last law changed one row of [CANONICAL_MODEL §2.1](CANONICAL_MODEL.md):

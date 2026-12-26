@@ -18,7 +18,9 @@ public struct DataSource: Sendable {
     private let mapper: any Reading
     private let contextFiles: [String: JSONFileReader]
     private let recoveries: [String: any Recovering]
-    private let requiredFiles: [String]
+    /// Expanded when asked for: the login shell may be what names their folder.
+    private let requiredFiles: @Sendable () -> [String]
+    private let environment: SourceEnvironment
     private let memory: UsageMemory
     private let now: @Sendable () -> Date
 
@@ -31,7 +33,8 @@ public struct DataSource: Sendable {
         mapper: any Reading,
         contextFiles: [String: JSONFileReader],
         recoveries: [String: any Recovering],
-        requiredFiles: [String] = [],
+        requiredFiles: @escaping @Sendable () -> [String],
+        environment: SourceEnvironment,
         now: @escaping @Sendable () -> Date
     ) {
         self.definition = definition
@@ -43,6 +46,7 @@ public struct DataSource: Sendable {
         self.contextFiles = contextFiles
         self.recoveries = recoveries
         self.requiredFiles = requiredFiles
+        self.environment = environment
         self.memory = UsageMemory()
         self.now = now
     }
@@ -69,7 +73,8 @@ public struct DataSource: Sendable {
     /// *Configured*: the files it needs exist, the key answers (when one is
     /// needed), belongs to the expected account, and the CLI exists.
     public func isReady() async -> Bool {
-        guard requiredFiles.allSatisfy({ FileManager.default.fileExists(atPath: $0) }) else { return false }
+        await environment.ask()
+        guard requiredFiles().allSatisfy({ FileManager.default.fileExists(atPath: $0) }) else { return false }
         guard hasKey, isExpectedLogin else { return false }
         return fetcher.isReady()
     }
@@ -207,7 +212,8 @@ public struct DataSource: Sendable {
     /// `values` travel with the credential into the fetch's placeholders —
     /// a series' range — and are never written back.
     private func fetch(adding values: [String: String] = [:]) async throws -> (response: Response, credential: Credential?) {
-        for file in requiredFiles where !FileManager.default.fileExists(atPath: file) {
+        await environment.ask()
+        for file in requiredFiles() where !FileManager.default.fileExists(atPath: file) {
             // ClaudeBar never starts a login itself (#216).
             AppLog.probes.error("\(providerId) \(kind): no \(file) — refusing to run")
             throw DataSourceError(.lookup, .authenticationRequired)
