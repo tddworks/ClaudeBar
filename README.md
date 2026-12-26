@@ -193,6 +193,9 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
       <td align="center" valign="top" width="16.66%"><a href="http://rsgoshen.us/"><img src="https://avatars.githubusercontent.com/u/53133657?v=4?s=80" width="80px;" alt="Richard Goshen"/><br /><sub><b>Richard Goshen</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=rgoshen" title="Code">💻</a></td>
       <td align="center" valign="top" width="16.66%"><a href="https://miscellaneous.im/"><img src="https://avatars.githubusercontent.com/u/46020392?v=4?s=80" width="80px;" alt="Leo"/><br /><sub><b>Leo</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=leoliu0605" title="Code">💻</a></td>
     </tr>
+    <tr>
+      <td align="center" valign="top" width="16.66%"><a href="https://github.com/kmshiii"><img src="https://avatars.githubusercontent.com/u/93958137?v=4?s=80" width="80px;" alt="kmshiii"/><br /><sub><b>kmshiii</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=kmshiii" title="Code">💻</a></td>
+    </tr>
   </tbody>
   <tfoot>
     <tr>
