@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.5.42] - 2026-12-26
+
 ### Fixed
 - **Claude reads your login when `CLAUDE_CONFIG_DIR` is set**: Claude Code stores credentials in a folder-hashed Keychain item whenever `CLAUDE_CONFIG_DIR` is exported, even to `~/.claude`. ClaudeBar now reads that item and runs CLI mode with the same login. ([#784](https://github.com/tddworks/ClaudeBar/issues/784))
 - **Account switching no longer picks a login with no quota percentage**: when the active login went over 100% used, ClaudeBar could suggest or auto-switch to an unfetched or balance-only login, and pick a balance-only login as best. ([#793](https://github.com/tddworks/ClaudeBar/pull/793))
@@ -596,7 +600,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [0.4](docs/changelog/0.4.md) · [0.3](docs/changelog/0.3.md) · [0.2](docs/changelog/0.2.md) · [0.1](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.41...HEAD
+[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.42...HEAD
+[0.5.42]: https://github.com/tddworks/ClaudeBar/compare/v0.5.41...v0.5.42
 [0.5.41]: https://github.com/tddworks/ClaudeBar/compare/v0.5.40...v0.5.41
 [0.5.40]: https://github.com/tddworks/ClaudeBar/compare/v0.5.39...v0.5.40
 [0.5.39]: https://github.com/tddworks/ClaudeBar/compare/v0.5.38...v0.5.39
