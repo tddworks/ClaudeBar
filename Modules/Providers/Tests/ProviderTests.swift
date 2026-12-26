@@ -70,7 +70,11 @@ struct ProviderTests {
         }
 
         func answer(_ host: String, login: String? = nil, used: Int) {
-            lock.withLock { answers[login.map { "\(host)/\($0)" } ?? host] = (200, #"{"used":\#(used)}"#) }
+            answer(host, login: login, body: #"{"used":\#(used)}"#)
+        }
+
+        func answer(_ host: String, login: String? = nil, body: String) {
+            lock.withLock { answers[login.map { "\(host)/\($0)" } ?? host] = (200, body) }
         }
 
         func fail(_ host: String, status: Int = 500) {
@@ -443,5 +447,35 @@ struct ProviderTests {
 
         #expect(acme.status == .critical)
         #expect(acme.accounts.best === acme.accounts[0])
+    }
+
+    @Test
+    func `should never pick a balance-only login over one with a quota, or any login before usage arrives`() async throws {
+        let definition = ProviderDefinition(
+            profile: ProviderProfile(id: "acme", name: "Acme"),
+            dataSources: [
+                Self.source("""
+                { "kind": "api", "label": "API",
+                  "fetch": { "http": { "url": "https://api.acme.test/usage?login={{account.login}}" } },
+                  "mapping": { "json": { "quotas": [
+                    { "kind": "session", "at": "$", "usedPercent": "used" },
+                    { "kind": "model", "name": "Credits", "left": { "money": "$.balance", "currency": "USD" } }
+                  ] } } }
+                """),
+            ],
+            defaultDataSource: "api",
+            settings: [Setting(id: "login", label: "Login", scope: .account, default: "me")]
+        )
+        let network = AcmeNetwork()
+        network.answer(Self.api, login: "me", body: #"{"used":20}"#)
+        network.answer(Self.api, login: "credits", body: #"{"balance":"12"}"#)
+        let provider = acme(network, definition: definition, logins: ["credits"])
+
+        #expect(provider.accounts.best == nil)
+
+        try await provider.refresh(provider.accounts[0])
+        try await provider.refresh(provider.accounts[1])
+
+        #expect(provider.accounts.best === provider.accounts[0])
     }
 }

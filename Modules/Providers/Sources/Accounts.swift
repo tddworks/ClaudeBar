@@ -101,11 +101,23 @@ public final class Accounts {
         unpaused.prefix(2).count > 1
     }
 
-    /// The unpaused login with the most left — *switch to work*.
+    /// The unpaused login with the most left — *switch to work*. `nil` when
+    /// no unpaused login has a known percentage left yet.
     public var best: Account? {
-        unpaused.max {
-            ($0.snapshot?.lowestQuota?.percentRemaining ?? -.infinity) < ($1.snapshot?.lowestQuota?.percentRemaining ?? -.infinity)
-        }
+        Self.mostLeft(among: unpaused)
+    }
+
+    /// The login with the most known percentage left in `logins` — optionally
+    /// requiring strictly more than `floor`. Logins with no percentage left
+    /// (not yet fetched, failed refresh, or balance-only) are never picked.
+    static func mostLeft(among logins: some Sequence<Account>, moreThan floor: Double? = nil) -> Account? {
+        logins
+            .compactMap { login -> (Account, Double)? in
+                guard let left = login.percentLeft, floor.map({ left > $0 }) ?? true else { return nil }
+                return (login, left)
+            }
+            .max { $0.1 < $1.1 }?
+            .0
     }
 
     /// A product's logins are interchangeable (CANONICAL §5): it is as

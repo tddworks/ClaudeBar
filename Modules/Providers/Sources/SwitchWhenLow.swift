@@ -48,8 +48,6 @@ public final class SwitchWhenLow {
     /// when the policy is off, `current` has room, or no ticked login has more left.
     public func next(from current: Account, among logins: [Account]) -> Account? {
         guard isOn, let left = current.percentLeft, left < Double(below) else { return nil }
-        return logins
-            .filter { $0 !== current && !$0.isPaused && mayPick($0) && ($0.percentLeft ?? -1) > left }
-            .max { ($0.percentLeft ?? -1) < ($1.percentLeft ?? -1) }
+        return Accounts.mostLeft(among: logins.filter { $0 !== current && !$0.isPaused && mayPick($0) }, moreThan: left)
     }
 }

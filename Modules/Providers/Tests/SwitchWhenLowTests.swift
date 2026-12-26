@@ -59,6 +59,29 @@ struct SwitchWhenLowTests {
     }
 
     @Test
+    func `should not switch to an unfetched or balance-only login when the login in use is over its limit`() throws {
+        let (stub, codex, work) = try InUseFixture.twoLogins()
+        defer { stub.cleanUp() }
+        let inUse = try #require(codex.inUse)
+        inUse.switchWhenLow.isOn = true
+        inUse.switchWhenLow.below = 10
+        codex.defaultAccount.snapshot = UsageSnapshot(providerId: "codex", quotas: [
+            UsageQuota(percentRemaining: -5, quotaType: .session, providerId: "codex"),
+        ], capturedAt: Date())
+
+        #expect(inUse.switchWhenLow.next(from: inUse.login, among: inUse.logins) == nil)
+        #expect(try inUse.review(reading: \.status) == nil)
+        #expect(inUse.login === codex.defaultAccount)
+
+        work.snapshot = UsageSnapshot(providerId: "codex", quotas: [
+            UsageQuota(left: .money(Money(12), of: nil), quotaType: .modelSpecific("Credits"), providerId: "codex"),
+        ], capturedAt: Date())
+        #expect(inUse.switchWhenLow.next(from: inUse.login, among: inUse.logins) == nil)
+        #expect(try inUse.review(reading: \.status) == nil)
+        #expect(inUse.login === codex.defaultAccount)
+    }
+
+    @Test
     func `should never switch to a login the person unticked`() async throws {
         let (stub, codex, work) = try InUseFixture.twoLogins()
         defer { stub.cleanUp() }
