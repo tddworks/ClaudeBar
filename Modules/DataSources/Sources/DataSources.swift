@@ -308,7 +308,8 @@ public enum DataSources {
         func reader(for lookup: CredentialLookup) -> any CredentialFinding {
             switch lookup {
             case .environment(let name, let asksShell):
-                return EnvironmentReader(name: name, environment: environment, loginShell: asksShell ? loginShell.map { shell in { shell.value($0) } } : nil)
+                let shell: (@Sendable (String) -> String?)? = asksShell ? loginShell?.value : nil
+                return EnvironmentReader(name: name, environment: environment, loginShell: shell)
             case .jsonFile(let file):
                 return JSONFileReader(file: file, homeDirectory: homeDirectory, environment: pathEnvironment)
             case .keychain(let item):

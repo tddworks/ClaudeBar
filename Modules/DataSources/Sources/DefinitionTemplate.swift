@@ -140,7 +140,7 @@ public enum Placeholders {
               let folder = environment(split(variable.name).base), !folder.isEmpty,
               let hash = hash(of: Paths.expand(folder, homeDirectory: homeDirectory, environment: { _ in nil }), by: transform)
         else { return nil }
-        return text[..<open.lowerBound] + hash + variable.rest
+        return String(text[..<open.lowerBound]) + hash + variable.rest
     }
 
     /// The `{{<scope>.<name>}}` names in `text`, as written.
