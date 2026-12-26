@@ -177,6 +177,47 @@ struct InUseTests {
     }
 
     @Test
+    func `should suggest no switch to an unfetched or balance-only login when the login in use is over its limit`() throws {
+        let (stub, codex, work) = try InUseFixture.twoLogins()
+        defer { stub.cleanUp() }
+        codex.defaultAccount.snapshot = UsageSnapshot(providerId: "codex", quotas: [
+            UsageQuota(percentRemaining: -5, quotaType: .session, providerId: "codex"),
+        ], capturedAt: Date())
+
+        // `work` has no usage yet (not yet fetched, or its refresh failed).
+        #expect(work.snapshot == nil)
+        #expect(codex.inUse?.worthSwitching(reading: \.status) == nil)
+
+        // `work` shows only a balance with no ceiling (percentLeft == nil).
+        work.snapshot = UsageSnapshot(providerId: "codex", quotas: [
+            UsageQuota(left: .money(Money(12), of: nil), quotaType: .modelSpecific("Credits"), providerId: "codex"),
+        ], capturedAt: Date())
+        #expect(codex.inUse?.worthSwitching(reading: \.status) == nil)
+    }
+
+    @Test
+    func `should suggest a login with known usage rather than an unfetched login when the login in use is over its limit`() throws {
+        let (stub, _, _) = try InUseFixture.twoLogins()
+        defer { stub.cleanUp() }
+        let sideFolder = stub.home.appendingPathComponent("side", isDirectory: true)
+        try FileManager.default.createDirectory(at: sideFolder, withIntermediateDirectories: true)
+        let sideConfig = ProviderAccountConfig(accountId: "side", label: "side", probeConfig: ["folder": sideFolder.path, "accountId": "side"])
+        stub.settings.addAccount(sideConfig, forProvider: "codex")
+        let codex = try stub.makeProvider("codex", accounts: stub.settings.accounts(forProvider: "codex"))
+        let (me, unfetched, side) = (codex.accounts[0], codex.accounts[1], codex.accounts[2])
+
+        me.snapshot = UsageSnapshot(providerId: "codex", quotas: [
+            UsageQuota(percentRemaining: -5, quotaType: .session, providerId: "codex"),
+        ], capturedAt: Date())
+        unfetched.snapshot = nil
+        side.snapshot = UsageSnapshot(providerId: "codex", quotas: [
+            UsageQuota(percentRemaining: -2, quotaType: .session, providerId: "codex"),
+        ], capturedAt: Date())
+
+        #expect(codex.inUse?.worthSwitching(reading: \.status) === side)
+    }
+
+    @Test
     func `should suggest no switch while the login in use has room or no login has more left`() async throws {
         let (stub, codex, _) = try InUseFixture.twoLogins()
         defer { stub.cleanUp() }

@@ -688,7 +688,6 @@ test first. Findings that need a decision first are in §9.
 | Providers | `Provider` and `Account` write storage keys (`plainLoginKey`, `isEnabled(forProvider: loginId)`, `verifiedAtLeastOnce`) and migrate old ones | a pause/switch port; compatibility in `JSONSettingsRepository`'s tables |
 | Providers | `providerId` is the product in `Account`, the login in a `Usage` and its quotas, either in settings | a login's id under its own name; `ProviderAccount` the one parser of lineup ids |
 | Providers | `ProviderFactory.customDefinitions`, a global registry read by views and alerts | `Providers.provider(of:)`; the factory only makes |
-| Providers · In use | *the login with the most left* in `Accounts.best`, `InUse.worthSwitching(reading:)` and `SwitchWhenLow.next`, each slightly different | `Accounts.best`, given what may be picked |
 | Providers | *signed out* decided in `Provider.isSignedOut`, `Account.fail` (by tag string) and `Account.needsSetup` | the error answers `isSignedOut` itself |
 | Providers · In use | refusals (*already listed*, *another login's folder*) thrown as `UsageError.executionFailed(String)` | a `Refusal` per aggregate, as `QuotaAlerts` has |
 | Providers | guest passes run `settings.cliPath ?? cli`, skipping `Configuration`'s CLI places | the login's `configuration.running.cli` |

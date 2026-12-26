@@ -88,6 +88,16 @@ struct OpenAIDefinitionTests {
     }
 
     @Test
+    func `should show zero spend when the API reports zero with a very small exponent`() async throws {
+        let body = #"""
+        {"object":"page","data":[{"results":[{"amount":{"value":0E-6176,"currency":"usd"},"line_item":null}]}],
+         "has_more":false,"next_page":null}
+        """#
+        let usage = try await make(body: body).refreshPlain()
+        #expect(usage.costUsage?.totalCost == 0)
+    }
+
+    @Test
     func `should use a pasted Admin key when there is no environment key`() async throws {
         let seen = Seen()
         _ = try await make(environment: [:], vault: MemoryVault(["openai.apiKey": "sk-pasted"]), seen: seen).refreshPlain()
