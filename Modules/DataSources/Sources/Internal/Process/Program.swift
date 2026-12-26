@@ -20,7 +20,7 @@ struct Program: Sendable {
              timeout: TimeInterval, in directory: URL?) async throws -> String {
         let result: CLIResult
         do {
-            result = try await processes.pipes(environment).execute(
+            result = try await processes.pipes(processes.told(environment)).execute(
                 binary: command[0], args: Array(command.dropFirst()) + arguments, input: input,
                 timeout: timeout + max(0, FetchContext.startAllowance), workingDirectory: directory, autoResponses: [:]
             )
@@ -45,7 +45,7 @@ struct Program: Sendable {
     func talk(_ arguments: [String], environment: ProcessEnvironment = ProcessEnvironment(),
               in directory: URL?) throws -> any RPCTransport {
         try processes.conversation(command[0], Array(command.dropFirst()) + arguments,
-                                   processes.launch.environment(for: command[0], environment), directory)
+                                   processes.launch.environment(for: command[0], processes.told(environment)), directory)
     }
 }
 
@@ -66,6 +66,9 @@ struct Processes: Sendable {
     /// Holds a conversation with a program: `PipeConversation`, unless a test
     /// hands its own.
     let conversation: DataSources.TransportFactory
+    /// A program's environment with what its data source knows added to it
+    /// (`SourceEnvironment.told`); as asked for, unless a data source says.
+    var told: @Sendable (ProcessEnvironment) -> ProcessEnvironment = { $0 }
 
     /// This OS's answers, its programs run on the one pipe runner and conversation.
     init(_ os: some InstalledPrograms & ScriptStart & LoginShell & ChildLaunch) {

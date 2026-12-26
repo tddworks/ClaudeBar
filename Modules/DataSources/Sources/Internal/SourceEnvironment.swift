@@ -36,12 +36,15 @@ struct SourceEnvironment: Sendable {
 }
 
 extension Platform {
-    /// This platform, each CLI it runs told what `environment` knows. The
-    /// executor is made per run, so it hears what the shell last answered.
-    func runningCLIs(in environment: SourceEnvironment) -> Platform {
-        guard let runCLI else { return self }
+    /// This platform, each program it runs told what `environment` knows, a
+    /// CLI in a terminal and one over pipes alike. Told per run, so it hears
+    /// what the shell last answered.
+    func runningPrograms(in environment: SourceEnvironment) -> Platform {
         var platform = self
-        platform.runCLI = { call in runCLI(call.running(in: environment.told(call.environment))) }
+        if let runCLI {
+            platform.runCLI = { call in runCLI(call.running(in: environment.told(call.environment))) }
+        }
+        platform.processes?.told = { environment.told($0) }
         return platform
     }
 }

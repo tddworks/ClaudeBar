@@ -54,8 +54,8 @@ public final class ShellEnvironment: @unchecked Sendable {
         for name in names where known(name) == nil && !wasJustMissed(name) {
             let value = await shell(name)
             lock.withLock {
-                found[name] = value
-                missedAt[name] = value == nil ? now() : nil
+                // Another caller may have found it meanwhile; a miss never takes that away.
+                if let value { found[name] = value } else { missedAt[name] = now() }
             }
         }
     }

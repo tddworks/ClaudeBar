@@ -7,7 +7,8 @@ import Foundation
 /// never ahead of time — and the file is read again, never written by us.
 struct CLIRefresher: CredentialRefreshing {
     let call: CLICall
-    let executor: any CLIExecutor
+    /// Made per renewal, so it runs in the environment known by then.
+    let makeExecutor: CLIFetcher.MakeExecutor
     let directory: @Sendable () -> URL?
 
     var retryStatuses: [Int] { [401] }
@@ -16,6 +17,7 @@ struct CLIRefresher: CredentialRefreshing {
     func isDue(_ credential: Credential) -> Bool { false }
 
     func refresh(_ credential: Credential) async throws -> Credential {
+        let executor = makeExecutor(call)
         guard executor.locate(call.cli) != nil else {
             AppLog.probes.info("\(call.cli) isn't installed, so its login can't be renewed")
             throw UsageError.authenticationRequired

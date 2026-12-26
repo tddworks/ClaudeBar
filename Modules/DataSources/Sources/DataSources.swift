@@ -158,7 +158,7 @@ public enum DataSources {
     ) -> DataSource {
         let sourceEnvironment = SourceEnvironment(app: environment, shell: loginShell, fromShell: definition.loginShell)
         let environment: @Sendable (String) -> String? = { sourceEnvironment.value($0) }
-        let platform = platform.runningCLIs(in: sourceEnvironment)
+        let platform = platform.runningPrograms(in: sourceEnvironment)
         let pathsEnvironment = pathEnvironment(platform: platform, homeDirectory: homeDirectory, environment: environment)
         let fetcher = fetcher(definition.fetch, providerId: providerId, platform: platform, network: network,
                               cloudWatch: cloudWatch, priceCatalog: priceCatalog, secrets: secrets,
@@ -181,7 +181,7 @@ public enum DataSources {
                 // No CLI on this platform: no renewal, as when a definition
                 // declares none (§10). A refused token reads as refused.
                 refresher = platform.runCLI.map {
-                    CLIRefresher(call: call, executor: $0(call),
+                    CLIRefresher(call: call, makeExecutor: $0,
                                  directory: workingDirectory(call.workingDirectory, platform: platform,
                                                              homeDirectory: homeDirectory, environment: environment))
                 }
