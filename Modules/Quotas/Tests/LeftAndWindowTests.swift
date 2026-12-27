@@ -44,6 +44,19 @@ struct LeftAndWindowTests {
     }
 
     @Test
+    func `should show nothing left of a zero limit as depleted, not as full`() {
+        let paused = UsageQuota(
+            left: .money(Money(0, currency: "USD"), of: Money(0, currency: "USD")),
+            quotaType: .modelSpecific("Key monthly"), providerId: "x"
+        )
+
+        #expect(paused.percentLeft == 0)
+        #expect(paused.percentRemaining == 0)
+        #expect(paused.status(under: .absolute) == .depleted)
+        #expect(paused.status(under: .paceAware) == .depleted)
+    }
+
+    @Test
     func `should show a share as its percentage left`() {
         let session = UsageQuota(percentRemaining: 62, quotaType: .session, providerId: "claude")
 

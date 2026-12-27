@@ -65,6 +65,7 @@ Or download the signed and notarized DMG from [Releases](https://github.com/tddw
 | Impact Relay | Balance in dollars, less what running requests hold | [docs](docs/providers/impact-relay/README.md) |
 | CodeBuddy | Credits left on the plan, out of the cycle's total | [docs](docs/providers/codebuddy/README.md) |
 | Flatkey | Credit balance in dollars | [docs](docs/providers/flatkey/README.md) |
+| Kunavo | Available USD after holds and monthly limits for the key, group and account | [docs](docs/providers/kunavo/README.md) |
 | Your own | Anything a script can print, via `~/.claudebar/extensions/` | [docs](docs/features/providers/extensions/README.md) |
 
 ## What It Covers
