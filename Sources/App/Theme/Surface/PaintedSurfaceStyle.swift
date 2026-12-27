@@ -56,12 +56,20 @@ public struct PaintedSurfaceStyle: SurfaceStyle {
                                               lineWidth: theme.isOutlined ? theme.cardBorderWidth * 0.8 : 1))
                 )
         case .segment:
-            // Ink: filled with the line colour and lettered in card paper
-            // when on, outlined and quiet when off.
+            // On: tinted with the accent, in the theme's main text colour
+            // (printed: inked with the line colour, lettered in card paper,
+            // which only an opaque card can letter). Off: outlined and quiet.
             if configuration.isSelected {
-                configuration.content
-                    .foregroundStyle(theme.cardGradient)
-                    .background(shape.fill(theme.glassBorder))
+                if theme.isOutlined {
+                    configuration.content
+                        .foregroundStyle(theme.cardGradient)
+                        .background(shape.fill(theme.glassBorder))
+                } else {
+                    configuration.content
+                        .foregroundStyle(theme.textPrimary)
+                        .background(shape.fill(theme.accentPrimary.opacity(0.22)))
+                        .overlay(shape.stroke(theme.accentPrimary.opacity(0.6), lineWidth: 1))
+                }
             } else {
                 configuration.content
                     .foregroundStyle(theme.textSecondary)
