@@ -1,0 +1,53 @@
+{
+  "profile": {
+    "id": "kunavo",
+    "name": "Kunavo",
+    "links": { "dashboard": "https://kunavo.com/app/billing" },
+    "look": {
+      "symbol": "wallet.bifold.fill",
+      "icon": "KunavoIcon",
+      "color": { "light": [0.37, 0.42, 0.82], "dark": [0.60, 0.65, 1.0] },
+      "gradientEnd": { "light": [0.23, 0.25, 0.54], "dark": [0.37, 0.42, 0.82] }
+    }
+  },
+  "enabledByDefault": false,
+  "order": 340,
+  "settings": [
+    { "id": "apiKey", "label": "API key", "kind": "secret", "scope": "account" },
+    { "id": "authEnvVar", "label": "Environment variable", "default": "KUNAVO_API_KEY" }
+  ],
+  "defaultDataSource": "api",
+  "dataSources": [
+    {
+      "kind": "api",
+      "label": "API",
+      "summary": "Reads available funds and monthly spending limits.",
+      "credential": { "firstOf": [ { "environment": "{{setting.authEnvVar}}" }, { "setting": "apiKey" } ] },
+      "fetch": {
+        "http": {
+          "url": "https://api.kunavo.com/v1/balance",
+          "headers": { "Authorization": "Bearer {{token}}", "Accept": "application/json" },
+          "timeout": 30
+        }
+      },
+      "mapping": {
+        "json": {
+          "quotas": [
+            { "kind": "model", "name": "Available", "left": { "money": "$.available_usd", "currency": "USD" } },
+            { "kind": "model", "name": "Key monthly", "at": "$.api_key.monthly_limit",
+              "left": { "money": "remaining_usd", "of": "limit_usd", "currency": "USD" }, "resetsAt": { "iso8601": "resets_at" } },
+            { "kind": "model", "name": "Group monthly", "at": "$.api_key.group_monthly_limit",
+              "left": { "money": "remaining_usd", "of": "limit_usd", "currency": "USD" }, "resetsAt": { "iso8601": "resets_at" } },
+            { "kind": "model", "name": "Account monthly", "at": "$.account.monthly_cap",
+              "left": { "money": "remaining_usd", "of": "limit_usd", "currency": "USD" }, "resetsAt": { "iso8601": "resets_at" } }
+          ],
+          "whenEmpty": { "otherwise": "Invalid or missing balance" },
+          "notAnObject": "Invalid balance response"
+        }
+      },
+      "errors": {
+        "http.403": { "executionFailed": "Access denied. Check the key’s IP allowlist in Kunavo." }
+      }
+    }
+  ]
+}
