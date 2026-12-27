@@ -83,7 +83,7 @@
 
 | Style | Card | Pill / control | Panel | Used by |
 |---|---|---|---|---|
-| `PaintedSurfaceStyle` | `cardGradient`, `cardShadow`, a `cardBorderWidth` line of `glassBorder`, rivets when `cardRivetSize` | off: `glassBackground` (lit under the pointer); on: `accentGradient` with a glow | nothing: the backdrop shows | every theme until now. Pop's and Platformer's paper, ink and rivets are their values, not another style |
+| `PaintedSurfaceStyle` | `cardGradient`, `cardShadow`, a `cardBorderWidth` line of `glassBorder`, rivets when `cardRivetSize` | off: `glassBackground` (lit under the pointer); on: `accentGradient` with a glow. A segment that is on: `accentPrimary` at 22% under `textPrimary`; printed, inked and lettered in card paper | nothing: the backdrop shows | every theme until now. Pop's and Platformer's paper, ink and rivets are their values, not another style |
 | `GlassSurfaceStyle` | regular Liquid Glass tinted black at 28% | interactive glass; a pill or segment that is on is lit white at 22%; a track is regular glass | clear glass the desktop bends through, top to bottom; the window goes clear and shadowless | Liquid Glass |
 
 A printed style of its own comes only when a printed theme draws
@@ -95,6 +95,7 @@ differently from its values.
 |---|---|
 | Which role a thing is | the view: `.surface(.card)`, `.surface(.pill, in: Capsule())` |
 | How a role is drawn | the theme's `surfaceStyle`; no view and no modifier branches on a style or a theme |
+| A chosen segment's words read on its fill (contrast of 4.5:1 or more) in every built-in painted theme | `PaintedSurfaceStyle` |
 | Which backdrop the popover stands on | the theme's `backdrop`; `MenuContentView` only places it |
 | Light or dark, in the views and the windows | the chosen theme's `colorScheme`; the theme modifier applies it, `WindowAppearance` tells the app. System's is `nil`, so its windows keep following macOS |
 | Which finish glass gets: Liquid Glass, material (before macOS 26) or solid (Reduce Transparency) | `GlassFinish`, told the OS and the setting |

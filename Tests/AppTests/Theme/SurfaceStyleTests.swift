@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import Testing
 @testable import ClaudeBar
@@ -37,6 +38,34 @@ struct SurfaceStyleTests {
     @Test func `should let the desktop show through the Liquid Glass popover`() {
         #expect(LiquidGlassTheme().backdrop == nil)
         #expect(DarkTheme().backdrop != nil)
+    }
+
+    // MARK: - A chosen chip
+
+    /// The letters' and the fill's colours of a chosen chip, as printed on a
+    /// card of the theme's: the left half stands for the letters.
+    private func chosenChipColors(in theme: any AppThemeProvider) throws -> (letters: RGBColorValue, fill: RGBColorValue) {
+        let chip = HStack(spacing: 0) { Rectangle(); Color.clear }
+            .frame(width: 40, height: 20)
+            .surface(.segment, in: Rectangle(), selected: true)
+            .padding(20)
+            .surface(.card, in: Rectangle())
+            .background(theme.backgroundGradient)
+            .environment(\.appTheme, theme)
+        let image = try #require(ImageRenderer(content: chip).cgImage)
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        func color(x: Int) throws -> RGBColorValue {
+            let color = try #require(bitmap.colorAt(x: x, y: 30)?.usingColorSpace(.sRGB))
+            return RGBColorValue(red: color.redComponent, green: color.greenComponent, blue: color.blueComponent)
+        }
+        return (try color(x: 30), try color(x: 50))
+    }
+
+    @Test(arguments: ["light", "dark", "cli", "christmas", "pop", "platformer"])
+    func `should keep a chosen chip's words readable (#791)`(id: String) throws {
+        let theme = try #require(ThemeRegistry.shared.theme(for: id))
+        let chip = try chosenChipColors(in: theme)
+        #expect(RGBColorValue.contrastRatio(chip.letters, chip.fill) >= 4.5)
     }
 
     // MARK: - Colour scheme

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **The chosen chip on the usage chart and the Leaderboard is readable**: in Light, Dark, CLI and Christmas its words were nearly the colour of the chip behind them. They now use the theme's main text colour on a light accent tint. ([#791](https://github.com/tddworks/ClaudeBar/issues/791))
+
 ### Added
 - **Flatkey balance**: a new Flatkey provider shows what is left of your Flatkey credits, in dollars, from an API key pasted in Settings → Providers → Flatkey or from `FLATKEY_API_KEY`. Off by default. ([#797](https://github.com/tddworks/ClaudeBar/pull/797)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/flatkey/README.md)
 
