@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Kunavo** shows the wallet after holds and the remaining monthly limits for the key, group and account. ([#798](https://github.com/tddworks/ClaudeBar/pull/798)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/kunavo/README.md)
+
 ---
 
 ## [0.5.42] - 2026-12-26
