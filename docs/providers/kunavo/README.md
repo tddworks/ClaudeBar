@@ -21,7 +21,7 @@ ClaudeBar keeps pasted keys in the macOS Keychain. Each refresh reads the [balan
 ## Gotchas
 
 - **No balance after entering a key** — confirm the key is active, check which environment variable is set, and check whether an IP allowlist excludes this Mac.
-- **Zero remaining** — a configured zero monthly limit pauses spending. When a limit is absent the corresponding row is omitted.
+- **Zero remaining** — a row marked **$0 limit** means spending is paused. It shows $0 left and a depleted status. When a limit is absent the corresponding row is omitted.
 - **A task finished** — holds can change as tasks settle. Refresh to read the wallet again. Monthly totals can lag recent usage briefly.
 
 ## See also

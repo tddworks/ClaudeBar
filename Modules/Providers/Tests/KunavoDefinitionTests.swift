@@ -29,7 +29,8 @@ struct KunavoDefinitionTests {
         return Provider(definition: definition, settings: settings, accounts: settings.accounts(forProvider: definition.id),
                         makeDataSource: { source, login in
             DataSources.make(source, providerId: definition.id, cliExecutor: MockCLIExecutor(), network: network,
-                             makeTransport: { _, _, _, _ in MockRPCTransport() }, secrets: vault.scoped(to: login),
+                             makeTransport: { _, _, _, _ in MockRPCTransport() }, scripts: ProviderFactory.builtInScripts,
+                             secrets: vault.scoped(to: login),
                              environment: { environment[$0] }, homeDirectory: FileManager.default.temporaryDirectory, now: { Date() })
         }, vault: vault)
     }
@@ -88,7 +89,28 @@ struct KunavoDefinitionTests {
         let usage = try await make(body: body).refreshPlain()
         #expect(usage.quotas.count == 2)
         #expect(usage.quotas.last?.dollarRemaining == 0)
-        #expect(usage.quotas.last?.dollarCap == 0)
+        let paused = try #require(usage.quotas.last)
+        #expect(paused.quotaType == .modelSpecific("Key monthly ($0 limit)"))
+        #expect(paused.percentLeft == nil)
+        #expect(paused.status(under: .absolute) == .depleted)
+        #expect(paused.status(under: .paceAware) == .depleted)
+    }
+
+    @Test(arguments: ["", #""available_usd":null,"#, #""available_usd":"invalid","#, #""available_usd":false,"#])
+    func `should reject a budget without a readable wallet`(_ field: String) async throws {
+        let body = #"{"object":"balance",\#(field)"account":{"monthly_cap":{"limit_usd":9,"remaining_usd":7}}}"#
+        let provider = try make(body: body)
+        await #expect(throws: UsageError.self) { try await provider.refreshPlain() }
+        #expect(provider.defaultAccount.lastFailedStep == .mapping)
+    }
+
+    @Test(arguments: [#"{"limit_usd":1,"remaining_usd":2}"#, #"{"limit_usd":2,"remaining_usd":null}"#,
+                      #"{"limit_usd":2,"remaining_usd":1,"resets_at":"bad"}"#])
+    func `should reject malformed monthly limits`(_ cap: String) async throws {
+        let body = #"{"object":"balance","available_usd":8,"account":{"monthly_cap":\#(cap)}}"#
+        let provider = try make(body: body)
+        await #expect(throws: UsageError.self) { try await provider.refreshPlain() }
+        #expect(provider.defaultAccount.lastFailedStep == .mapping)
     }
 
     @Test func `should keep the wallet at zero when overdrawn`() async throws {

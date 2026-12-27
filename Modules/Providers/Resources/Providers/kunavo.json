@@ -30,21 +30,7 @@
           "timeout": 30
         }
       },
-      "mapping": {
-        "json": {
-          "quotas": [
-            { "kind": "model", "name": "Available", "left": { "money": "$.available_usd", "currency": "USD" } },
-            { "kind": "model", "name": "Key monthly", "at": "$.api_key.monthly_limit",
-              "left": { "money": "remaining_usd", "of": "limit_usd", "currency": "USD" }, "resetsAt": { "iso8601": "resets_at" } },
-            { "kind": "model", "name": "Group monthly", "at": "$.api_key.group_monthly_limit",
-              "left": { "money": "remaining_usd", "of": "limit_usd", "currency": "USD" }, "resetsAt": { "iso8601": "resets_at" } },
-            { "kind": "model", "name": "Account monthly", "at": "$.account.monthly_cap",
-              "left": { "money": "remaining_usd", "of": "limit_usd", "currency": "USD" }, "resetsAt": { "iso8601": "resets_at" } }
-          ],
-          "whenEmpty": { "otherwise": "Invalid or missing balance" },
-          "notAnObject": "Invalid balance response"
-        }
-      },
+      "mapping": { "script": { "file": "kunavo-balance.js" } },
       "errors": {
         "http.403": { "executionFailed": "Access denied. Check the key’s IP allowlist in Kunavo." }
       }
