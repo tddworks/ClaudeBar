@@ -27,7 +27,7 @@ A bad or missing key answers 401 with `{"message": "Invalid token", "success": f
 
 ## Mapping
 
-`remaining` maps to `left: { money }` with **no ceiling**, so the card shows dollars and no percentage, and the balance never sets a status colour. A number and a numeric string (`"7.50"`) are both read exactly, never through a `Double`; text that isn't a decimal amount (`"0x10"`, `"abc"`) is no balance, and a response with no `remaining` fails at the mapping step. `used`, `wallet` and `plan` are not read: `used` has no period to show it for, and `remaining` already holds the other two.
+`remaining` maps to `left: { money }` with **no ceiling**, so the card shows dollars and no percentage. Any balance above zero counts as healthy; at ≤ 0 the quota reads *depleted*. A number and a numeric string (`"7.50"`) are both read exactly, never through a `Double`; text that isn't a decimal amount (`"0x10"`, `"abc"`) is no balance, and a response with no `remaining` fails at the mapping step. `used`, `wallet` and `plan` are not read: `used` has no period to show it for, and `remaining` already holds the other two.
 
 ## As data
 

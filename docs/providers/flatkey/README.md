@@ -26,7 +26,7 @@ Shows what is left of your [Flatkey](https://flatkey.ai) credits as a dollar bal
 - **The number can dip and come back.** Flatkey can hold credit while a request runs and returns what it didn't use. A video takes minutes, so the card can be a little low for that long.
 - **The balance can go slightly below zero**, when a request cost more than what was left. ClaudeBar shows the negative amount as it is.
 - **A monthly plan is part of the number.** On an account with a plan, the card shows the plan's credits and the wallet together.
-- **The balance never changes the status color.** There is no total to measure it against, so the card always counts as healthy and no low-balance notification fires. Keep an eye on the number itself.
+- **Nothing warns you while the balance runs down.** There is no total to measure it against, so any balance above zero counts as healthy. At zero or below the card reads *depleted*. Keep an eye on the number itself.
 - **"Authentication required"** means Flatkey answered 401 or 403. Keys start with `sk-`; check you pasted the whole key and that it wasn't deleted.
 - **The environment variable must be in ClaudeBar's environment**, not only your shell profile. ClaudeBar reads its own process environment, so a variable exported in `~/.zshrc` isn't seen when the app starts from Finder or at login. Paste the key instead.
 - **"Authentication required" right after pasting a key** can mean neither the variable nor a saved key was found. On a ClaudeBar you built yourself a locally built copy is ad-hoc signed and the Keychain can refuse it. Use the environment variable, or the released app.
