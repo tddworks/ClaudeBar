@@ -64,6 +64,7 @@ Or download the signed and notarized DMG from [Releases](https://github.com/tddw
 | Muse Code | Session and weekly subscription allowances through the Muse CLI | [docs](docs/providers/meta-muse/README.md) |
 | Impact Relay | Balance in dollars, less what running requests hold | [docs](docs/providers/impact-relay/README.md) |
 | CodeBuddy | Credits left on the plan, out of the cycle's total | [docs](docs/providers/codebuddy/README.md) |
+| Flatkey | Credit balance in dollars | [docs](docs/providers/flatkey/README.md) |
 | Your own | Anything a script can print, via `~/.claudebar/extensions/` | [docs](docs/features/providers/extensions/README.md) |
 
 ## What It Covers
