@@ -24,7 +24,7 @@ Shows the part of your [Impact Relay](https://impact-relay.com) balance that new
 
 - **The number can dip and come back.** Impact Relay holds an estimate of a request's cost while it runs and settles the actual cost when it finishes ([API keys and billing](https://impact-relay.com/docs/authentication)). ClaudeBar shows what is left after those holds, so it can be a little below your credits for a while.
 - **The balance can go slightly below zero**, when a request cost more than its estimate. ClaudeBar shows the negative amount as it is.
-- **The balance never changes the status color.** There is no total to measure it against, so the card always counts as healthy and no low-balance notification fires. Keep an eye on the number itself.
+- **Nothing warns you while the balance runs down.** There is no total to measure it against, so any balance above zero counts as healthy. At zero or below the card reads *depleted*, and that is when the status alert comes. Keep an eye on the number itself.
 - **A key's monthly limit is not shown.** The card shows the account's balance, not what one key may still spend this month.
 - **"Authentication required"** means Impact Relay answered 401 or 403. Keys start with `sk-imp-`; check you pasted the whole key and that it wasn't revoked.
 - **The environment variable must be in ClaudeBar's environment**, not only your shell profile. ClaudeBar reads its own process environment, so a variable exported in `~/.zshrc` isn't seen when the app starts from Finder or at login. Paste the key instead.
