@@ -119,7 +119,9 @@ public struct UsageQuota: Sendable, Equatable, Hashable, Comparable {
     }
 
     private static func share(of remaining: Money, in ceiling: Money) -> Double? {
-        guard ceiling.currency == remaining.currency, ceiling.amount > 0 else { return nil }
+        guard ceiling.currency == remaining.currency else { return nil }
+        // A zero ceiling can't be divided by, but nothing left of it is 0%, never full.
+        guard ceiling.amount > 0 else { return remaining.amount <= 0 ? 0 : nil }
         return NSDecimalNumber(decimal: remaining.amount / ceiling.amount * 100).doubleValue
     }
 

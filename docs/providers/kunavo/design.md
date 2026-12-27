@@ -12,12 +12,12 @@ One `GET https://api.kunavo.com/v1/balance` with bearer authentication and `Acce
 
 | Row | Field or object | Meaning |
 | --- | --- | --- |
-| Available | `available_usd` | Wallet after outstanding holds, with no percentage or reset. Subtracting `reserved_usd` again would count holds twice. |
+| Available | `available_usd` | Wallet after holds for running image, video and music tasks, with no percentage or reset. Subtracting `reserved_usd` again would count holds twice. |
 | Key monthly | `api_key.monthly_limit` | Spend on the selected key. |
 | Group monthly | `api_key.group_monthly_limit` | Spend shared by keys in the group. |
 | Account monthly | `account.monthly_cap` | Spend across the account. |
 
-Each optional object supplies `remaining_usd`, `limit_usd` and an ISO 8601 `resets_at`. A null object omits that row. The local mapping script validates the wallet before emitting any rows. Independent JSON rules could accept a budget when the wallet is missing. A zero ceiling produces a $0 balance labelled “$0 limit” without a denominator. This makes both health policies show it as depleted and avoids dividing by zero. The ceilings overlap, so adding them would overstate remaining funds. None of these reads authorizes a future request.
+Each optional object supplies `remaining_usd`, `limit_usd` and an ISO 8601 `resets_at`. A null object omits that row. The local mapping script validates the wallet before emitting any rows. Independent JSON rules could accept a budget when the wallet is missing. A zero ceiling is passed on like any other: nothing left of it is 0% left, so it reads depleted under both policies ([`Quota.left`](../../architecture/CANONICAL_MODEL.md)). The ceilings overlap, so adding them would overstate remaining funds. None of these reads authorizes a future request.
 
 ## Fixtures and errors
 

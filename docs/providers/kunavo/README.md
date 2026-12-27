@@ -4,9 +4,9 @@ description: Check the Kunavo wallet after holds and see which monthly limits st
 
 # Kunavo
 
-A key can reach a monthly limit while the wallet still has funds. The **Available** row shows US dollars left in the wallet after temporary holds. Below it, **Key monthly**, **Group monthly** and **Account monthly** show what remains of each configured limit and when it resets. An uncapped row is omitted.
+A key can reach a monthly limit while the wallet still has funds. The **Available** row shows US dollars left in the wallet after holds for running image, video and music tasks. Kunavo does not hold funds for a text request while it runs. Below it, **Key monthly**, **Group monthly** and **Account monthly** show what was spent of each configured limit and when it resets. An uncapped row is omitted.
 
-For example, if your wallet has $8.50 and a running task holds $1.25, **Available** reads $7.25. If **Group monthly** shows $2 left, a request that needs $3 can still fail. Check the smallest remaining amount across the rows. Other activity can change it before the next refresh.
+For example, if your wallet has $8.50 and a running task holds $1.25, **Available** reads $7.25. If **Group monthly** reads $8.00 of $10, only $2 is left there, so a request that needs $3 can still fail. Check the smallest remaining amount across the rows. Other activity can change it before the next refresh.
 
 ## Setup
 
@@ -21,7 +21,7 @@ ClaudeBar keeps pasted keys in the macOS Keychain. Each refresh reads the [balan
 ## Gotchas
 
 - **No balance after entering a key** — confirm the key is active, check which environment variable is set, and check whether an IP allowlist excludes this Mac.
-- **Zero remaining** — a row marked **$0 limit** means spending is paused. It shows $0 left and a depleted status. When a limit is absent the corresponding row is omitted.
+- **Zero remaining** — a row with a $0 limit means spending is paused. It reads $0.00 of $0 and *EMPTY*, even while the wallet has funds. When a limit is absent the corresponding row is omitted.
 - **A task finished** — holds can change as tasks settle. Refresh to read the wallet again. Monthly totals can lag recent usage briefly.
 
 ## See also

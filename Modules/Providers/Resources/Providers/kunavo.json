@@ -11,7 +11,7 @@
     }
   },
   "enabledByDefault": false,
-  "order": 340,
+  "order": 350,
   "settings": [
     { "id": "apiKey", "label": "API key", "kind": "secret", "scope": "account" },
     { "id": "authEnvVar", "label": "Environment variable", "default": "KUNAVO_API_KEY" }

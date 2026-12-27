@@ -17,11 +17,7 @@ function read(response) {
         if (limit == null) continue;
         const total = limit.limit_usd, remaining = limit.remaining_usd;
         if (!amount(total) || !amount(remaining) || remaining > total) return invalid;
-        // A zero ceiling pauses spending. It has no meaningful percentage.
-        const left = { money: remaining, currency: "USD" };
-        if (total > 0) left.of = total;
-        const name = total === 0 ? label + " ($0 limit)" : label;
-        const row = { type: "model", name, left };
+        const row = { type: "model", name: label, left: { money: remaining, of: total, currency: "USD" } };
         if (limit.resets_at != null) {
             if (typeof limit.resets_at !== "string") return invalid;
             row.resetsAt = Date.parse(limit.resets_at) / 1000;

@@ -84,14 +84,16 @@ struct KunavoDefinitionTests {
         #expect(usage.quotas.last?.left == .money(Money(50, currency: "USD"), of: Money(200, currency: "USD")))
     }
 
-    @Test func `should show a zero key limit even with a funded wallet`() async throws {
+    @Test func `should show a key with a zero limit as depleted even with a funded wallet`() async throws {
         let body = #"{"object":"balance","available_usd":100,"api_key":{"monthly_limit":{"limit_usd":0,"spent_usd":0,"remaining_usd":0}}}"#
         let usage = try await make(body: body).refreshPlain()
         #expect(usage.quotas.count == 2)
         #expect(usage.quotas.last?.dollarRemaining == 0)
         let paused = try #require(usage.quotas.last)
-        #expect(paused.quotaType == .modelSpecific("Key monthly ($0 limit)"))
-        #expect(paused.percentLeft == nil)
+        #expect(paused.quotaType == .modelSpecific("Key monthly"))
+        #expect(paused.left == .money(Money(0, currency: "USD"), of: Money(0, currency: "USD")))
+        #expect(paused.percentLeft == 0)
+        #expect(usage.lowestQuota == paused)
         #expect(paused.status(under: .absolute) == .depleted)
         #expect(paused.status(under: .paceAware) == .depleted)
     }
