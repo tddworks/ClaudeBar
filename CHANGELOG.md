@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.5.43] - 2026-12-27
+
 ### Fixed
 - **The chosen chip on the usage chart and the Leaderboard is readable**: in Light, Dark, CLI and Christmas its words were nearly the colour of the chip behind them. They now use the theme's main text colour on a light accent tint. ([#791](https://github.com/tddworks/ClaudeBar/issues/791))
 - **A $0 spending limit reads EMPTY, not HEALTHY**: with $0 left of a $0 limit, a quota counted as full, so its status, the menu bar and alerts treated it as having room. ([#798](https://github.com/tddworks/ClaudeBar/pull/798))
@@ -608,7 +612,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [0.4](docs/changelog/0.4.md) · [0.3](docs/changelog/0.3.md) · [0.2](docs/changelog/0.2.md) · [0.1](docs/changelog/0.1.md)
 
-[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.42...HEAD
+[Unreleased]: https://github.com/tddworks/ClaudeBar/compare/v0.5.43...HEAD
+[0.5.43]: https://github.com/tddworks/ClaudeBar/compare/v0.5.42...v0.5.43
 [0.5.42]: https://github.com/tddworks/ClaudeBar/compare/v0.5.41...v0.5.42
 [0.5.41]: https://github.com/tddworks/ClaudeBar/compare/v0.5.40...v0.5.41
 [0.5.40]: https://github.com/tddworks/ClaudeBar/compare/v0.5.39...v0.5.40
