@@ -199,6 +199,7 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
       <td align="center" valign="top" width="16.66%"><a href="https://github.com/kmshiii"><img src="https://avatars.githubusercontent.com/u/93958137?v=4?s=80" width="80px;" alt="kmshiii"/><br /><sub><b>kmshiii</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=kmshiii" title="Code">💻</a></td>
       <td align="center" valign="top" width="16.66%"><a href="https://github.com/iamtmac"><img src="https://avatars.githubusercontent.com/u/261538022?v=4?s=80" width="80px;" alt="iamtmac"/><br /><sub><b>iamtmac</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=iamtmac" title="Code">💻</a></td>
       <td align="center" valign="top" width="16.66%"><a href="https://github.com/jayantkjais"><img src="https://avatars.githubusercontent.com/u/251754797?v=4?s=80" width="80px;" alt="jayantkjais"/><br /><sub><b>jayantkjais</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=jayantkjais" title="Code">💻</a></td>
+      <td align="center" valign="top" width="16.66%"><a href="https://github.com/AM-young-fun"><img src="https://avatars.githubusercontent.com/u/6587734?v=4?s=80" width="80px;" alt="BoyuanGao"/><br /><sub><b>BoyuanGao</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=AM-young-fun" title="Code">💻</a></td>
     </tr>
   </tbody>
   <tfoot>
