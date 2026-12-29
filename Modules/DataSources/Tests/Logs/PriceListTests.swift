@@ -76,6 +76,11 @@ struct PriceListTests {
         #expect(versions.price(for: "x-big-2-lite-20260901").input == 5)
     }
 
+    @Test(arguments: ["x-big-2-lite-2", "x-big-2-lite-2-20260901"])
+    func `should price an unlisted version of a listed variant by its family, never as the model the variant's name starts with`(model: String) {
+        #expect(versions.price(for: model).input == 4)
+    }
+
     @Test func `should price an unlisted version of no known family at the fallback price`() {
         #expect(versions.price(for: "x-odd-1-2").input == 3)
     }

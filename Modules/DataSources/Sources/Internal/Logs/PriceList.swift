@@ -9,8 +9,9 @@ import Foundation
 /// longest id it starts with (or that starts with it), a family its name
 /// contains, a free family (a local, open-weight model), an unpriced model
 /// on a local route, and otherwise the fallback — a hedge for models newer
-/// than the file, never zero by omission. An id followed by a further
-/// version number is another model's name, so it doesn't count as a start.
+/// than the file, never zero by omission. When a further version number
+/// follows that longest id, the name is another model's: no listed id prices
+/// it, a shorter one neither.
 /// A price may change with the prompt's length (`above`); each record is
 /// priced by its own prompt.
 struct PriceList: Sendable, Equatable, Decodable {
@@ -130,8 +131,8 @@ struct PriceList: Sendable, Equatable, Decodable {
     ///   which listed model was billed.
     func price(for model: String, servedLocally: Bool = false) -> Price {
         if let exact = models.first(where: { $0.id == model }) { return exact.price }
-        if let prefix = models.filter({ model.hasPrefix($0.id) && !Self.isFurtherVersion(model.dropFirst($0.id.count)) })
-            .max(by: { $0.id.count < $1.id.count }) { return prefix.price }
+        if let prefix = models.filter({ model.hasPrefix($0.id) }).max(by: { $0.id.count < $1.id.count }),
+           !Self.isFurtherVersion(model.dropFirst(prefix.id.count)) { return prefix.price }
         if let longer = models.filter({ $0.id.hasPrefix(model) }).min(by: { $0.id.count < $1.id.count }) { return longer.price }
         if let family = families.first(where: { model.contains($0.contains) }),
            let priced = models.first(where: { $0.id == family.as }) {
