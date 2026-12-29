@@ -1,0 +1,36 @@
+{
+  "profile": {
+    "id": "anubis-router",
+    "name": "Anubis Router",
+    "links": { "dashboard": "https://anubisrouter.com/console" },
+    "look": {
+      "symbol": "triangle.fill",
+      "icon": "AnubisRouterIcon",
+      "color": { "light": [0.10, 0.55, 0.36], "dark": [0.26, 0.83, 0.57] },
+      "gradientEnd": { "light": [0.05, 0.38, 0.25], "dark": [0.13, 0.62, 0.41] }
+    }
+  },
+  "enabledByDefault": false,
+  "order": 360,
+  "settings": [
+    { "id": "apiKey", "label": "API key", "kind": "secret", "scope": "account" },
+    { "id": "authEnvVar", "label": "Environment variable", "default": "ANUBIS_ROUTER_API_KEY" }
+  ],
+  "defaultDataSource": "api",
+  "dataSources": [
+    {
+      "kind": "api",
+      "label": "API",
+      "summary": "Reads the Anubis Router balance.",
+      "credential": { "firstOf": [ { "environment": "{{setting.authEnvVar}}" }, { "setting": "apiKey" } ] },
+      "fetch": {
+        "http": {
+          "url": "https://api.anubisrouter.com/me/credits",
+          "headers": { "Authorization": "Bearer {{token}}", "Accept": "application/json" },
+          "timeout": 30
+        }
+      },
+      "mapping": { "script": { "file": "anubis-router-credits.js" } }
+    }
+  ]
+}
