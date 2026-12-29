@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A new Claude version is no longer priced as the older model its name starts with**: Opus 5.6 was estimated at Opus 5's price and Sonnet 5.6 at Sonnet 5's. An unlisted version now costs what the newest listed one of its family does; past days keep their estimate. ([#801](https://github.com/tddworks/ClaudeBar/pull/801))
+
 ---
 
 ## [0.5.43] - 2026-12-27

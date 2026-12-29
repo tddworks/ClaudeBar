@@ -42,6 +42,48 @@ struct PriceListTests {
         #expect(prices.price(for: "m-large-99-20260101").input == 5)
     }
 
+    // MARK: - A listed id, and what a name goes on with
+
+    /// The older versions, the family's newest and the fallback all at their own price.
+    private let versions = PriceList.load("prices.json", from: { _ in """
+    {
+      "models": [
+        { "id": "x-big-2", "input": "9", "output": "0", "cacheWrite": "0", "cacheRead": "0" },
+        { "id": "x-big-2-lite", "input": "5", "output": "0", "cacheWrite": "0", "cacheRead": "0" },
+        { "id": "x-big-2-5", "input": "7", "output": "0", "cacheWrite": "0", "cacheRead": "0" },
+        { "id": "x-big-3", "input": "4", "output": "0", "cacheWrite": "0", "cacheRead": "0" },
+        { "id": "x-odd-1", "input": "8", "output": "0", "cacheWrite": "0", "cacheRead": "0" }
+      ],
+      "families": [ { "contains": "big", "as": "x-big-3" } ],
+      "otherwise": { "input": "3", "output": "0", "cacheWrite": "0", "cacheRead": "0" }
+    }
+    """ })!
+
+    @Test(arguments: ["x-big-2-6", "x-big-2.6", "x-big-2-10", "x-big-20", "x-big-2-6-20260901", "x-big-2-6@20260901",
+                      "x-big-2-6-v1:0", "x-big-2-6-latest", "x-big-2-6[1m]", "x-big-2-5-1"])
+    func `should price an unlisted version by its family, never as the older version its name starts with`(model: String) {
+        #expect(versions.price(for: model).input == 4)
+    }
+
+    @Test(arguments: ["-20260901", "@20260901", "-20260901-v1:0", "-2026-09-01", "-0901", "-001", "-v1", "-v1:0",
+                      "-latest", "-fast", "-32k", "[1m]", ":beta"])
+    func `should price a listed version at its own price when a date, a revision or a tag follows its name`(suffix: String) {
+        #expect(versions.price(for: "x-big-2" + suffix).input == 9)
+        #expect(versions.price(for: "x-big-2-5" + suffix).input == 7)
+    }
+
+    @Test func `should price a listed variant at its own price, never as the model its name starts with`() {
+        #expect(versions.price(for: "x-big-2-lite-20260901").input == 5)
+    }
+
+    @Test func `should price an unlisted version of no known family at the fallback price`() {
+        #expect(versions.price(for: "x-odd-1-2").input == 3)
+    }
+
+    @Test func `should price a shortened name like the listed model that starts with it`() {
+        #expect(versions.price(for: "x-odd").input == 8)
+    }
+
     @Test func `should price an unknown model at the fallback price, never at nothing`() {
         #expect(prices.price(for: "acme-unknown").input == 3)
     }

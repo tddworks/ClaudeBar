@@ -140,6 +140,24 @@ struct ClaudeUsageHistoryTests {
         #expect(try await report().today.totalCost == Decimal(string: "17.55"))
     }
 
+    @Test func `should price Opus 5.6 and Sonnet 5.6 as the newest of their family, never as Opus 5 and Sonnet 5`() async throws {
+        // 1M in / 1M out / 5M cache writes / 100M cache reads each.
+        try write([Self.line("claude-opus-5-6", input: 1_000_000, output: 1_000_000, cacheWrite: 5_000_000, cacheRead: 100_000_000, message: "a", request: "1"),
+                   Self.line("claude-sonnet-5-6", input: 1_000_000, output: 1_000_000, cacheWrite: 5_000_000, cacheRead: 100_000_000, message: "b", request: "2"),
+                   Self.line("claude-opus-5-20260901", input: 1_000_000, output: 0, message: "c", request: "3")]
+            .joined(separator: "\n"))
+        let today = try await report().today
+        let cost = Dictionary(uniqueKeysWithValues: today.lines.map { ($0.model, $0.spend.cost) })
+        // $4 + $20 + 5 × $5 + 100 × $0.20.
+        #expect(cost["claude-opus-5-6"] == 69)
+        // $2 + $10 + 5 × $2.50 + 100 × $0.10.
+        #expect(cost["claude-sonnet-5-6"] == Decimal(string: "34.5"))
+        // Opus 5 itself, dated, keeps its own $5.
+        #expect(cost["claude-opus-5-20260901"] == 5)
+        // 100 × ($4 − $0.20) + 100 × ($2 − $0.10).
+        #expect(today.cachedSavings == 570)
+    }
+
     @Test func `should price the current models at today's list prices`() async throws {
         try write([Self.line("claude-opus-5-5", input: 1_000_000, output: 100_000, message: "a", request: "1"),
                    Self.line("claude-haiku-4-5-20251001", input: 1_000_000, output: 0, cacheRead: 1_000_000, message: "b", request: "2")]
