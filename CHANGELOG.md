@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- CodeBuddy now shows its own cat logo and purple-to-teal colors instead of a placeholder mark. → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/codebuddy/README.md)
+
 ---
 
 ## [0.5.43] - 2026-12-27
