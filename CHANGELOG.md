@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **The newest Claude models are estimated at their own prices**: Opus 5.6 was priced as Opus 5, Sonnet 5.6 as Sonnet 5, and Fable 5.2 and Mythos 5.2 as version 5. A newer version now costs what the newest listed of its family does. ([#801](https://github.com/tddworks/ClaudeBar/pull/801))
 
+### Added
+- **Anubis Router balance**: a new Anubis Router provider shows what is left in your wallet, from an API key pasted in Settings → Providers → Anubis Router or from `ANUBIS_API_KEY`. Off by default. ([#802](https://github.com/tddworks/ClaudeBar/pull/802)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/anubis-router/README.md)
+
 ---
 
 ## [0.5.43] - 2026-12-27
