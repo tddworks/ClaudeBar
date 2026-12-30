@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - CodeBuddy now shows its own cat logo and purple-to-teal colors instead of a placeholder mark. [#803](https://github.com/tddworks/ClaudeBar/pull/803) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/codebuddy/README.md)
 
+### Fixed
+- **The newest Claude models are estimated at their own prices**: Opus 5.6 was priced as Opus 5, Sonnet 5.6 as Sonnet 5, and Fable 5.2 and Mythos 5.2 as version 5. A newer version now costs what the newest listed of its family does. ([#801](https://github.com/tddworks/ClaudeBar/pull/801))
+
 ---
 
 ## [0.5.43] - 2026-12-27

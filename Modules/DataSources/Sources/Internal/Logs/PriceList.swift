@@ -9,8 +9,11 @@ import Foundation
 /// longest id it starts with (or that starts with it), a family its name
 /// contains, a free family (a local, open-weight model), an unpriced model
 /// on a local route, and otherwise the fallback — a hedge for models newer
-/// than the file, never zero by omission. A price may change with the
-/// prompt's length (`above`); each record is priced by its own prompt.
+/// than the file, never zero by omission. When a further version number
+/// follows that longest id, the name is another model's: no listed id prices
+/// it, a shorter one neither.
+/// A price may change with the prompt's length (`above`); each record is
+/// priced by its own prompt.
 struct PriceList: Sendable, Equatable, Decodable {
     struct Price: Sendable, Equatable, Decodable {
         let input: Decimal
@@ -128,7 +131,8 @@ struct PriceList: Sendable, Equatable, Decodable {
     ///   which listed model was billed.
     func price(for model: String, servedLocally: Bool = false) -> Price {
         if let exact = models.first(where: { $0.id == model }) { return exact.price }
-        if let prefix = models.filter({ model.hasPrefix($0.id) }).max(by: { $0.id.count < $1.id.count }) { return prefix.price }
+        if let prefix = models.filter({ model.hasPrefix($0.id) }).max(by: { $0.id.count < $1.id.count }),
+           !Self.isFurtherVersion(model.dropFirst(prefix.id.count)) { return prefix.price }
         if let longer = models.filter({ $0.id.hasPrefix(model) }).min(by: { $0.id.count < $1.id.count }) { return longer.price }
         if let family = families.first(where: { model.contains($0.contains) }),
            let priced = models.first(where: { $0.id == family.as }) {
@@ -137,6 +141,19 @@ struct PriceList: Sendable, Equatable, Decodable {
         let name = model.lowercased()
         if free.contains(where: { name.contains($0) }) || servedLocally { return .free }
         return otherwise
+    }
+
+    /// Whether `rest`, what a name goes on with after a listed id, makes it
+    /// another version: a digit more, or `-` or `.` and a number of one or two
+    /// digits. A longer number is a date or a build, and `32k` is a size.
+    private static func isFurtherVersion(_ rest: Substring) -> Bool {
+        let isDigit = { (character: Character) in character.isASCII && character.isNumber }
+        guard let first = rest.first else { return false }
+        if isDigit(first) { return true }
+        guard first == "-" || first == "." else { return false }
+        let number = rest.dropFirst().prefix(while: isDigit)
+        guard (1...2).contains(number.count) else { return false }
+        return rest.dropFirst(1 + number.count).first?.isLetter != true
     }
 
     func cost(of record: LogRecord, servedLocally: Bool = false) -> Decimal {

@@ -109,12 +109,13 @@ writes a record more than one way lists its `shapes` (below).
 // claude-prices.json — beside the definition; a price change edits this, never Swift
 {
   "currency": "USD", "per": 1000000,
-  "models": [                                     // exact id first, then the longest prefix
+  "models": [                                     // exact id first, then the longest prefix, unless a further version number follows it
+    { "id": "claude-opus-5-6", "name": "Claude Opus 5.6", "input": "4", "output": "20", "cacheWrite": "5", "cacheWrite1h": "8", "cacheRead": "0.20" },
     { "id": "claude-opus-5-5", "name": "Claude Opus 5.5", "input": "4", "output": "20", "cacheWrite": "5", "cacheWrite1h": "8", "cacheRead": "0.20" },
     { "id": "claude-haiku-5-5", "name": "Claude Haiku 5.5", "input": "0.10", "output": "0.50", "cacheWrite": "0.125", "cacheWrite1h": "0.20", "cacheRead": "0.01",
       "above": { "prompt": 100000, "input": "0.50", "output": "2.50", "cacheWrite": "0.625", "cacheWrite1h": "1", "cacheRead": "0.05" } }   // a longer prompt's prices
   ],
-  "families": [ { "contains": "opus", "as": "claude-opus-5-5" }, { "contains": "haiku", "as": "claude-haiku-5-5" } ],   // the newest of each
+  "families": [ { "contains": "opus", "as": "claude-opus-5-6" }, { "contains": "haiku", "as": "claude-haiku-5-5" } ],   // the newest of each
   "free": [ "qwen", "llama", "gemma", "mistral", "gpt-oss", "ollama" ],   // a model of a local family costs nothing
   "otherwise": { "input": "3", "output": "15", "cacheWrite": "3.75", "cacheRead": "0.30" }
 }
@@ -122,10 +123,13 @@ writes a record more than one way lists its `shapes` (below).
 
 - **One price shape, two origins.** A price file is data, decoded into a
   `PriceList` that holds the rules: exact id → the longest prefix (either
-  way round) → a family → a free family → `freeWhen` → `otherwise`. A cloud's
-  price list (`{ "service": … }`) is fetched through the `PriceCatalog` port
-  Bedrock uses (#417) into the same `PriceList`. A tool that writes its own
-  cost needs neither.
+  way round) → a family → a free family → `freeWhen` → `otherwise`. When a
+  further version number follows the longest listed id, no prefix prices the
+  name: `claude-opus-5` prices `claude-opus-5-20260901`, never
+  `claude-opus-5-7`, which goes on to its family. A cloud's price list
+  (`{ "service": … }`) is fetched through the `PriceCatalog` port Bedrock
+  uses (#417) into the same `PriceList`. A tool that writes its own cost
+  needs neither.
 - **A price can depend on the prompt's length.** A model's `above` gives the
   prices a record pays when its prompt — input, cache writes and cache reads
   together — is over `above.prompt` tokens. Each record is priced on its own,
