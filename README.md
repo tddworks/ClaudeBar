@@ -202,6 +202,10 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
       <td align="center" valign="top" width="16.66%"><a href="https://github.com/jayantkjais"><img src="https://avatars.githubusercontent.com/u/251754797?v=4?s=80" width="80px;" alt="jayantkjais"/><br /><sub><b>jayantkjais</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=jayantkjais" title="Code">💻</a></td>
       <td align="center" valign="top" width="16.66%"><a href="https://github.com/AM-young-fun"><img src="https://avatars.githubusercontent.com/u/6587734?v=4?s=80" width="80px;" alt="BoyuanGao"/><br /><sub><b>BoyuanGao</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=AM-young-fun" title="Code">💻</a></td>
       <td align="center" valign="top" width="16.66%"><a href="https://github.com/cooldk"><img src="https://avatars.githubusercontent.com/u/1046490?v=4?s=80" width="80px;" alt="dk"/><br /><sub><b>dk</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=cooldk" title="Code">💻</a></td>
+      <td align="center" valign="top" width="16.66%"><a href="https://github.com/davidcelekli"><img src="https://avatars.githubusercontent.com/u/318849139?v=4?s=80" width="80px;" alt="David M. Celekli"/><br /><sub><b>David M. Celekli</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=davidcelekli" title="Code">💻</a></td>
+    </tr>
+    <tr>
+      <td align="center" valign="top" width="16.66%"><a href="https://anubisrouter.com/"><img src="https://avatars.githubusercontent.com/u/342692583?v=4?s=80" width="80px;" alt="Anubis Router"/><br /><sub><b>Anubis Router</b></sub></a><br /><a href="https://github.com/tddworks/claudebar/commits?author=anubisrouter" title="Code">💻</a></td>
     </tr>
   </tbody>
   <tfoot>

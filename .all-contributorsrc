@@ -601,6 +601,24 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "davidcelekli",
+      "name": "David M. Celekli",
+      "avatar_url": "https://avatars.githubusercontent.com/u/318849139?v=4",
+      "profile": "https://github.com/davidcelekli",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "anubisrouter",
+      "name": "Anubis Router",
+      "avatar_url": "https://avatars.githubusercontent.com/u/342692583?v=4",
+      "profile": "https://anubisrouter.com/",
+      "contributions": [
+        "code"
+      ]
     }
   ]
 }
