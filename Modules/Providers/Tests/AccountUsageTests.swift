@@ -124,12 +124,18 @@ struct AccountUsageTests {
     @Test func `should ask once a minute however often the page opens`() async throws {
         let asked = Asked()
         let acme = try provider(network: network(asked: asked))
-        let usage = try #require(acme.defaultAccount.accountUsage)
+        let reachable = try #require(acme.defaultAccount.accountUsage)
+        var now = Date()
+        let usage = AccountUsage(ask: { reachable.series() }, now: { now })
 
         await usage.read()
+        now = now.addingTimeInterval(59)
         await usage.read()
-
         #expect(asked.count == 2)
+
+        now = now.addingTimeInterval(1)
+        await usage.read()
+        #expect(asked.count == 4)
     }
 
     @Test func `should ask once when two pages read at the same moment`() async throws {
@@ -183,9 +189,12 @@ struct AccountUsageTests {
     @Test func `should not ask again within a minute after a read failed`() async throws {
         let asked = Asked()
         let acme = try provider(network: network(failing: true, asked: asked))
-        let usage = try #require(acme.defaultAccount.accountUsage)
+        let unreachable = try #require(acme.defaultAccount.accountUsage)
+        var now = Date()
+        let usage = AccountUsage(ask: { unreachable.series() }, now: { now })
 
         await usage.read()
+        now = now.addingTimeInterval(59)
         await usage.read()
 
         #expect(asked.count == 1)
