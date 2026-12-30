@@ -135,12 +135,12 @@ struct ClaudeUsageHistoryTests {
                    Self.line("claude-opus-4-99-20260101", input: 1_000_000, output: 0, message: "b", request: "2"),
                    Self.line("claude-sonnet-6", input: 1_000_000, output: 0, message: "d", request: "4"),
                    Self.line("glm-4.6", input: 1_000_000, output: 0, message: "c", request: "3")].joined(separator: "\n"))
-        // Sonnet $8.55, an unknown Opus at Opus 5.5's $4 input, an unknown Sonnet at Sonnet 5.5's $2,
+        // Sonnet $8.55, an unknown Opus at Opus 5.6's $4 input, an unknown Sonnet at Sonnet 5.6's $2,
         // a paid gateway's model at the Sonnet estimate $3.
         #expect(try await report().today.totalCost == Decimal(string: "17.55"))
     }
 
-    @Test func `should price Opus 5.6 and Sonnet 5.6 as the newest of their family, never as Opus 5 and Sonnet 5`() async throws {
+    @Test func `should price Opus 5.6 and Sonnet 5.6 at their own prices, never as Opus 5 and Sonnet 5`() async throws {
         // 1M in / 1M out / 5M cache writes / 100M cache reads each.
         try write([Self.line("claude-opus-5-6", input: 1_000_000, output: 1_000_000, cacheWrite: 5_000_000, cacheRead: 100_000_000, message: "a", request: "1"),
                    Self.line("claude-sonnet-5-6", input: 1_000_000, output: 1_000_000, cacheWrite: 5_000_000, cacheRead: 100_000_000, message: "b", request: "2"),
@@ -156,6 +156,14 @@ struct ClaudeUsageHistoryTests {
         #expect(cost["claude-opus-5-20260901"] == 5)
         // 100 × ($4 − $0.20) + 100 × ($2 − $0.10).
         #expect(today.cachedSavings == 570)
+    }
+
+    @Test(arguments: ["claude-fable-5-2", "claude-mythos-5-2", "claude-fable-5-3", "claude-mythos-5-3"])
+    func `should price Fable 5.2 and Mythos 5.2 at their own prices, and an unlisted newer one like them`(model: String) async throws {
+        // 1M in / 1M out / 5M cache writes / 100M cache reads.
+        try write(Self.line(model, input: 1_000_000, output: 1_000_000, cacheWrite: 5_000_000, cacheRead: 100_000_000))
+        // $8 + $40 + 5 × $10 + 100 × $0.20.
+        #expect(try await report().today.totalCost == 118)
     }
 
     @Test func `should price the current models at today's list prices`() async throws {
