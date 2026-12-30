@@ -6,8 +6,8 @@
     "look": {
       "symbol": "chevron.left.forwardslash.chevron.right",
       "icon": "CodeBuddyIcon",
-      "color": { "light": [0.13, 0.27, 0.55], "dark": [0.24, 0.42, 0.72] },
-      "gradientEnd": { "light": [0.08, 0.18, 0.4], "dark": [0.14, 0.28, 0.54] }
+      "color": { "light": [0.42, 0.3, 1.0], "dark": [0.55, 0.45, 1.0] },
+      "gradientEnd": { "light": [0.18, 0.66, 0.62], "dark": [0.24, 0.74, 0.69] }
     }
   },
   "cli": "codebuddy",
