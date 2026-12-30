@@ -13,7 +13,7 @@ Shows what is left in your [Anubis Router](https://anubisrouter.com) wallet as a
 3. In **Settings**, paste the key into **API key** and press **Save**. Check it with **Test Connection** in **Anubis Router Configuration**.
 4. A second Anubis Router account: **Accounts → Add Account** asks for that account's own API key.
 
-**Environment variable:** instead of pasting a key, name an environment variable that holds it (the default is `ANUBIS_ROUTER_API_KEY`). The variable is checked first; the saved key is used only when the variable isn't set. An added account uses only its own saved key.
+**Environment variable:** instead of pasting a key, name an environment variable that holds it (the default is `ANUBIS_API_KEY`). The variable is checked first; the saved key is used only when the variable isn't set. An added account uses only its own saved key.
 
 ## Permissions
 
@@ -23,7 +23,7 @@ Shows what is left in your [Anubis Router](https://anubisrouter.com) wallet as a
 ## Gotchas
 
 - **The number is the account's, not the key's.** All the keys of an account share one wallet.
-- **A new account reads $0.00** until its first top-up, and the card reads *depleted*.
+- **"No usage data available"** means the account has no wallet: it never added credit, or it is on a monthly plan, which has request or token quotas instead of a balance. ClaudeBar shows only the wallet.
 - **The balance can go slightly below zero**, when the last request cost more than what was left. ClaudeBar shows the negative amount as it is.
 - **Nothing warns you while the balance runs down.** There is no total to measure it against, so any balance above zero counts as healthy. At zero or below the card reads *depleted*. Keep an eye on the number itself.
 - **"Authentication required"** means Anubis Router answered 401 or 403. Keys start with `anubis_`; check you pasted the whole key and that it wasn't revoked.

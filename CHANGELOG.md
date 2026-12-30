@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Anubis Router balance**: a new Anubis Router provider shows what is left in your wallet, from an API key pasted in Settings → Providers → Anubis Router or from `ANUBIS_ROUTER_API_KEY`. Off by default. → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/anubis-router/README.md)
+- **Anubis Router balance**: a new Anubis Router provider shows what is left in your wallet, from an API key pasted in Settings → Providers → Anubis Router or from `ANUBIS_API_KEY`. Off by default. ([#802](https://github.com/tddworks/ClaudeBar/pull/802)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/anubis-router/README.md)
 
 ---
 

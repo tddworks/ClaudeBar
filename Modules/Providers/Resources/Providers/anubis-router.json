@@ -14,7 +14,7 @@
   "order": 360,
   "settings": [
     { "id": "apiKey", "label": "API key", "kind": "secret", "scope": "account" },
-    { "id": "authEnvVar", "label": "Environment variable", "default": "ANUBIS_ROUTER_API_KEY" }
+    { "id": "authEnvVar", "label": "Environment variable", "default": "ANUBIS_API_KEY" }
   ],
   "defaultDataSource": "api",
   "dataSources": [

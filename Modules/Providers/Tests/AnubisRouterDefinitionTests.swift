@@ -73,8 +73,15 @@ struct AnubisRouterDefinitionTests {
         #expect(usage.quotas.first?.left == .money(Money(Decimal(string: "12.50")!, currency: "EUR"), of: nil))
     }
 
-    @Test func `should show an empty balance when the account never added credit`() async throws {
-        let usage = try await make(body: #"{"wallet":null}"#).refreshPlain()
+    @Test func `should say there is no usage data, never a depleted balance, when the account has no wallet`() async throws {
+        let product = try make(body: #"{"wallet":null}"#)
+        let account = product.defaultAccount
+        await #expect(throws: UsageError.noData) { try await product.refresh(account) }
+        #expect(account.snapshot == nil)
+    }
+
+    @Test func `should show an empty wallet as depleted`() async throws {
+        let usage = try await make(body: wallet("\"0\"")).refreshPlain()
         #expect(usage.quotas.first?.left == .money(Money(0, currency: "USD"), of: nil))
         #expect(usage.quotas.first?.status == .depleted)
     }
@@ -111,7 +118,7 @@ struct AnubisRouterDefinitionTests {
     @Test func `should use the environment key for the default login and each added login's own saved key`() async throws {
         let vault = MemoryVault(["anubis-router.apiKey": "personal"])
         let settings = InMemoryProviderSettings()
-        let provider = try make(environment: ["ANUBIS_ROUTER_API_KEY": "environment"], vault: vault, settings: settings,
+        let provider = try make(environment: ["ANUBIS_API_KEY": "environment"], vault: vault, settings: settings,
                                 replies: ["Bearer environment": wallet("\"40\""), "Bearer work": wallet("\"7.50\"")])
         let work = try provider.accounts.add(filling: ["apiKey": "work"])
         #expect(!work.isPaused)
@@ -131,7 +138,7 @@ struct AnubisRouterDefinitionTests {
     }
 
     @Test func `should use the saved key when the environment key is blank`() async throws {
-        let provider = try make(environment: ["ANUBIS_ROUTER_API_KEY": " \n "], replies: ["Bearer personal": wallet("\"10\"")])
+        let provider = try make(environment: ["ANUBIS_API_KEY": " \n "], replies: ["Bearer personal": wallet("\"10\"")])
         #expect(try await provider.refreshPlain().quotas.first?.dollarRemaining == 10)
     }
 }
