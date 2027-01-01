@@ -35,7 +35,7 @@ struct DetectionTests {
                         "cursor", "minimax", "deepseek", "openrouter", "vercel-gateway", "alibaba", "mistral", "opencode-go",
                         "omp", "grok", "commandcode", "cline", "warp", "devin", "windsurf", "jetbrains", "openai",
                         "cloudflare-ai", "runcrate", "uberllm", "meta-muse", "impact-relay", "codebuddy", "flatkey", "kunavo",
-                        "anubis-router"])
+                        "anubis-router", "aiapi-network"])
         #expect(detect().allSatisfy { $0.profile.origin == .builtIn })
     }
 

@@ -67,6 +67,7 @@ Or download the signed and notarized DMG from [Releases](https://github.com/tddw
 | Flatkey | Credit balance in dollars | [docs](docs/providers/flatkey/README.md) |
 | Kunavo | Available USD after holds and monthly limits for the key, group and account | [docs](docs/providers/kunavo/README.md) |
 | Anubis Router | Wallet balance | [docs](docs/providers/anubis-router/README.md) |
+| AI API (aiapi.network) | Credit balance in dollars | [docs](docs/providers/aiapi-network/README.md) |
 | Your own | Anything a script can print, via `~/.claudebar/extensions/` | [docs](docs/features/providers/extensions/README.md) |
 
 ## What It Covers
