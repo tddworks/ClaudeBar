@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **AI API balance**: a new AI API (aiapi.network) provider shows your prepaid credit in dollars, from an API key pasted in Settings → Providers → AI API or from `AIAPI_NETWORK_API_KEY`. Off by default. → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/aiapi-network/README.md)
+- **AI API balance**: a new AI API (aiapi.network) provider shows your prepaid credit in dollars, from an API key pasted in Settings → Providers → AI API or from `AIAPI_NETWORK_API_KEY`. Off by default. ([#805](https://github.com/tddworks/ClaudeBar/pull/805)) → [docs](https://github.com/tddworks/ClaudeBar/blob/main/docs/providers/aiapi-network/README.md)
 
 ---
 
