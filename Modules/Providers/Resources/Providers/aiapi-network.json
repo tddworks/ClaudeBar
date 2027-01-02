@@ -1,0 +1,45 @@
+{
+  "profile": {
+    "id": "aiapi-network",
+    "name": "AI API",
+    "links": { "dashboard": "https://aiapi.network/billing" },
+    "look": {
+      "symbol": "a.square.fill",
+      "icon": "AIAPIIcon",
+      "color": { "light": [0.13, 0.31, 1.0], "dark": [0.45, 0.58, 1.0] },
+      "gradientEnd": { "light": [0.08, 0.20, 0.72], "dark": [0.13, 0.31, 1.0] }
+    }
+  },
+  "enabledByDefault": false,
+  "order": 370,
+  "settings": [
+    { "id": "apiKey", "label": "API key", "kind": "secret", "scope": "account" },
+    { "id": "authEnvVar", "label": "Environment variable", "default": "AIAPI_NETWORK_API_KEY" }
+  ],
+  "defaultDataSource": "api",
+  "dataSources": [
+    {
+      "kind": "api",
+      "label": "API",
+      "summary": "Reads the AI API balance.",
+      "credential": { "firstOf": [ { "environment": "{{setting.authEnvVar}}" }, { "setting": "apiKey" } ] },
+      "fetch": {
+        "http": {
+          "url": "https://api.aiapi.network/v1/credits",
+          "headers": { "Authorization": "Bearer {{token}}", "Accept": "application/json" },
+          "timeout": 30
+        }
+      },
+      "mapping": {
+        "json": {
+          "quotas": [ { "kind": "model", "name": "Credits", "left": { "money": "$.balance_usd", "currency": "USD" } } ],
+          "whenEmpty": { "otherwise": "Invalid or missing balance" },
+          "notAnObject": "Invalid credits response"
+        }
+      },
+      "errors": {
+        "http.403": { "executionFailed": "Access denied. Use an active main key: a sub-key can't read the balance." }
+      }
+    }
+  ]
+}

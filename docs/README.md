@@ -8,6 +8,7 @@ Start with the [README](../README.md). Something broken? See [troubleshooting](t
 
 | Doc | What it's for |
 |---|---|
+| [aiapi-network](providers/aiapi-network/README.md) | Show your AI API (aiapi.network) balance in dollars, using an AI API key stored in the Keychain or an environment variable. Use when setting up AI API or when the connection test fails. |
 | [alibaba](providers/alibaba/README.md) | Track Alibaba Coding Plan (Model Studio / Bailian) 5-hour, weekly and monthly quotas with an API key or console cookies. Use when setting up Alibaba or when it shows "Session expired". |
 | [ampcode](providers/ampcode/README.md) | Track Amp Code free-tier dollars left and the individual credit balance by running `amp usage`. Use when setting up Amp or when it shows "No valid credit lines found". |
 | [antigravity](providers/antigravity/README.md) | Track Antigravity's Gemini and Claude-and-others quota pools (5-hour and weekly) from the running app, your saved sign-in, or the `agy` CLI. Use when setting up Antigravity or when it shows an error. |
